@@ -341,6 +341,31 @@ var Freehand = (() => {
     };
   }
 
+  // src/place.ts
+  function placeEntry(store, e, pdf, roots, stamp) {
+    if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
+    if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
+    const id = e.folder.id || e.folder.setting && roots[e.folder.setting];
+    if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`);
+    let folder = store.folder(id);
+    for (const name of e.under) folder = store.child(folder, name);
+    if (e.mode === "proof") return { fileId: store.create(folder, e.name, pdf), created: true };
+    if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
+    const old = store.file(folder, e.name);
+    if (!old) return { fileId: store.create(folder, e.name, pdf), created: true };
+    const kept = keepMarked(store, folder, old, e.name, roots, stamp);
+    return { fileId: store.replace(old, pdf), kept };
+  }
+  function keepMarked(store, folder, pdf, name, roots, stamp) {
+    const mark = store.file(folder, `${name}.mark`);
+    if (!mark) return false;
+    const base = name.replace(/\.pdf$/i, "");
+    const dest = store.child(store.child(store.folder(roots.kept), base), stamp);
+    store.copy(pdf, dest, name);
+    store.copy(mark, dest, `${name}.mark`);
+    return `kept/${base}/${stamp}`;
+  }
+
   // script/paper.ts
   var BUDGET_MS = 4 * 60 * 1e3;
   var API = "https://api.github.com";
@@ -430,7 +455,7 @@ var Freehand = (() => {
         if (Date.now() - started > BUDGET_MS) return;
         const pdf = files[e.file];
         if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`);
-        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"), folders);
+        const result = placeEntry2(e, pdf.setName(e.name).setContentType("application/pdf"), folders);
         if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId));
         done.push(e.file);
         props2().setProperty(key, JSON.stringify(done));
@@ -462,24 +487,34 @@ var Freehand = (() => {
       }
     });
   }
-  function placeEntry(e, pdf, folders) {
-    if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
-    if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
-    const id = e.folder.id || e.folder.setting && folders[e.folder.setting];
-    if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`);
-    let folder = DriveApp.getFolderById(id);
-    for (const name of e.under) {
-      const next = folder.getFoldersByName(name);
-      folder = next.hasNext() ? next.next() : folder.createFolder(name);
-    }
-    if (e.mode === "proof") return { fileId: folder.createFile(pdf).getId(), created: true };
-    if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
-    const old = first(folder.getFilesByName(e.name));
-    if (!old) return { fileId: folder.createFile(pdf).getId(), created: true };
-    const kept = keepMarked(folder, old, e.name, folders.timeZone);
-    if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
-    Drive.Files.update({}, old.getId(), pdf);
-    return { fileId: old.getId(), kept };
+  function driveStore() {
+    return {
+      folder: (id) => DriveApp.getFolderById(id),
+      child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
+      file: (folder, name) => first(folder.getFilesByName(name)),
+      create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
+      replace: (file, pdf) => {
+        if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
+        Drive.Files.update({}, file.getId(), pdf);
+        return file.getId();
+      },
+      copy: (file, to, name) => {
+        file.makeCopy(name, to);
+      }
+    };
+  }
+  function placeEntry2(e, pdf, folders) {
+    const store = driveStore();
+    const top = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
+    const kept = { get id() {
+      return store.child(top, "kept").getId();
+    } };
+    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
+    const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept() {
+      return kept.id;
+    } };
+    const placed = placeEntry(store, e, pdf, roots, stamp);
+    return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed;
   }
   function fileRecord(e, files, sentId, pdfId) {
     const rec = files[e.record];
@@ -490,20 +525,6 @@ var Freehand = (() => {
     const record = { ...JSON.parse(rec.getDataAsString()), pdf_id: pdfId };
     sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
     sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
-  }
-  function keepMarked(folder, pdf, name, timeZone) {
-    const mark = first(folder.getFilesByName(`${name}.mark`));
-    if (!mark) return false;
-    let dest = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
-    const base = name.replace(/\.pdf$/i, "");
-    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
-    for (const n of ["kept", base, stamp]) {
-      const next = dest.getFoldersByName(n);
-      dest = next.hasNext() ? next.next() : dest.createFolder(n);
-    }
-    pdf.makeCopy(name, dest);
-    mark.makeCopy(`${name}.mark`, dest);
-    return `freehand/kept/${base}/${stamp}`;
   }
   function first(it) {
     return it.hasNext() ? it.next() : null;

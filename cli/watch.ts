@@ -6,10 +6,17 @@
  * Nothing goes through GitHub, and no token is needed. The rules are the freehand script's own
  * (src/watch.ts), so both watchers behave alike.
  *
+ *   freehand watch [--config <file>] [--once | --install | --status]
+ *        from a config (default ~/.freehand/config.yml; cli/config.ts says what goes in it): notebooks,
+ *        marks and repos, each with its own step (cli/steps.ts). This is the way to start: with a
+ *        repo's paper.yml saying placed_by: local, sending and reading back both run here.
  *   freehand watch <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>]
- *                  [--exclude a.note,b.note] [--alive <inbox folder>] [--once]
- *   freehand watch <folder>... --run "<command>" ... --install     (macOS: check every minute in the background)
+ *                  [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install]
+ *        one command for any change, for wiring things yourself
  *   freehand watch --uninstall
+ *
+ *   --install   macOS: the same watch, one check a minute in the background (a launch agent)
+ *   --status    what a config watches, and what it has handled so far
  *
  *   <folder>    a folder of notebooks or marked PDFs, on disk (for a Supernote syncing to Google
  *               Drive: Supernote/Note, and the Document folders you mark PDFs in). Its own files
@@ -27,135 +34,15 @@
  * for desktop's streaming mode shows files before their contents arrive), events are lost while a
  * laptop sleeps, and listing a few folders every 30 seconds costs nothing.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, rmSync } from 'node:fs'
-import { spawn, execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, statSync, writeFileSync, rmSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Change, type WatchStep } from '../src/watch.ts'
-
-// The three parts of a watcher (src/watch.ts), as interfaces, so the decision logic is the same
-// whatever notices the changes or acts on them. The ones below are for a folder on disk and a
-// shell command; tests and other setups pass their own.
-
-/** Notice: the e-ink device's files, each with when it last changed. */
-export interface Source { list(): Change[] }
-/** Act: start the reading. Resolves true once it has been handled. */
-export interface Action { run(changed: readonly Change[]): Promise<boolean> }
-/** Where the watcher remembers what it has handled. */
-export interface State { lastSeen: string | null; failedAt?: string }
-export interface StateStore { load(): State; save(s: State): void }
-/** Optional: tells the freehand script that this watcher is on. */
-export interface Heartbeat { beat(now: number): void }
-
-/** After a failed run, wait this long before trying the same changes again. */
-export const RETRY_MS = 5 * 60 * 1000
-
-export type CheckResult = WatchStep['kind'] | 'failed' | 'retry-later'
-
-// Fields are declared and assigned by hand: Node runs this file by stripping its types, and
-// constructor parameter properties (`private readonly x`) aren't plain type annotations.
-export class Watcher {
-  private readonly source: Source
-  private readonly action: Action
-  private readonly store: StateStore
-  private readonly quietMs: number
-  private readonly heartbeat: Heartbeat | undefined
-  private readonly log: (line: string) => void
-
-  constructor(source: Source, action: Action, store: StateStore, quietMs: number, heartbeat?: Heartbeat, log: (line: string) => void = (l) => console.log(l)) {
-    this.source = source
-    this.action = action
-    this.store = store
-    this.quietMs = quietMs
-    this.heartbeat = heartbeat
-    this.log = log
-  }
-
-  /** One check, as the freehand script does every minute. */
-  async check(now = Date.now()): Promise<CheckResult> {
-    this.heartbeat?.beat(now)
-    const state = this.store.load()
-    const step = nextStep(state.lastSeen, this.source.list(), now, this.quietMs)
-    if (step.kind === 'start') {
-      this.store.save({ lastSeen: step.lastSeen })
-      this.log('watch: first check, watching from now.')
-    } else if (step.kind === 'wait') {
-      this.log(`watch: ${step.changed.length} file(s) changed; waiting for the folder to be quiet.`)
-    } else if (step.kind === 'run') {
-      if (state.failedAt && now - Date.parse(state.failedAt) < RETRY_MS) return 'retry-later'
-      this.log(`watch: ${changedText(step.changed)}`)
-      if (!(await this.action.run(step.changed))) {
-        this.store.save({ lastSeen: state.lastSeen, failedAt: new Date(now).toISOString() })
-        this.log(`watch: the command failed; trying again in ${RETRY_MS / 60000} minutes.`)
-        return 'failed'
-      }
-      this.store.save({ lastSeen: step.newest }) // only once it worked, so a failure is retried
-    }
-    return step.kind
-  }
-}
-
-/** Folders on disk: their own .note and .mark files (not subfolders), by full path. */
-export class FolderSource implements Source {
-  private readonly folders: readonly string[]
-  private readonly exclude: readonly string[]
-  constructor(folders: readonly string[], exclude: readonly string[] = []) {
-    this.folders = folders
-    this.exclude = exclude
-  }
-  list(): Change[] {
-    const found: Change[] = []
-    for (const folder of this.folders) {
-      for (const entry of readdirSync(folder, { withFileTypes: true })) {
-        if (!entry.isFile() || !wantedFile(entry.name, this.exclude)) continue
-        const path = join(folder, entry.name)
-        found.push({ name: path, modifiedTime: statSync(path).mtime.toISOString() })
-      }
-    }
-    return found
-  }
-}
-
-/** A shell command, with what changed in its environment. */
-export class CommandAction implements Action {
-  private readonly command: string
-  constructor(command: string) { this.command = command }
-  run(changed: readonly Change[]): Promise<boolean> {
-    return new Promise((done) => {
-      const child = spawn('/bin/sh', ['-c', this.command], {
-        stdio: 'inherit',
-        env: { ...process.env, FREEHAND_CHANGED: JSON.stringify(changed.map((c) => c.name)), FREEHAND_TEXT: changedText(changed) },
-      })
-      child.on('error', () => done(false))
-      child.on('exit', (code) => done(code === 0))
-    })
-  }
-}
-
-export class JsonStateStore implements StateStore {
-  private readonly file: string
-  constructor(file: string) { this.file = file }
-  load(): State {
-    if (!existsSync(this.file)) return { lastSeen: null }
-    return { lastSeen: null, ...(JSON.parse(readFileSync(this.file, 'utf8')) as Partial<State>) }
-  }
-  save(s: State): void {
-    mkdirSync(dirname(this.file), { recursive: true })
-    writeFileSync(this.file, JSON.stringify(s, null, 2) + '\n')
-  }
-}
-
-/** Writes ALIVE_FILE into the inbox folder, every ALIVE_EVERY_MS at most, so Drive isn't kept busy. */
-export class AliveFile implements Heartbeat {
-  private readonly inbox: string
-  constructor(inbox: string) { this.inbox = inbox }
-  beat(now: number): void {
-    const file = join(this.inbox, ALIVE_FILE)
-    if (existsSync(file) && now - statSync(file).mtimeMs < ALIVE_EVERY_MS) return
-    writeFileSync(file, JSON.stringify({ at: new Date(now).toISOString() }) + '\n')
-  }
-}
+import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Watcher, type State } from './watcher.ts'
+import { DEFAULT_CONFIG, readConfig } from './config.ts'
+import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
+import { expand } from './place.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Running in the background on macOS: a launch agent that runs one check a minute.
@@ -190,8 +77,85 @@ function launchctl(...args: string[]): void {
 
 // ---------------------------------------------------------------------------------------------
 
-const USAGE = 'usage: freehand watch <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>] [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install] | --uninstall'
-const VALUED = new Set(['--run', '--state', '--quiet', '--every', '--exclude', '--alive'])
+const USAGE = 'usage: freehand watch [--config <file>] [--once | --install | --status] | <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>] [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install] | --uninstall'
+const VALUED = new Set(['--run', '--state', '--quiet', '--every', '--exclude', '--alive', '--config'])
+
+/** A watch, put together: one check, how often, and the command line launchd would run. */
+interface Setup { check(): Promise<void>; everyMs: number; program: string[]; describe: string; status?(): unknown }
+
+const self = (): string => fileURLToPath(import.meta.url)
+
+/** From a config: a watcher each for notebooks and marks, and a sender for repos. */
+export function fromConfig(file: string, log: (line: string) => void = (l) => console.log(l)): Setup {
+  const c = readConfig(file)
+  const quietMs = c.quietMinutes * 60000
+  const pagesState = new KeyedStateStore<State>(c.state, 'pages', { lastSeen: null })
+  const marksState = new KeyedStateStore<State>(c.state, 'marks', { lastSeen: null })
+  const watchers: [string, Watcher][] = []
+  if (c.notebooks.length) {
+    watchers.push(['pages', new Watcher(new FolderSource(c.notebooks, c.exclude, '.note'), new PagesStep(c.pages.state, c.pages.then),
+      pagesState, quietMs, undefined, log)])
+  }
+  if (c.marks.length) {
+    watchers.push(['marks', new Watcher(new FolderSource(c.marks, c.exclude, '.mark'), new MarksStep(c.marksThen, log),
+      marksState, quietMs, undefined, log)])
+  }
+  const repoState = new KeyedStateStore<RepoState>(c.state, 'repos', {})
+  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState) : null
+  const alive = c.alive ? new AliveFile(c.alive) : null
+  return {
+    // Each part on its own: one failing never holds back the others, and is tried again next time.
+    async check() {
+      alive?.beat(Date.now())
+      for (const [kind, w] of watchers) {
+        try { await w.check() } catch (e) { log(`watch ${kind}: ${(e as Error).message}`) }
+      }
+      try { for (const r of repos?.check() ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { log(`watch repos: ${(e as Error).message}`) }
+    },
+    everyMs: c.everySeconds * 1000,
+    program: [process.execPath, self(), '--config', file, '--once'],
+    describe: [c.notebooks.length && `notebooks in ${c.notebooks.join(', ')}`, c.marks.length && `marks in ${c.marks.join(', ')}`,
+      c.repos.length && `repos ${c.repos.join(', ')}`].filter(Boolean).join('; '),
+    status: () => ({ config: file, ...c, handled: { pages: pagesState.load(), marks: marksState.load(), repos: repoState.load() } }),
+  }
+}
+
+/** From the command line: folders and one command for any change. */
+function fromArgs(args: string[], folders: string[]): Setup {
+  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
+  const command = opt('--run')
+  const missing = folders.filter((f) => !existsSync(f) || !statSync(f).isDirectory())
+  if (!folders.length || !command || missing.length) {
+    if (missing.length) console.error(`not a folder: ${missing.join(', ')}`)
+    console.error(USAGE)
+    process.exit(2)
+  }
+  const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch.json'))
+  const alive = opt('--alive')
+  if (alive && !existsSync(alive)) { console.error(`not a folder: ${alive}`); process.exit(2) }
+  const quiet = opt('--quiet') ?? '3'
+  const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+  const watcher = new Watcher(new FolderSource(folders, exclude), new CommandAction(command), new JsonStateStore(stateFile), Number(quiet) * 60000, alive ? new AliveFile(alive) : undefined)
+  return {
+    async check() { await watcher.check() },
+    everyMs: Number(opt('--every') ?? '30') * 1000,
+    // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
+    program: [process.execPath, self(), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
+      ...(exclude.length ? ['--exclude', exclude.join(',')] : []), ...(alive ? ['--alive', resolve(alive)] : []), '--once'],
+    describe: folders.join(', '),
+  }
+}
+
+function install(program: string[]): void {
+  if (process.platform !== 'darwin') { console.error('--install is for macOS; elsewhere, run this with --once from cron.'); process.exit(2) }
+  const log = join(homedir(), '.freehand', 'watch.log')
+  mkdirSync(dirname(log), { recursive: true })
+  mkdirSync(dirname(agentPath()), { recursive: true })
+  writeFileSync(agentPath(), launchAgent(program, log))
+  launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
+  execFileSync('launchctl', ['bootstrap', `gui/${process.getuid?.()}`, agentPath()])
+  console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
@@ -203,43 +167,19 @@ async function main(): Promise<void> {
     return
   }
   const folders = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.has(args[i - 1]))).map((f) => resolve(f))
-  const command = opt('--run')
-  const missing = folders.filter((f) => !existsSync(f) || !statSync(f).isDirectory())
-  if (!folders.length || !command || missing.length) {
-    if (missing.length) console.error(`not a folder: ${missing.join(', ')}`)
-    console.error(USAGE)
-    process.exit(2)
+  let setup: Setup
+  if (!folders.length && !opt('--run')) {
+    try { setup = fromConfig(expand(opt('--config') ?? DEFAULT_CONFIG)) } catch (e) { console.error((e as Error).message); console.error(USAGE); process.exit(2) }
+  } else {
+    setup = fromArgs(args, folders)
   }
-  const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch.json'))
-  const alive = opt('--alive')
-  if (alive && !existsSync(alive)) { console.error(`not a folder: ${alive}`); process.exit(2) }
-
-  const quiet = opt('--quiet') ?? '3'
-  const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
-
-  if (args.includes('--install')) {
-    if (process.platform !== 'darwin') { console.error('--install is for macOS; elsewhere, run this with --once from cron.'); process.exit(2) }
-    // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
-    const program = [process.execPath, fileURLToPath(import.meta.url), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
-      ...(exclude.length ? ['--exclude', exclude.join(',')] : []), ...(alive ? ['--alive', resolve(alive)] : []), '--once']
-    const log = join(homedir(), '.freehand', 'watch.log')
-    mkdirSync(dirname(log), { recursive: true })
-    mkdirSync(dirname(agentPath()), { recursive: true })
-    writeFileSync(agentPath(), launchAgent(program, log))
-    launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
-    execFileSync('launchctl', ['bootstrap', `gui/${process.getuid?.()}`, agentPath()])
-    console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
-    return
-  }
-
-  const quietMs = Number(quiet) * 60000
-  const watcher = new Watcher(new FolderSource(folders, exclude), new CommandAction(command), new JsonStateStore(stateFile), quietMs, alive ? new AliveFile(alive) : undefined)
-  if (args.includes('--once')) { await watcher.check(); return }
-  const everyMs = Number(opt('--every') ?? '30') * 1000
-  console.log(`watch: watching ${folders.join(', ')} every ${everyMs / 1000} seconds.`)
+  if (args.includes('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
+  if (args.includes('--install')) return install(setup.program)
+  if (args.includes('--once')) return setup.check()
+  console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
   for (;;) {
-    try { await watcher.check() } catch (e) { console.error(`watch: ${(e as Error).message}`) }
-    await new Promise((r) => setTimeout(r, everyMs))
+    try { await setup.check() } catch (e) { console.error(`watch: ${(e as Error).message}`) }
+    await new Promise((r) => setTimeout(r, setup.everyMs))
   }
 }
 

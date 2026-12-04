@@ -8,12 +8,11 @@
  * artifact. Deleting is the acknowledgement: an artifact still there was not placed, and is tried
  * again next minute. The workflow fails (and GitHub emails you) if one waits for over a day.
  *
- * Placing: a reading copy goes over its old file (same Drive file, so the e-ink device keeps the marks
- * beside it), found by name in its folder, or is created; before a copy with marks is rewritten,
- * the old PDF and its .mark are kept in freehand/kept/<name>/<time>/. A proof is always a new file
- * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives, or
- * else by settings.json's (the documents, copies or proofs folder), and any missing folder below one
- * is made. Each PDF's record and snapshot go into freehand/sent, so freehand-apply can read its marks.
+ * Placing follows src/place.ts, the rules `freehand paper --place` shares on disk: a reading copy goes
+ * over its old file (same Drive file, so the e-ink device keeps the marks beside it), keeping a marked
+ * one in freehand/kept/<name>/<time>/ first; a proof is always a new file. This file only says how
+ * Drive does each step (driveStore). Each PDF's record and snapshot go into freehand/sent, so
+ * freehand-apply can read its marks.
  *
  * It pulls from every repo in freehand/repos.json (and GITHUB_REPOS, and the watcher's GITHUB_REPO),
  * each with its owner's fine-grained token (GITHUB_TOKEN_<OWNER>, else GITHUB_TOKEN) that has Actions
@@ -22,26 +21,8 @@
  * script property, so a run that times out halfway never sends a proof twice.
  */
 
-/** One PDF in a batch, as the "Send to paper" workflow writes it. */
-export interface PaperEntry {
-  file: string // the PDF's name inside the artifact
-  source: string
-  mode: 'copy' | 'proof'
-  path: string // the full Drive path, from My Drive
-  // The nearest folder whose ID paper.yml knows; with no ID, `setting` names which of settings.json's
-  // folders it is, so a repo needs no Drive IDs at all.
-  folder: { path: string; id: string; setting?: 'documents' | 'copies' | 'proofs' }
-  under: string[] // folders below that one, made if missing
-  name: string
-  record?: string // the record's file inside the artifact, filed in freehand/sent as <record_name>.json
-  snapshot?: string // the snapshot's file, filed beside it as <record_name>.md
-  record_name?: string
-  fingerprint?: string
-  commit?: string
-  pages?: number
-  done_page?: number
-}
-interface Batch { paper: 1; artifact: string; commit: string; created: string; entries: PaperEntry[] }
+import { placeEntry as place, type Batch, type PaperEntry, type Placed, type Store } from '../src/place.ts'
+
 interface Artifact { id: number; name: string; created_at: string; expired: boolean }
 
 /** The person's folders, from settings.json: where a PDF goes when its entry has no folder ID. */
@@ -200,25 +181,35 @@ export function paperStatus(): Record<string, unknown>[] {
   })
 }
 
-/** Put one PDF where its entry says. */
-export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob, folders: PaperFolders): Record<string, unknown> {
-  if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
-  if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
-  const id = e.folder.id || (e.folder.setting && folders[e.folder.setting])
-  if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`)
-  let folder = DriveApp.getFolderById(id)
-  for (const name of e.under) {
-    const next = folder.getFoldersByName(name)
-    folder = next.hasNext() ? next.next() : folder.createFolder(name)
+type Blob = GoogleAppsScript.Base.Blob
+type DriveFolder = GoogleAppsScript.Drive.Folder
+type DriveFile = GoogleAppsScript.Drive.File
+
+/** Drive, as src/place.ts's Store: folders by ID, files by name. */
+function driveStore(): Store<DriveFolder, DriveFile, Blob> {
+  return {
+    folder: (id) => DriveApp.getFolderById(id),
+    child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
+    file: (folder, name) => first(folder.getFilesByName(name)),
+    create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
+    replace: (file, pdf) => {
+      if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
+      Drive.Files.update({}, file.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
+      return file.getId()
+    },
+    copy: (file, to, name) => { file.makeCopy(name, to) },
   }
-  if (e.mode === 'proof') return { fileId: folder.createFile(pdf).getId(), created: true }
-  if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
-  const old = first(folder.getFilesByName(e.name))
-  if (!old) return { fileId: folder.createFile(pdf).getId(), created: true }
-  const kept = keepMarked(folder, old, e.name, folders.timeZone)
-  if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
-  Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
-  return { fileId: old.getId(), kept }
+}
+
+/** Put one PDF where its entry says. */
+export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Placed {
+  const store = driveStore()
+  const top = DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || '')
+  const kept = { get id(): string { return store.child(top, 'kept').getId() } } // made only when a marked copy needs it
+  const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
+  const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
+  const placed = place(store, e, pdf, roots, stamp)
+  return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed
 }
 
 /**
@@ -234,22 +225,6 @@ function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.B
   const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId }
   sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
   sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
-}
-
-/** Before a marked copy is rewritten: its PDF and .mark, copied to freehand/kept/<name>/<time>/. */
-function keepMarked(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Drive.File, name: string, timeZone?: string): string | false {
-  const mark = first(folder.getFilesByName(`${name}.mark`))
-  if (!mark) return false
-  let dest = DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || '')
-  const base = name.replace(/\.pdf$/i, '')
-  const stamp = Utilities.formatDate(new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
-  for (const n of ['kept', base, stamp]) {
-    const next = dest.getFoldersByName(n)
-    dest = next.hasNext() ? next.next() : dest.createFolder(n)
-  }
-  pdf.makeCopy(name, dest)
-  mark.makeCopy(`${name}.mark`, dest)
-  return `freehand/kept/${base}/${stamp}`
 }
 
 function first<T>(it: { hasNext(): boolean; next(): T }): T | null {

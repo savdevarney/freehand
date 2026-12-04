@@ -14,9 +14,17 @@
  *
  *   node skills/send/send-to-paper.ts --plan                     what is due; writes copies=, proofs=, live= to GITHUB_OUTPUT
  *   node skills/send/send-to-paper.ts --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
+ *   node skills/send/send-to-paper.ts --place <drive> [--settings <file>]
+ *        on a computer, no CI: render and save straight into the device's folders on disk, where
+ *        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
+ *
+ * Who places a repo's PDFs is paper.yml's placed_by: workflow (the default: CI renders, the freehand
+ * script places) or local (`--place`, as `freehand paper --place` and `freehand watch` run it). Each
+ * only sends a repo that names it, so a repo is never sent twice.
  *
  * Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
- * (the person's, for the date on the pages; default UTC) and GITHUB_REPOSITORY (owner/name).
+ * (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)
+ * and GITHUB_REPOSITORY (owner/name; on a computer, the origin remote's).
  */
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -27,6 +35,8 @@ import { fileURLToPath } from 'node:url'
 import { parse, parseDocument } from 'yaml'
 import { buildRecord, pdfName, snapshot, type Mode, type SentRecord } from '../../src/core.ts'
 import { runnable, source } from '../../src/where.ts'
+import { expand, localFolders, placeBatches } from '../../cli/place.ts'
+import { slugOf } from '../setup/add-repo.ts'
 
 // The renderer runs as this file does (from source, or from the build); what's fingerprinted is
 // always its source, so a copy isn't sent again just because it was rendered from the build.
@@ -420,18 +430,26 @@ export function localDate(timeZone = process.env.PAPER_TIME_ZONE || 'UTC', d = n
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(d)
 }
 
+/** owner/name: GITHUB_REPOSITORY in CI, else the origin remote, else the folder's name. */
+function slugFor(repo: string): string {
+  if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY
+  try { return slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8' })) } catch { return basename(repo) }
+}
+
 function main(): void {
   const args = process.argv.slice(2)
   const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
   const repo = process.cwd()
-  const repoSlug = process.env.GITHUB_REPOSITORY || basename(repo)
+  const repoSlug = slugFor(repo)
   const manifestPath = process.env.PAPER_MANIFEST || 'freehand/paper.json'
   const manifest: Manifest = existsSync(join(repo, manifestPath))
     ? { ...emptyManifest(), ...JSON.parse(readFileSync(join(repo, manifestPath), 'utf8')) as Partial<Manifest> }
     : emptyManifest()
   const p = plan(repo, manifest, repoSlug.split('/').pop()!)
-  // An older setup may say another machine places the copies: then this only lists what it would send.
-  const why = p.paper.placedBy !== 'workflow' ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
+  const drive = opt('--place')
+  // paper.yml says who places this repo's PDFs; anyone else only lists what it would send.
+  const placer = drive ? 'local' : 'workflow'
+  const why = p.paper.placedBy !== placer ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
   const text = summary(p, why)
   console.log(text)
   const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
@@ -446,9 +464,10 @@ function main(): void {
     return
   }
   if (why || !p.due.length) return
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
+  if (drive) return placeHere(p, { repo, repoSlug, commit, manifestPath, drive: expand(drive), settings: opt('--settings') })
   const out = opt('--out')
   if (!out) throw new Error('--out <dir> is needed to render')
-  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
   const prefix = opt('--prefix') || `paper-${commit.slice(0, 7)}`
   const r = render(p, { repo, out, prefix, repoSlug, commit, date: localDate() })
   record(repo, manifestPath, p.manifest, r.sent)
@@ -458,6 +477,29 @@ function main(): void {
   if (r.failed.length) {
     console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
     if (!process.env.GITHUB_OUTPUT) process.exitCode = 1
+  }
+}
+
+/**
+ * On a computer: render exactly as CI does, then place the batches on disk as the script would
+ * after downloading them (cli/place.ts), and record what was sent. Nothing leaves the computer
+ * except through the sync app. The record is left uncommitted, for the person to commit.
+ */
+function placeHere(p: Plan, o: { repo: string; repoSlug: string; commit: string; manifestPath: string; drive: string; settings?: string }): void {
+  const folders = localFolders(o.drive, o.settings ? expand(o.settings) : undefined)
+  const out = mkdtempSync(join(tmpdir(), 'freehand-paper-'))
+  try {
+    setupRenderers(p, o.repo)
+    const date = localDate(process.env.PAPER_TIME_ZONE || folders.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone)
+    const r = render(p, { repo: o.repo, out, prefix: `local-${o.commit.slice(0, 7)}`, repoSlug: o.repoSlug, commit: o.commit, date })
+    placeBatches(out, folders)
+    record(o.repo, o.manifestPath, p.manifest, r.sent)
+    if (r.failed.length) {
+      console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
+      process.exitCode = 1
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true })
   }
 }
 
