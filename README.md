@@ -4,9 +4,9 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
 
 - **Send anything to your e-ink device** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the e-ink device (your marks become notes).
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
-- **Everything runs in your own accounts:** one Apps Script in your Google account, a few skills for your AI agent, and your e-ink device syncing a Google Drive folder. No laptop has to stay on.
+- **Everything runs on your own things:** start with the `freehand` command on your computer and your sync app ([Start local](#start-local-about-10-minutes)). Add one Apps Script in your Google account when you want it running with the laptop shut. A few skills give your AI agent the rest.
 
-**Right now it works only with a Supernote syncing to Google Drive.** That's the setup it's built and used daily with, and the only one tested. Sending PDFs should work for any e-ink device that syncs a Google Drive folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices and other clouds are open for forks and pull requests (below).
+**Right now it works only with a Supernote.** That's the device it's built and used daily with, syncing through Google Drive, and the only one tested. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices, sync apps and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
 
@@ -119,7 +119,7 @@ Apps Script lives in Google, not in git. To move to a newer release: paste its `
 
 ## Working on Freehand
 
-TypeScript throughout, run directly by Node 22.18+. `npm run check` type-checks everything (the Apps Script against Google's own types), fails if `script/dist/` is stale, and runs the tests, which run the built script against a fake Google Drive. `npm run build` rebuilds `script/dist/Code.js`. CI runs the same check ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
+Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/extending.md](docs/extending.md). TypeScript throughout, run directly by Node 22.18+. `npm run check` type-checks everything (the Apps Script against Google's own types), fails if `script/dist/` is stale, and runs the tests, which run the built script against a fake Google Drive. `npm run build` rebuilds `script/dist/Code.js`. CI runs the same check ([`.github/workflows/check.yml`](.github/workflows/check.yml)).
 
 ```
 README.md               this guide
@@ -141,9 +141,11 @@ docs/architecture.md    how the pieces fit, where each can run, and what's next
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
 ```
 
-## Make it yours
+## Make it yours, or make it better
 
-Freehand is one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. Fork it and change it to fit yours: another e-ink device, another notes system, your own marks. Ask your AI to "adapt Freehand for my <device or tool>": freehand-adapt knows where each choice lives, what must not break, and how to test the change on your real device. If your change would help others, such as a reader for another e-ink device, send it back as a pull request.
+Freehand started as one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. It's built to grow past that. [docs/extending.md](docs/extending.md) maps the seams where a new device, format, sync app or notes system plugs in, what each piece must keep, and the open work. The first big piece is a device profile, so a reMarkable or a Boox is one file. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
+
+For your own taste (your marks, your folders, your page), fork it: ask your AI to "adapt Freehand for my <device or tool>", and freehand-adapt knows where each choice lives and what must not break.
 
 ## Privacy
 

@@ -1,0 +1,51 @@
+# Contributing to Freehand
+
+Thank you for wanting to. Freehand is small on purpose: one loop, out to paper and back, with a few
+seams where other devices, formats and places plug in. Most useful contributions are a new piece at
+one of those seams.
+
+**Start here:** [docs/extending.md](docs/extending.md) lists the seams, what each piece must keep,
+and the open work, including the first big one: a device profile, so a second e-ink device is one
+file. [docs/architecture.md](docs/architecture.md) says where each part runs and why.
+
+## Set up
+
+You need Node 22.18 or later, and [uv](https://docs.astral.sh/uv/) for the Python readers.
+
+```sh
+git clone https://github.com/savdevarney/freehand && cd freehand
+npm ci
+npx playwright install chromium   # the markdown renderer prints with it
+npm run check                     # types, the built Apps Script is current, every test
+node cli/freehand.ts              # the command, run from source
+```
+
+## Make a change
+
+1. **Open an issue first** for anything bigger than a fix, so two people don't build the same thing.
+2. **Keep the loop's rules** ([docs/extending.md](docs/extending.md), "What every piece keeps").
+3. **New behaviour in new files,** picked by a setting, rather than rewriting shared ones.
+4. **Tests beside the code** (`*.test.ts`, run by Node's own test runner). Pure rules go in `src/`,
+   where both the Apps Script and the command use them.
+5. **If you touch `script/` or `src/`,** run `npm run build` so `script/dist/` is current; `npm run check` fails if it isn't.
+6. **Try it on a real device** when it touches paper: send a proof, mark it, tick Done, sync, apply.
+   Write what you learned in [docs/connectors.md](docs/connectors.md), with the date.
+
+## How things are written here
+
+- **TypeScript** that Node runs by stripping types: no enums, decorators, namespaces or constructor
+  parameter properties. Small interfaces wired by hand, no framework.
+- **Comments say why,** not what.
+- **Docs and messages in plain words:** short sentences, active voice, no jargon a reader would have
+  to look up. Say what something does for the person using it.
+- **Commits:** one change each, in the imperative (`feat: …`, `fix: …`, `docs: …`).
+
+## Releases
+
+A tag `v<version>` that matches `package.json` publishes every piece (`.github/workflows/release.yml`).
+Ask Agent has its own tags (`ask-agent-v<version>`); see [ask-agent/README.md](ask-agent/README.md).
+
+## Privacy
+
+Freehand handles people's handwriting. Never add anything that keeps a picture of a page, sends
+pages anywhere the person didn't choose, or puts what a page says into state or logs.
