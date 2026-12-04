@@ -170,6 +170,8 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 For your own taste (your marks, your folders, your page), fork it: ask your AI to "adapt Freehand for my <device or tool>", and freehand-adapt knows where each choice lives and what must not break.
 
+**Support it:** Freehand is free and open source. If it helps you, [sponsoring it on GitHub](https://github.com/sponsors/savdevarney) keeps it going.
+
 ## Privacy
 
 Freehand runs in your accounts: the script in your Google account, the skills in your AI agent. The script reads only the folders and Docs you point it at. The records of what was sent, with a copy of the text as printed, live in your own Drive. Nothing is sent anywhere else.

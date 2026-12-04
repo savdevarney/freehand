@@ -19,6 +19,10 @@
     "url": "git+https://github.com/savdevarney/freehand.git"
   },
   "bugs": "https://github.com/savdevarney/freehand/issues",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/savdevarney"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.18"
