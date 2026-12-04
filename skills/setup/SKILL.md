@@ -16,7 +16,7 @@ Ask only what you can't find yourself, and offer the usual answer for each:
 1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
 2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
 3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs Python.
-4. **Where should reading copies go by default?** For example `Supernote/Document/study`.
+4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
 
 Your Drive connector must be signed in as the account the script will run as. If it isn't, say so now: files you create would belong to another account, and the script couldn't clean them up.
@@ -43,6 +43,7 @@ Write `settings.json` locally first, then check it:
 {
   "freehand": 1,
   "tablet": "supernote",
+  "timeZone": "<their time zone, for example America/New_York>",
   "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
   "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
   "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
@@ -52,7 +53,7 @@ Write `settings.json` locally first, then check it:
 }
 ```
 
-`notebooks` and `pages` are only for reading pages. Then:
+`notebooks` and `pages` are only for reading pages. `timeZone` dates what the script sends; without it the script uses its own, which is UTC as shipped. Then:
 
 ```sh
 node skills/setup/check-settings.ts <settings.json>

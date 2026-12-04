@@ -48,6 +48,8 @@ interface Settings {
   copies: FolderRef
   sent: FolderRef
   inbox?: FolderRef
+  /** The person's time zone (IANA, for example Europe/Paris), for the dates on what is sent. Default: the script's, UTC as shipped. */
+  timeZone?: string
 }
 
 interface SendRequest { docId: string; mode?: Mode; folder?: string }
@@ -93,7 +95,7 @@ export function run(): void {
     const s = settings()
     handleInbox(s)
     try {
-      pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId }) // on its own too: an artifact that fails stays for the next run
+      pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId, timeZone: zoneOf(s) }) // on its own too: an artifact that fails stays for the next run
     } catch (e) {
       console.log(`paper: ${message(e)}`)
     }
@@ -134,6 +136,11 @@ export function dispatchNow(): void {
 
 // ---------------------------------------------------------------------------------------------
 // Settings and folders
+
+/** The person's time zone: settings.json's, else the script's own. */
+function zoneOf(s: Settings): string {
+  return s.timeZone || Session.getScriptTimeZone()
+}
 
 function settings(): Settings {
   const id = PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID')
@@ -297,7 +304,7 @@ function scanTags(s: Settings): string[] {
 function sendDoc(s: Settings, req: Required<Pick<SendRequest, 'docId' | 'mode'>> & SendRequest, tag: Tag | null): SentRecord {
   const src = DriveApp.getFileById(req.docId)
   const title = src.getName()
-  const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
+  const date = Utilities.formatDate(new Date(), zoneOf(s), 'yyyy-MM-dd')
   const sentFolder = DriveApp.getFolderById(s.sent.folderId)
   const round = nextRound(title, req.mode, baseNames(sentFolder))
   const name = recordName(title, req.mode, round, date)

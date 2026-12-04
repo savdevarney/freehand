@@ -371,7 +371,7 @@ var Freehand = (() => {
         record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result });
         placed.push(e.path);
       }
-      const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+      const date = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd");
       DriveApp.getFolderById(folders.sent).createFile(
         `${repo.split("/")[1]} ${a.name} (placed ${date}).json`,
         JSON.stringify({ repo, artifact: a.name, commit: batch.commit, placed: (/* @__PURE__ */ new Date()).toISOString(), entries: record }, null, 2) + "\n",
@@ -410,7 +410,7 @@ var Freehand = (() => {
     if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
     const old = first(folder.getFilesByName(e.name));
     if (!old) return { fileId: folder.createFile(pdf).getId(), created: true };
-    const kept = keepMarked(folder, old, e.name);
+    const kept = keepMarked(folder, old, e.name, folders.timeZone);
     if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
     Drive.Files.update({}, old.getId(), pdf);
     return { fileId: old.getId(), kept };
@@ -425,12 +425,12 @@ var Freehand = (() => {
     sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
     sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
   }
-  function keepMarked(folder, pdf, name) {
+  function keepMarked(folder, pdf, name, timeZone) {
     const mark = first(folder.getFilesByName(`${name}.mark`));
     if (!mark) return false;
     let dest = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
     const base = name.replace(/\.pdf$/i, "");
-    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
+    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
     for (const n of ["kept", base, stamp]) {
       const next = dest.getFoldersByName(n);
       dest = next.hasNext() ? next.next() : dest.createFolder(n);
@@ -568,7 +568,7 @@ var Freehand = (() => {
       const s = settings();
       handleInbox(s);
       try {
-        pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId });
+        pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId, timeZone: zoneOf(s) });
       } catch (e) {
         console.log(`paper: ${message(e)}`);
       }
@@ -599,6 +599,9 @@ var Freehand = (() => {
   function dispatchNow() {
     dispatch();
     console.log("Asked GitHub to run the workflow.");
+  }
+  function zoneOf(s) {
+    return s.timeZone || Session.getScriptTimeZone();
   }
   function settings() {
     const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID");
@@ -740,7 +743,7 @@ var Freehand = (() => {
   function sendDoc(s, req, tag) {
     const src = DriveApp.getFileById(req.docId);
     const title = src.getName();
-    const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const date = Utilities.formatDate(/* @__PURE__ */ new Date(), zoneOf(s), "yyyy-MM-dd");
     const sentFolder = DriveApp.getFolderById(s.sent.folderId);
     const round = nextRound(title, req.mode, baseNames(sentFolder));
     const name = recordName(title, req.mode, round, date);

@@ -1,6 +1,7 @@
 {
   "freehand": 1,
   "tablet": "supernote",
+  "timeZone": "America/New_York",
   "documents": { "folder": "Supernote/Document", "folderId": "<the ID of your e-ink device's Document folder in Drive>" },
   "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<a proofs folder inside it>" },
   "copies": { "folder": "Supernote/Document/study", "folderId": "<where reading copies go by default>" },

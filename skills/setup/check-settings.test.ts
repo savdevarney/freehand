@@ -28,6 +28,11 @@ test('a missing folder, a placeholder id and a shared folder are each caught', (
   assert.match(checkSettings({ ...good, copies: { folderId: id('b') } })[0], /same folder/)
 })
 
+test('a time zone is optional, and must be one the platform knows', () => {
+  assert.deepEqual(checkSettings({ ...good, timeZone: 'Europe/Paris' }), [])
+  assert.match(checkSettings({ ...good, timeZone: 'Paris' })[0], /"timeZone" must be a time zone name/)
+})
+
 test('not an object, or the wrong format version', () => {
   assert.deepEqual(checkSettings([]), ['settings must be a JSON object'])
   assert.match(checkSettings({ ...good, freehand: 2 })[0], /"freehand" must be 1/)

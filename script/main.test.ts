@@ -162,7 +162,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
         getContentText: () => '# **Title**\n\n**![][image1]**\n\nWords.\n\n[image1]: <data:image/png;base64,AAAA>\n' }
     } },
     Utilities: {
-      formatDate: () => TODAY,
+      formatDate: (_d: Date, zone: string) => { zones.push(zone); return TODAY },
       computeDigest: () => [0, 255, -1],
       newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('latin1') }),
       DigestAlgorithm: { SHA_256: 'SHA_256' },
@@ -185,6 +185,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     Date: class extends Date { constructor(...a: (number | string)[]) { super(a.length ? a[0] : now) } static now() { return now } },
   }
 
+  const zones: string[] = [] // every time zone a date was written in
   // Drive layout: freehand/{settings.json, sent/, inbox/}, Supernote/Document/{proofs, study}
   const freehand = add('freehand', null, { folder: true })
   const documents = add('Document', null, { folder: true })
@@ -205,7 +206,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   runInContext(code, ctx)
   const call = (fn: string) => runInContext(`${fn}()`, ctx)
   const callWith = (fn: string, e: unknown) => { (ctx as Record<string, unknown>).__e = e; return runInContext(`${fn}(__e)`, ctx) }
-  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, folders: { freehand, proofs, study, sent, documents } }
+  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, zones, folders: { freehand, proofs, study, sent, documents } }
 }
 
 test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
@@ -570,4 +571,17 @@ test('paper: the inbox answers which repos are reachable, never with a token', (
   assert.deepEqual(JSON.parse(answer).repos.map((r: { repo: string; ok: boolean; error?: string }) => [r.repo, r.ok, r.error?.slice(0, 22) ?? '']), [
     ['org/notes', true, ''], ['org/broken', false, 'listing artifacts: Git'], ['solo/x', false, 'no token for solo: set'],
   ])
+})
+
+test('dates are in the person\'s time zone from settings.json, else the script\'s own', () => {
+  const g = google()
+  g.addDoc('plan', 'freehand: proof')
+  g.call('scanNow')
+  assert.ok(g.zones.length && g.zones.every((z) => z === 'America/Los_Angeles'), 'no timeZone in settings: the script\'s')
+  const h = google()
+  const settings = h.live((x) => x.name === 'settings.json')[0]
+  settings.content = JSON.stringify({ ...JSON.parse(settings.content), timeZone: 'Europe/Paris' })
+  h.addDoc('plan', 'freehand: proof')
+  h.call('scanNow')
+  assert.ok(h.zones.length && h.zones.every((z) => z === 'Europe/Paris'))
 })

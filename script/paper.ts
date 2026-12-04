@@ -45,7 +45,7 @@ interface Batch { paper: 1; artifact: string; commit: string; created: string; e
 interface Artifact { id: number; name: string; created_at: string; expired: boolean }
 
 /** The person's folders, from settings.json: where a PDF goes when its entry has no folder ID. */
-export interface PaperFolders { sent: string; documents: string; copies: string; proofs: string }
+export interface PaperFolders { sent: string; documents: string; copies: string; proofs: string; timeZone?: string }
 
 /** Leave time for the rest of the run: Apps Script stops a run at six minutes. */
 const BUDGET_MS = 4 * 60 * 1000
@@ -166,7 +166,7 @@ function pullRepo(repo: string, folders: PaperFolders, started: number, placed: 
       record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result })
       placed.push(e.path)
     }
-    const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
+    const date = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), 'yyyy-MM-dd')
     DriveApp.getFolderById(folders.sent).createFile(`${repo.split('/')[1]} ${a.name} (placed ${date}).json`,
       JSON.stringify({ repo, artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
     const del = github(repo, `/actions/artifacts/${a.id}`, 'delete')
@@ -209,7 +209,7 @@ export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob, folde
   if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
   const old = first(folder.getFilesByName(e.name))
   if (!old) return { fileId: folder.createFile(pdf).getId(), created: true }
-  const kept = keepMarked(folder, old, e.name)
+  const kept = keepMarked(folder, old, e.name, folders.timeZone)
   if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
   Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
   return { fileId: old.getId(), kept }
@@ -231,12 +231,12 @@ function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.B
 }
 
 /** Before a marked copy is rewritten: its PDF and .mark, copied to freehand/kept/<name>/<time>/. */
-function keepMarked(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Drive.File, name: string): string | false {
+function keepMarked(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Drive.File, name: string, timeZone?: string): string | false {
   const mark = first(folder.getFilesByName(`${name}.mark`))
   if (!mark) return false
   let dest = DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || '')
   const base = name.replace(/\.pdf$/i, '')
-  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
+  const stamp = Utilities.formatDate(new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
   for (const n of ['kept', base, stamp]) {
     const next = dest.getFoldersByName(n)
     dest = next.hasNext() ? next.next() : dest.createFolder(n)

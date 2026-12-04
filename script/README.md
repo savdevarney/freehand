@@ -15,7 +15,7 @@ To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 i
 1. **Make the Drive folder** `freehand/` with a `settings.json` (freehand-setup writes it for you; the shape is in [freehand-send](../skills/send/SKILL.md), "Where things go").
 2. **Make the script:** go to script.google.com, signed in as the account you keep scripts in, and create a project named `freehand`. If your e-ink device syncs to a different Google account, share two folders from that account with this one as an editor: the e-ink device's folder (for a Supernote, `Supernote` or its `Document` folder) and your `freehand` folder.
 3. **Paste the code:** replace everything in `Code.gs` with [`dist/Code.js`](dist/Code.js).
-4. **Paste the manifest:** Project Settings, tick "Show appsscript.json manifest file in editor", then replace `appsscript.json` with [`dist/appsscript.json`](dist/appsscript.json). It turns on the Drive and Docs services the script uses.
+4. **Paste the manifest:** Project Settings, tick "Show appsscript.json manifest file in editor", then replace `appsscript.json` with [`dist/appsscript.json`](dist/appsscript.json). It turns on the Drive and Docs services the script uses. Its time zone is UTC; to date what it sends in yours, add `"timeZone"` to `settings.json` (for example `"Europe/Paris"`).
 5. **Point it at your folder:** Project Settings, Script properties, add `FREEHAND_FOLDER_ID` = the ID of your `freehand` folder (the last part of its address in Drive).
 6. **Run `setup`** (pick it in the function list, then Run) and allow access when Google asks. It makes `freehand/inbox/` and installs the every-minute trigger. Run `status` any time to see the settings and every tagged Doc.
 

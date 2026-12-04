@@ -33,6 +33,20 @@ const clasp = (cwd: string, ...rest: string[]): void => {
   execFileSync('npx', ['--no-install', 'clasp', ...auth, ...rest], { cwd, stdio: 'inherit' })
 }
 
+/**
+ * The manifests ship in UTC, so nobody inherits another person's time zone. SCRIPT_TIME_ZONE (a
+ * repository variable in CI) sets the pushed script's own; the manifest on disk is put back after.
+ * The person's settings.json timeZone, when present, still wins for dates.
+ */
+function pushWithZone(dir: string, push: () => void): void {
+  const zone = process.env.SCRIPT_TIME_ZONE
+  const file = join(dir, 'appsscript.json')
+  if (!zone) return push()
+  const original = readFileSync(file, 'utf8')
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(original), timeZone: zone }, null, 2) + '\n')
+  try { push() } finally { writeFileSync(file, original) }
+}
+
 execFileSync('node', ['script/build.ts'], { cwd: root, stdio: 'inherit' })
 let failed = false
 for (const s of SCRIPTS) {
@@ -49,7 +63,7 @@ for (const s of SCRIPTS) {
       }
       clasp(dir, 'create-script', '--type', 'standalone', '--title', s.title, '--rootDir', '.')
     }
-    clasp(dir, 'push', '--force')
+    pushWithZone(dir, () => clasp(dir, 'push', '--force'))
     const id = JSON.parse(readFileSync(claspFile, 'utf8')).scriptId
     console.log(`${s.title}: pushed to https://script.google.com/d/${id}/edit`)
   } catch (e) {

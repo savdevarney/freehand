@@ -33,6 +33,7 @@ Three levels. Nothing is required beyond the first, and each level is written by
 {
   "freehand": 1,
   "tablet": "supernote",
+  "timeZone": "America/New_York",
   "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
   "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
   "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
