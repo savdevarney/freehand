@@ -4,7 +4,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { AliveFile, CommandAction, FolderSource, JsonStateStore, RETRY_MS, Watcher } from './watcher.ts'
+import { AliveFile, CommandAction, FolderSource, JsonStateStore, RETRY_MS, Watcher, keepBeating } from './watcher.ts'
 import { launchAgent, stopCode, watchLoop } from './watch.ts'
 import { Stopped } from './watcher.ts'
 import { COMMANDS, invocation } from './freehand.ts'
@@ -175,4 +175,35 @@ test('watch: the wait between checks ends at once on abort, and so does a check 
   const stuck = watchLoop({ everyMs: 60_000, check: (s) => new Promise((_, no) => s?.addEventListener('abort', () => no(new Stopped()))) }, second.signal)
   second.abort()
   await stuck
+})
+
+test('watch: the alive file keeps being written while a long command runs, and stops after', async () => {
+  const beats: number[] = []
+  const stop = keepBeating({ beat: (at) => { beats.push(at) } }, NOW, 20)
+  await new Promise((r) => setTimeout(r, 110))
+  stop()
+  const during = beats.length
+  assert.ok(during >= 3, `beat ${during} times in 110 ms at 20 ms`)
+  await new Promise((r) => setTimeout(r, 60))
+  assert.equal(beats.length, during, 'no beats once stopped')
+  const logged: string[] = []
+  keepBeating({ beat: () => { throw new Error('gone') } }, NOW, 1000, (l) => logged.push(l))()
+  assert.match(logged[0], /could not write the alive file: gone/, 'a failed beat is logged, not thrown')
+})
+
+test("watch: the command line won't write over a config watch's state", () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'freehand-state-')), 'watch.json')
+  writeFileSync(file, JSON.stringify({ pages: { lastSeen: '2026-01-01T00:00:00.000Z' }, repos: {} }))
+  assert.throws(() => new JsonStateStore(file).load(), /state of a watch from a config: give --state another file/)
+  writeFileSync(file, JSON.stringify({ lastSeen: null }))
+  assert.deepEqual(new JsonStateStore(file).load(), { lastSeen: null })
+})
+
+test('watch: --every and --quiet must be numbers above 0', () => {
+  const notes = folder({})
+  for (const [flag, value] of [['--every', '0'], ['--quiet', 'abc']]) {
+    const r = spawnSync(process.execPath, [CLI, 'watch', notes, '--run', 'true', flag, value, '--once'], { encoding: 'utf8' })
+    assert.equal(r.status, 2)
+    assert.match(r.stderr, new RegExp(`${flag} should be a number above 0, not "${value}"`))
+  }
 })
