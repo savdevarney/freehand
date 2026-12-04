@@ -304,9 +304,9 @@ def loop() -> str:
 
 def loop_mobile() -> str:
     """The loop for a phone: the same steps stacked down the page, with the way round again up the
-    left edge. Drawn at 720 wide so it shows at half size on a phone, where the wide one's words
+    left edge. Drawn at 760 wide so it shows at half size on a phone, where the wide one's words
     would be a quarter size and too small to read."""
-    W, cx, cw = 720, 380, 460          # the sheet, and the column of cards: centre and width
+    W, cx, cw = 760, 380, 460          # the sheet, and the column of cards: centre and width
     left = cx - cw / 2
     b = hand('the loop', 48, 92, 64, 900)
     b += mono('out to paper, the pen comes back,', 48, 136, 22)
@@ -322,7 +322,7 @@ def loop_mobile() -> str:
     dtop = 660
     b += device_card(dcx, dtop + dh / 2, dw, [('your e-ink device', 30, 700), ('read, mark, write', 26, 400)], 50)
     b += line([(dcx + dw / 2, dtop + dh / 2), (516, dtop + dh / 2)], 51, dashed=True)
-    b += card(516, dtop + dh / 2 - 60, 184, 120, [('Ask Agent', 30, 700), ('ask from', 24, 400), ('the page', 24, 400)], 52, dashed=True)
+    b += card(516, dtop + dh / 2 - 80, 222, 160, [('Ask Agent', 40, 700), ('ask from', 30, 400), ('the page', 30, 400)], 52, dashed=True)
     y = dtop + dh                       # the device's bottom edge
     b += line([(cx, y), (cx, y + 118)], 60, head=True)
     b += hand('pages and marks,', cx + 20, y + 76, 26) + hand('when you sync', cx + 20, y + 104, 26)
