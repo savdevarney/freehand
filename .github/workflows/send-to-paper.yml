@@ -89,7 +89,7 @@ jobs:
 
       - name: Install Chromium
         if: steps.plan.outputs.live == 'true'
-        run: cd .freehand && npx --no-install playwright install --with-deps chromium
+        run: cd .freehand && npx --no-install playwright install chromium # the runner already has its libraries
 
       - name: Render
         id: render
