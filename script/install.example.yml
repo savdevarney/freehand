@@ -25,7 +25,13 @@ on:
 jobs:
   install:
     uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.2.0
-    secrets: inherit
+    # Named one by one: `secrets: inherit` only reaches a workflow in the same account or
+    # organization, and Freehand's lives in another.
+    secrets:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
+      GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
+      FREEHAND_TOKEN: ${{ secrets.FREEHAND_TOKEN }}
     with:
       version: v0.2.0
       time-zone: ${{ vars.SCRIPT_TIME_ZONE || 'UTC' }}
