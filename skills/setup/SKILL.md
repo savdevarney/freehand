@@ -1,6 +1,6 @@
 ---
 name: freehand-setup
-description: "Set Freehand up for someone, or check an install: ask a few questions, find or make the Drive folders, write and check freehand/settings.json, give the AI the skills, and hand the person a short, timed list of the steps only they can do (installing the Apps Script, the Docs panel, the optional watcher). Use when someone says 'set up Freehand', 'install Freehand', 'connect my Supernote', or when another Freehand skill finds no settings."
+description: "Set Freehand up for someone, or check an install: ask a few questions, find or make the Drive folders, write and check freehand/settings.json, give the AI the skills, and hand the person a short, timed list of the steps only they can do (installing the Apps Script, the Docs panel, the optional watcher). Also adds Send to paper to git repos in one ask. Use when someone says 'set up Freehand', 'install Freehand', 'connect my Supernote', 'add <repo> to paper', 'send <repo>'s docs to my Supernote', or when another Freehand skill finds no settings."
 ---
 
 # freehand-setup
@@ -13,10 +13,10 @@ What each piece is: the repo's `README.md`. What the connectors can and can't do
 
 Ask only what you can't find yourself, and offer the usual answer for each:
 
-1. **Which tablet?** A Supernote, or another tablet that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
-2. **Which Google account does the tablet sync to?** The script runs most simply in that same account. If they keep scripts in another account, the tablet's account must share its tablet folder and the `freehand` folder with it as an editor.
+1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
+2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
 3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs Python.
-4. **Where should reading copies go by default?** For example `Supernote/Document/study`.
+4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
 
 Your Drive connector must be signed in as the account the script will run as. If it isn't, say so now: files you create would belong to another account, and the script couldn't clean them up.
@@ -27,13 +27,13 @@ Find each folder with the Drive connector (`search_files` by name and parent), o
 
 | Folder | Usually | Needed for |
 |---|---|---|
-| The tablet's documents folder | `Supernote/Document` | everything sent to paper |
+| The e-ink device's documents folder | `Supernote/Document` | everything sent to paper |
 | `proofs` inside it | `Supernote/Document/proofs` | proofs |
 | A reading-copies folder inside it | `Supernote/Document/study` | copies |
 | `freehand` in My Drive, with `sent` inside it | `freehand/`, `freehand/sent/` | settings, records, the script's inbox |
 | The notebooks folder | `Supernote/Note` | reading pages |
 
-The tablet makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the tablet and sync once. Then look again, rather than making a `Supernote` folder yourself.
+The e-ink device makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the e-ink device and sync once. Then look again, rather than making a `Supernote` folder yourself.
 
 ## 3. Write the settings
 
@@ -43,6 +43,7 @@ Write `settings.json` locally first, then check it:
 {
   "freehand": 1,
   "tablet": "supernote",
+  "timeZone": "<their time zone, for example America/New_York>",
   "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
   "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
   "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
@@ -52,7 +53,7 @@ Write `settings.json` locally first, then check it:
 }
 ```
 
-`notebooks` and `pages` are only for reading pages. Then:
+`notebooks` and `pages` are only for reading pages. `timeZone` dates what the script sends; without it the script uses its own, which is UTC as shipped. Then:
 
 ```sh
 node skills/setup/check-settings.ts <settings.json>
@@ -87,12 +88,28 @@ If they use clasp, `npm run scripts:create` replaces steps 1's pasting.
 When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
-2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the tablet. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
+2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
 3. **Reading, if they asked for it:** `python3 skills/read/read-pages.py --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
 
 ## 7. Write down where things are
 
 In their notes, or wherever their AI looks first: the account the script runs as, the `freehand` folder's id, the inbox's id (from the script's `status`), and which optional parts are on. The next session then starts from that note, rather than searching Drive again.
+
+## Add a repo to Send to paper
+
+So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git repo"). **One ask:** which repos (and, if it isn't obvious, the person's time zone). Then do all of this yourself and come back only with what needs them.
+
+1. **For each repo,** in a checkout of its default branch:
+   ```sh
+   node skills/setup/add-repo.ts <checkout> --time-zone <their zone> [--branch <default branch>]
+   ```
+   It writes `paper.yml` (an empty queue, with examples in its comments) unless there is one, and `.github/workflows/send-to-paper.yml`, and prints the repo's `owner/name`. Commit them the way that repo takes changes: its own rules first (a pull request if it reviews everything), else straight to its default branch. Nothing runs until the workflow is on that branch.
+2. **Tell the script.** Add each `owner/name` to `freehand/repos.json` in Drive (`{"repos": ["owner/name", ...]}`) with the Drive connector: create it if it isn't there (then the connector can update it later), else update it. If the connector can't update it because another account made it, ask the person to add the lines, or set the script property `GITHUB_REPOS` instead.
+3. **Check, with the inbox:** drop `{"op": "paper"}` into `freehand/inbox/` and read `paper.done.json` a minute later. Each repo says `ok`, or what's wrong:
+   - `no token for <owner>`: the one step that needs the person. A fine-grained token belongs to one owner (a user or an organization), so each owner needs its own: github.com/settings/personal-access-tokens, Generate new token, **Resource owner** `<owner>`, **Only select repositories** (the ones added) or All repositories, **Repository permissions: Actions, Read and write**, a year's expiry. Then in the script's Project Settings, Script properties: `GITHUB_TOKEN_<OWNER>` (the owner upper-cased, other characters as `_`: `my-org` is `GITHUB_TOKEN_MY_ORG`); `GITHUB_TOKEN` covers any owner without its own. If a token for that owner exists but lists only some repos, they **edit** it (its page, Repository access) and add the new ones: the token's value doesn't change, so nothing else needs setting.
+   - `listing artifacts: GitHub says 404` (or 403): the token can't see that repo, or lacks Actions read. Same page, edit the token.
+   - No answer at all, or `op` unknown: the script predates multi-repo paper. Push Freehand's script (`npm run scripts:push`, or the deploy workflow) and check again.
+4. **Tell them** which repos are ready, and that sending is now an edit to `paper.yml` and a push.
 
 ## Checking an existing install
 

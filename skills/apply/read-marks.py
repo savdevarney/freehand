@@ -3,7 +3,7 @@
 
 A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds
 ink only, for the pages you marked; this puts each of those pages back together (the PDF page,
-fitted to the screen as the tablet showed it, with your pen in red and your highlighter as a yellow
+fitted to the screen as the e-ink device showed it, with your pen in red and your highlighter as a yellow
 tint) and pulls out what text can be read mechanically. Your AI reads the rest from the pictures.
 
     python3 skills/apply/read-marks.py <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>
@@ -16,7 +16,7 @@ Writes `<dir>/page-<n>.png` for each marked page (n is the PDF's page number) an
 
 `marked` finds underlines and highlights from where the ink sits; strike-throughs, carets, circles,
 arrows, ticks and margin notes are not detected, so read those from the picture. `handwriting` is
-the tablet's own handwriting recognition of the ink, when it has any: a hint, never the source.
+the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
 `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
 the box is ticked.
 

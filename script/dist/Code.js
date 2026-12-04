@@ -282,15 +282,38 @@ var Freehand = (() => {
   function props2() {
     return PropertiesService.getScriptProperties();
   }
-  function paperConfigured() {
-    return Boolean(props2().getProperty("GITHUB_TOKEN") && props2().getProperty("GITHUB_REPO"));
+  function paperRepos() {
+    const found = /* @__PURE__ */ new Set();
+    const add = (r) => {
+      const t = String(r ?? "").trim();
+      if (/^[\w.-]+\/[\w.-]+$/.test(t)) found.add(t);
+    };
+    const folderId = props2().getProperty("FREEHAND_FOLDER_ID");
+    if (folderId) {
+      try {
+        const files = DriveApp.getFolderById(folderId).getFilesByName("repos.json");
+        if (files.hasNext()) (JSON.parse(files.next().getBlob().getDataAsString()).repos || []).forEach(add);
+      } catch (e) {
+        console.log(`paper: repos.json: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    ;
+    (props2().getProperty("GITHUB_REPOS") || "").split(",").forEach(add);
+    add(props2().getProperty("GITHUB_REPO"));
+    return [...found];
   }
-  function github(path, method = "get", redirects = true) {
-    const repo = (props2().getProperty("GITHUB_REPO") || "").trim();
+  function tokenFor(repo) {
+    const owner = repo.split("/")[0].toUpperCase().replace(/[^A-Z0-9]/g, "_");
+    return (props2().getProperty(`GITHUB_TOKEN_${owner}`) || props2().getProperty("GITHUB_TOKEN") || "").trim();
+  }
+  function paperConfigured() {
+    return paperRepos().some((r) => Boolean(tokenFor(r)));
+  }
+  function github(repo, path, method = "get", redirects = true) {
     return UrlFetchApp.fetch(`${API}/repos/${repo}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${(props2().getProperty("GITHUB_TOKEN") || "").trim()}`,
+        Authorization: `Bearer ${tokenFor(repo)}`,
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28"
       },
@@ -298,14 +321,14 @@ var Freehand = (() => {
       muteHttpExceptions: true
     });
   }
-  function waiting() {
-    const res = github("/actions/artifacts?per_page=100");
-    if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check GITHUB_TOKEN has Actions read)`);
+  function waiting(repo) {
+    const res = github(repo, "/actions/artifacts?per_page=100");
+    if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`);
     const all = JSON.parse(res.getContentText()).artifacts || [];
     return all.filter((a) => /^paper-/.test(a.name) && !a.expired).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
   }
-  function download(a) {
-    const res = github(`/actions/artifacts/${a.id}/zip`, "get", false);
+  function download(repo, a) {
+    const res = github(repo, `/actions/artifacts/${a.id}/zip`, "get", false);
     if (res.getResponseCode() !== 302) throw new Error(`downloading ${a.name}: GitHub says ${res.getResponseCode()}`);
     const headers = res.getAllHeaders();
     const location = headers.Location || headers.location;
@@ -313,48 +336,72 @@ var Freehand = (() => {
     if (zip.getResponseCode() !== 200) throw new Error(`downloading ${a.name}: storage says ${zip.getResponseCode()}`);
     return Utilities.unzip(zip.getBlob().setContentType("application/zip"));
   }
-  function pullPaper(sentFolderId, started = Date.now()) {
-    if (!paperConfigured()) return [];
+  function pullPaper(folders, started = Date.now()) {
     const placed = [];
-    for (const a of waiting()) {
+    for (const repo of paperRepos()) {
+      if (!tokenFor(repo)) continue;
       if (Date.now() - started > BUDGET_MS) break;
+      try {
+        pullRepo(repo, folders, started, placed);
+      } catch (e) {
+        console.log(`paper: ${e instanceof Error ? e.message : String(e)} (${repo})`);
+      }
+    }
+    return placed;
+  }
+  function pullRepo(repo, folders, started, placed) {
+    for (const a of waiting(repo)) {
+      if (Date.now() - started > BUDGET_MS) return;
       const key = `PAPER_${a.id}`;
       const done = JSON.parse(props2().getProperty(key) || "[]");
       const files = {};
-      for (const b of download(a)) files[(b.getName() || "").split("/").pop() || ""] = b;
+      for (const b of download(repo, a)) files[(b.getName() || "").split("/").pop() || ""] = b;
       if (!files["paper-batch.json"]) throw new Error(`${a.name} has no paper-batch.json`);
       const batch = JSON.parse(files["paper-batch.json"].getDataAsString());
       const record = [];
       for (const e of batch.entries) {
         if (done.includes(e.file)) continue;
-        if (Date.now() - started > BUDGET_MS) return placed;
+        if (Date.now() - started > BUDGET_MS) return;
         const pdf = files[e.file];
         if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`);
-        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"));
+        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"), folders);
+        if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId));
         done.push(e.file);
         props2().setProperty(key, JSON.stringify(done));
         record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result });
         placed.push(e.path);
       }
-      const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
-      DriveApp.getFolderById(sentFolderId).createFile(
-        `${a.name} (placed ${date}).json`,
-        JSON.stringify({ artifact: a.name, commit: batch.commit, placed: (/* @__PURE__ */ new Date()).toISOString(), entries: record }, null, 2) + "\n",
+      const date = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd");
+      DriveApp.getFolderById(folders.sent).createFile(
+        `${repo.split("/")[1]} ${a.name} (placed ${date}).json`,
+        JSON.stringify({ repo, artifact: a.name, commit: batch.commit, placed: (/* @__PURE__ */ new Date()).toISOString(), entries: record }, null, 2) + "\n",
         "application/json"
       );
-      const del = github(`/actions/artifacts/${a.id}`, "delete");
+      const del = github(repo, `/actions/artifacts/${a.id}`, "delete");
       if (del.getResponseCode() !== 204 && del.getResponseCode() !== 404) {
         throw new Error(`placed ${a.name} but GitHub would not delete it (${del.getResponseCode()}): the token needs Actions read and write`);
       }
       props2().deleteProperty(key);
-      console.log(`paper: placed ${a.name} (${record.length} PDFs)`);
+      console.log(`paper: placed ${a.name} from ${repo} (${record.length} PDFs)`);
     }
-    return placed;
   }
-  function placeEntry(e, pdf) {
+  function paperStatus() {
+    return paperRepos().map((repo) => {
+      const owner = repo.split("/")[0];
+      if (!tokenFor(repo)) return { repo, ok: false, token: false, error: `no token for ${owner}: set GITHUB_TOKEN_${owner.toUpperCase().replace(/[^A-Z0-9]/g, "_")}` };
+      try {
+        return { repo, ok: true, token: true, waiting: waiting(repo).length };
+      } catch (e) {
+        return { repo, ok: false, token: true, error: e instanceof Error ? e.message : String(e) };
+      }
+    });
+  }
+  function placeEntry(e, pdf, folders) {
     if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
     if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
-    let folder = DriveApp.getFolderById(e.folder.id);
+    const id = e.folder.id || e.folder.setting && folders[e.folder.setting];
+    if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`);
+    let folder = DriveApp.getFolderById(id);
     for (const name of e.under) {
       const next = folder.getFoldersByName(name);
       folder = next.hasNext() ? next.next() : folder.createFolder(name);
@@ -363,17 +410,27 @@ var Freehand = (() => {
     if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
     const old = first(folder.getFilesByName(e.name));
     if (!old) return { fileId: folder.createFile(pdf).getId(), created: true };
-    const kept = keepMarked(folder, old, e.name);
+    const kept = keepMarked(folder, old, e.name, folders.timeZone);
     if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
     Drive.Files.update({}, old.getId(), pdf);
     return { fileId: old.getId(), kept };
   }
-  function keepMarked(folder, pdf, name) {
+  function fileRecord(e, files, sentId, pdfId) {
+    const rec = files[e.record];
+    const snap = files[e.snapshot];
+    if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`);
+    if (e.record_name.includes("/")) throw new Error(`not a record name: ${e.record_name}`);
+    const sent = DriveApp.getFolderById(sentId);
+    const record = { ...JSON.parse(rec.getDataAsString()), pdf_id: pdfId };
+    sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
+    sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
+  }
+  function keepMarked(folder, pdf, name, timeZone) {
     const mark = first(folder.getFilesByName(`${name}.mark`));
     if (!mark) return false;
     let dest = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
     const base = name.replace(/\.pdf$/i, "");
-    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
+    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
     for (const n of ["kept", base, stamp]) {
       const next = dest.getFoldersByName(n);
       dest = next.hasNext() ? next.next() : dest.createFolder(n);
@@ -433,7 +490,7 @@ var Freehand = (() => {
     return out;
   }
   function card(e, notice) {
-    const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your tablet");
+    const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your e-ink device");
     const builder = CardService.newCardBuilder().setHeader(header);
     const doc = e.docs;
     if (!doc || !doc.id) {
@@ -451,11 +508,11 @@ var Freehand = (() => {
     builder.addSection(status2);
     const sendProof = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "proof" });
     builder.addSection(CardService.newCardSection().setHeader("Proof").addWidget(CardService.newTextParagraph().setText("A round of edits: mark it up, tick Done, and your edits come back into this Doc.")).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a proof").setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))));
-    const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the tablet");
+    const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the e-ink device");
     const current = tag?.folder || "";
     for (const f of tabletFolders(s)) folders.addItem(f, f, f === current);
     const sendCopy = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "copy" });
-    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the tablet; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
+    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the e-ink device; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
     return builder.build();
   }
   function onDocsHomepage(e) {
@@ -494,8 +551,8 @@ var Freehand = (() => {
     inbox(s);
     ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "run").forEach((t) => ScriptApp.deleteTrigger(t));
     ScriptApp.newTrigger("run").timeBased().everyMinutes(1).create();
-    const watching = watcherConfigured() ? "watching the tablet every minute (status shows the folders)" : "not watching the tablet (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
-    const paper = paperConfigured() ? "paper from GitHub every minute" : "no paper from GitHub (no GITHUB_TOKEN and GITHUB_REPO)";
+    const watching = watcherConfigured() ? "watching the e-ink device every minute (status shows the folders)" : "not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
+    const paper = paperConfigured() ? `paper from ${paperRepos().join(", ")} every minute` : "no paper from GitHub (no repo with a token: repos.json, GITHUB_REPOS or GITHUB_REPO, and GITHUB_TOKEN)";
     console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`);
     run();
   }
@@ -511,7 +568,7 @@ var Freehand = (() => {
       const s = settings();
       handleInbox(s);
       try {
-        pullPaper(s.sent.folderId);
+        pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId, timeZone: zoneOf(s) });
       } catch (e) {
         console.log(`paper: ${message(e)}`);
       }
@@ -542,6 +599,9 @@ var Freehand = (() => {
   function dispatchNow() {
     dispatch();
     console.log("Asked GitHub to run the workflow.");
+  }
+  function zoneOf(s) {
+    return s.timeZone || Session.getScriptTimeZone();
   }
   function settings() {
     const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID");
@@ -612,6 +672,7 @@ var Freehand = (() => {
     }
     if (req.op === "scan") return { sent: scanTags(s) };
     if (req.op === "clear") return clearFiles(s, req.fileIds || []);
+    if (req.op === "paper") return { repos: paperStatus() };
     throw new Error(`unknown op: ${req.op}`);
   }
   function clearFiles(s, ids) {
@@ -682,7 +743,7 @@ var Freehand = (() => {
   function sendDoc(s, req, tag) {
     const src = DriveApp.getFileById(req.docId);
     const title = src.getName();
-    const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const date = Utilities.formatDate(/* @__PURE__ */ new Date(), zoneOf(s), "yyyy-MM-dd");
     const sentFolder = DriveApp.getFolderById(s.sent.folderId);
     const round = nextRound(title, req.mode, baseNames(sentFolder));
     const name = recordName(title, req.mode, round, date);

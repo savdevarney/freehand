@@ -15,12 +15,19 @@ const OPTIONAL = ['documents', 'inbox', 'notebooks'] as const
 /** A Drive id is the last part of a folder's address: letters, digits, - and _, about 33 characters. */
 const DRIVE_ID = /^[A-Za-z0-9_-]{20,}$/
 
+/** A time zone name the platform knows (IANA), as Apps Script and Intl both take. */
+function validZone(z: unknown): boolean {
+  if (typeof z !== 'string' || !z) return false
+  try { new Intl.DateTimeFormat('en', { timeZone: z }); return true } catch { return false }
+}
+
 export function checkSettings(raw: unknown): string[] {
   const problems: string[] = []
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return ['settings must be a JSON object']
   const s = raw as Record<string, unknown>
   if (s.freehand !== 1) problems.push('"freehand" must be 1 (the settings format)')
-  if (typeof s.tablet !== 'string' || !s.tablet) problems.push('"tablet" must name the tablet, for example "supernote"')
+  if (typeof s.tablet !== 'string' || !s.tablet) problems.push('"tablet" must name the e-ink device, for example "supernote"')
+  if (s.timeZone !== undefined && !validZone(s.timeZone)) problems.push('"timeZone" must be a time zone name, for example "Europe/Paris"')
 
   const folder = (key: string, required: boolean) => {
     const v = s[key]

@@ -1,0 +1,19 @@
+# What in this repo goes to paper: reading copies kept current on the e-ink device, and proofs to
+# mark up by hand. Push a change here and Send to paper (.github/workflows/own-paper.yml) does
+# the rest. The whole format: skills/send/SKILL.md in Freehand, "A git repo".
+
+# Reading copies, rewritten in place whenever the file changes; marks on them become notes.
+#   - docs/**/*.md
+#   - {glob: docs/research/*.md, folder: study/freehand}
+copies: []
+
+# Where copies go, under the device's documents folder (default: the copies folder in settings.json).
+# folder: study/freehand
+
+# Proofs to send: one round each, and the line is taken off once it's sent.
+#   - docs/plan.md
+#   - {file: docs/plan.md, title: "freehand launch plan"}
+proofs: []
+
+# How a proof's edits come back: pull-request, or main.
+edits: pull-request

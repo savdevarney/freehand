@@ -2,14 +2,14 @@
   "name": "freehand",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "Pen first, AI second: send Google Docs and markdown to a handwriting tablet as PDFs to mark up, and bring the marks back.",
+  "description": "Pen first, AI second: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
   },
   "scripts": {
     "build": "node script/build.ts",
-    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/setup/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts'",
     "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm test",
     "render": "node skills/send/render.ts",
     "clip": "node skills/send/clip.ts",
@@ -23,7 +23,8 @@
     "linkedom": "0.18.15",
     "marked": "12.0.2",
     "pdf-lib": "1.17.1",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@google/clasp": "3.4.1",

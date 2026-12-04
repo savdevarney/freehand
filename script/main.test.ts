@@ -16,9 +16,9 @@ const TODAY = '2026-11-30'
 interface Node { id: string; name: string; parent: string | null; folder: boolean; trashed: boolean;
   description: string; content: string; created: number; updated: number; mime: string }
 
-interface FakeArtifact { id: number; name: string; created_at: string; expired?: boolean; files: Record<string, string>; deleted?: boolean }
+interface FakeArtifact { id: number; name: string; created_at: string; expired?: boolean; files: Record<string, string>; deleted?: boolean; repo?: string }
 
-function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[]; deleteCode?: number } = {}) {
+function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[]; deleteCode?: number; denied?: string[]; auth?: string[] } = {}) {
   let n = 0
   const nodes = new Map<string, Node>()
   const props = new Map<string, string>()
@@ -134,7 +134,10 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
       const art = /\/actions\/artifacts(?:\/(\d+)(\/zip)?)?(\?|$)/.exec(url)
       if (art) {
         assert.ok(o.headers?.Authorization, 'GitHub calls carry the token')
-        const list = opts.artifacts || []
+        const repo = /\/repos\/([^/]+\/[^/]+)\//.exec(url)![1]
+        opts.auth?.push(`${repo} ${o.headers!.Authorization}`)
+        if (opts.denied?.includes(repo)) return { getResponseCode: () => 403, getContentText: () => '{}' }
+        const list = (opts.artifacts || []).filter((a) => !a.repo || a.repo === repo)
         if (!art[1]) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ artifacts: list.filter((a) => !a.deleted).map((a) => ({ id: a.id, name: a.name, created_at: a.created_at, expired: !!a.expired })) }) }
         const a = list.find((x) => x.id === Number(art[1]))!
         if (art[2]) {
@@ -159,7 +162,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
         getContentText: () => '# **Title**\n\n**![][image1]**\n\nWords.\n\n[image1]: <data:image/png;base64,AAAA>\n' }
     } },
     Utilities: {
-      formatDate: () => TODAY,
+      formatDate: (_d: Date, zone: string) => { zones.push(zone); return TODAY },
       computeDigest: () => [0, 255, -1],
       newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('latin1') }),
       DigestAlgorithm: { SHA_256: 'SHA_256' },
@@ -182,6 +185,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     Date: class extends Date { constructor(...a: (number | string)[]) { super(a.length ? a[0] : now) } static now() { return now } },
   }
 
+  const zones: string[] = [] // every time zone a date was written in
   // Drive layout: freehand/{settings.json, sent/, inbox/}, Supernote/Document/{proofs, study}
   const freehand = add('freehand', null, { folder: true })
   const documents = add('Document', null, { folder: true })
@@ -202,7 +206,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   runInContext(code, ctx)
   const call = (fn: string) => runInContext(`${fn}()`, ctx)
   const callWith = (fn: string, e: unknown) => { (ctx as Record<string, unknown>).__e = e; return runInContext(`${fn}(__e)`, ctx) }
-  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, folders: { freehand, proofs, study, sent, documents } }
+  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, zones, folders: { freehand, proofs, study, sent, documents } }
 }
 
 test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
@@ -227,7 +231,7 @@ test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
   const snap = g.live((x) => x.name.endsWith('.md') && x.parent === g.folders.sent.id)[0].content
   assert.equal(snap, '# Title\n\n{{image:four-steps}}\n\nWords.\n')
 
-  // the working copy was laid out for the tablet, then trashed
+  // the working copy was laid out for the e-ink device, then trashed
   const work = [...g.nodes.values()].find((x) => x.name.endsWith('(being made)'))!
   assert.ok(work.trashed)
   const laid = g.docs.get(work.id)!.laidOut!
@@ -482,7 +486,7 @@ test('paper: artifacts are placed oldest first, copies in place, proofs as new f
   assert.equal(g.live((x) => x.parent === course.id)[0].content, '%PDF intro')
   assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), ['piece (proof 2026-12-01).pdf'])
   assert.deepEqual(artifacts.map((a) => [a.name, !!a.deleted]), [['paper-bbbbbbb-1', true], ['paper-aaaaaaa-1', true], ['something-else', false]])
-  const rec = JSON.parse(g.live((x) => x.name === `paper-aaaaaaa-1 (placed ${TODAY}).json`)[0].content)
+  const rec = JSON.parse(g.live((x) => x.name === `notes paper-aaaaaaa-1 (placed ${TODAY}).json`)[0].content)
   assert.deepEqual(rec.entries.map((r: { mode: string; created?: boolean }) => [r.mode, !!r.created]), [['copy', false], ['copy', true], ['proof', true]])
   assert.equal(g.props.get('PAPER_1'), undefined, 'progress cleared once deleted')
 })
@@ -510,4 +514,74 @@ test('paper: without the GitHub settings nothing is fetched, and a bad path is r
   g2.call('run')
   assert.ok(g2.log.some((l) => /paper: not a folder path/.test(l)))
   assert.equal(artifacts[0].deleted, undefined, 'left for a person to look at')
+})
+
+test('paper: a batch with no Drive IDs goes to the settings folders, and each record and snapshot is filed', () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const sent = (file: string, record_name: string) => ({ record: file.replace('.pdf', '.json'), snapshot: file.replace('.pdf', '.md'), record_name })
+  const entries = [
+    { ...entry('001.pdf', 'copy', '', [], 'Reading.pdf'), folder: { path: 'copies', id: '', setting: 'copies' }, ...sent('001.pdf', 'Reading (copy 1, 2026-12-03)') },
+    { ...entry('002.pdf', 'copy', '', ['papers'], 'Paper.pdf'), folder: { path: 'Supernote/Document', id: '', setting: 'documents' }, ...sent('002.pdf', 'Paper (copy 1, 2026-12-03)') },
+    { ...entry('003.pdf', 'proof', '', [], 'notes plan - proof 1.pdf'), folder: { path: 'proofs', id: '', setting: 'proofs' }, ...sent('003.pdf', 'notes plan (proof 1, 2026-12-03)') },
+  ]
+  const files: Record<string, string> = { 'paper-batch.json': JSON.stringify({ paper: 1, artifact: 'paper-e-1', commit: 'abc1234', created: '2026-12-03T20:00:00Z', entries }) }
+  for (const n of ['001', '002', '003']) Object.assign(files, { [`${n}.pdf`]: `%PDF ${n}`, [`${n}.json`]: JSON.stringify({ freehand: 1, name: n }), [`${n}.md`]: `words ${n}\n` })
+  artifacts.push({ id: 11, name: 'paper-e-1', created_at: '2026-12-03T20:00:00Z', files })
+  g.call('run')
+
+  assert.deepEqual(g.live((x) => x.parent === g.folders.study.id && !x.folder).map((x) => x.name), ['Reading.pdf'])
+  const papers = g.live((x) => x.folder && x.name === 'papers')[0]
+  assert.equal(papers.parent, g.folders.documents.id)
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), ['notes plan - proof 1.pdf'])
+  const proofPdf = g.live((x) => x.parent === g.folders.proofs.id)[0]
+  const rec = JSON.parse(g.live((x) => x.parent === g.folders.sent.id && x.name === 'notes plan (proof 1, 2026-12-03).json')[0].content)
+  assert.equal(rec.pdf_id, proofPdf.id, 'the record knows which Drive file it describes')
+  assert.equal(g.live((x) => x.parent === g.folders.sent.id && x.name === 'notes plan (proof 1, 2026-12-03).md')[0].content, 'words 003\n')
+  assert.ok(artifacts[0].deleted)
+})
+
+test('paper: every repo in repos.json, each with its owner\'s token; one failing never holds back the rest', () => {
+  const pdf = (artifact: string, repo: string, id: number): FakeArtifact => ({ id, repo, name: artifact, created_at: '2026-12-03T20:00:00Z',
+    files: { 'paper-batch.json': JSON.stringify({ paper: 1, artifact, commit: 'abc1234', created: 'x', entries: [
+      { ...entry('001.pdf', 'proof', '', [], `${artifact} - proof 1.pdf`), folder: { path: 'proofs', id: '', setting: 'proofs' } }] }), '001.pdf': '%PDF' } })
+  const auth: string[] = []
+  const artifacts = [pdf('paper-a-1', 'org/notes', 1), pdf('paper-b-1', 'other/site', 2), pdf('paper-c-1', 'org/broken', 3)]
+  const g = google({ artifacts, auth, denied: ['org/broken'] })
+  g.nodes.set('repos', { id: 'repos', name: 'repos.json', parent: g.folders.freehand.id, folder: false, trashed: false, description: '',
+    content: JSON.stringify({ repos: ['org/broken', 'org/notes', 'other/site', 'not a repo'] }), created: 0, updated: 0, mime: 'application/json' })
+  g.props.set('GITHUB_TOKEN', 'org-token'); g.props.set('GITHUB_TOKEN_OTHER', 'other-token')
+  g.call('run')
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name).sort(), ['paper-a-1 - proof 1.pdf', 'paper-b-1 - proof 1.pdf'])
+  assert.ok(auth.includes('other/site Bearer other-token') && auth.includes('org/notes Bearer org-token'), 'each owner\'s own token')
+  assert.ok(g.log.some((l) => /paper: listing artifacts: GitHub says 403 .*\(org\/broken\)/.test(l)))
+  assert.deepEqual(artifacts.map((a) => !!a.deleted), [true, true, false])
+})
+
+test('paper: the inbox answers which repos are reachable, never with a token', () => {
+  const g = google({ artifacts: [], denied: ['org/broken'] })
+  g.props.set('GITHUB_REPOS', 'org/notes, org/broken, solo/x'); g.props.set('GITHUB_TOKEN_ORG', 'secret-org')
+  g.call('setup')
+  const inbox = g.live((x) => x.folder && x.name === 'inbox')[0]
+  g.nodes.set('q', { id: 'q', name: 'paper.json', parent: inbox.id, folder: false, trashed: false, description: '', content: '{"op": "paper"}', created: 0, updated: 0, mime: 'application/json' })
+  g.call('run')
+  const answer = g.live((x) => x.name === 'paper.done.json')[0].content
+  assert.doesNotMatch(answer, /secret/)
+  assert.deepEqual(JSON.parse(answer).repos.map((r: { repo: string; ok: boolean; error?: string }) => [r.repo, r.ok, r.error?.slice(0, 22) ?? '']), [
+    ['org/notes', true, ''], ['org/broken', false, 'listing artifacts: Git'], ['solo/x', false, 'no token for solo: set'],
+  ])
+})
+
+test('dates are in the person\'s time zone from settings.json, else the script\'s own', () => {
+  const g = google()
+  g.addDoc('plan', 'freehand: proof')
+  g.call('scanNow')
+  assert.ok(g.zones.length && g.zones.every((z) => z === 'America/Los_Angeles'), 'no timeZone in settings: the script\'s')
+  const h = google()
+  const settings = h.live((x) => x.name === 'settings.json')[0]
+  settings.content = JSON.stringify({ ...JSON.parse(settings.content), timeZone: 'Europe/Paris' })
+  h.addDoc('plan', 'freehand: proof')
+  h.call('scanNow')
+  assert.ok(h.zones.length && h.zones.every((z) => z === 'Europe/Paris'))
 })

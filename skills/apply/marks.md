@@ -29,6 +29,6 @@ Read these two carefully, because they decide what happens:
 - **Edits and comments are different.** A clear edit (delete, insert, replace, move) in the person's own words is theirs to make, so apply it. A comment, a squiggle, a question or an instruction never changes their sentences silently: suggest the change and wait for a yes.
 - **Read against what was printed.** Match every mark to the words on the page it was made on (the proof's snapshot), never to the source as it is now.
 - **When you can't read it, ask.** Write an unreadable word as `[?]` and leave the edit waiting with a question, rather than guessing.
-- **The mechanical reading is a hint.** `read-marks.py` finds underlines and highlights by where the ink sits, and the tablet's handwriting recognition is often wrong. The picture is the source.
+- **The mechanical reading is a hint.** `read-marks.py` finds underlines and highlights by where the ink sits, and the e-ink device's handwriting recognition is often wrong. The picture is the source.
 
 Your own system can add meanings on top: hashtags, colours, a symbol you always use for "an idea". Write them down somewhere your AI reads, and keep this table for the marks everyone makes.

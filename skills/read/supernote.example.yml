@@ -1,4 +1,4 @@
-# Read new notebook pages whenever the tablet syncs. Copy this into your notes repo as
+# Read new notebook pages whenever the e-ink device syncs. Copy this into your notes repo as
 # .github/workflows/supernote.yml (the name the freehand script's watcher starts by default).
 #
 # The watcher (script/watch.ts) starts it when new pages have synced to Drive; it also runs once a

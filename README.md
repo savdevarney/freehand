@@ -1,12 +1,12 @@
 # Freehand
 
-Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink tablet, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts.
+Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts.
 
-- **Send anything to your tablet** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the tablet (your marks become notes).
+- **Send anything to your e-ink device** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the e-ink device (your marks become notes).
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
-- **Everything runs in your own accounts:** one Apps Script in your Google account, a few skills for your AI agent, and your tablet syncing a Google Drive folder. No laptop has to stay on.
+- **Everything runs in your own accounts:** one Apps Script in your Google account, a few skills for your AI agent, and your e-ink device syncing a Google Drive folder. No laptop has to stay on.
 
-Built and used daily with a Supernote. Any tablet that syncs a Google Drive folder should work for sending; reading pages back is Supernote-only for now.
+**Right now it works only with a Supernote syncing to Google Drive.** That's the setup it's built and used daily with, and the only one tested. Sending PDFs should work for any e-ink device that syncs a Google Drive folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices and other clouds are open for forks and pull requests (below).
 
 ## How it fits together
 
@@ -14,11 +14,11 @@ Built and used daily with a Supernote. Any tablet that syncs a Google Drive fold
   Google Doc ──(tag it, click Send in the Doc, or ask your AI)──┐
                                                                 ▼
                                     freehand script (Apps Script, your Google account)
-                                    copies the Doc, lays it out for the tablet, exports a PDF
+                                    copies the Doc, lays it out for the e-ink device, exports a PDF
                                                                 │
   markdown, a web article ──(ask your AI: skills/send/render.ts, skills/send/clip.ts)──┐
                                                                 ▼        ▼
-                                          your tablet's folder in Google Drive  ──sync──▶  tablet
+                                          your e-ink device's folder in Google Drive  ──sync──▶  e-ink device
                                                                 ▲                            │
                                                                 └────────── sync ────────────┘
                                                                 │
@@ -29,21 +29,21 @@ Built and used daily with a Supernote. Any tablet that syncs a Google Drive fold
 
 | Piece | What it is | Status |
 |---|---|---|
-| [`script/`](script/) **freehand** | The one Apps Script everyone installs: sends tagged Docs (Google's own PDF export), adds a **Freehand panel** to every Doc, does your AI's requests from its inbox within a minute, and watches your tablet's folders for new pages and marks. | built, in daily use |
-| [`skills/send/`](skills/send/) **freehand-send** (skill) | How your AI sends a Doc, a markdown file or a web article, with the record of what was sent. `render.ts` (markdown to PDF), `clip.ts` (a web page to clean markdown). | built |
+| [`script/`](script/) **freehand** | The one Apps Script everyone installs: sends tagged Docs (Google's own PDF export), adds a **Freehand panel** to every Doc, does your AI's requests from its inbox within a minute, and watches your e-ink device's folders for new pages and marks. | built, in daily use |
+| [`skills/send/`](skills/send/) **freehand-send** (skill) | How your AI sends a Doc, a markdown file or a web article, with the record of what was sent. `render.ts` (markdown to PDF), `clip.ts` (a web page to clean markdown), and **Send to paper** (`paper.example.yml`): a repo's `paper.yml` reaches your e-ink device on every push, through a shared GitHub workflow. | built |
 | [`skills/convert/`](skills/convert/) **freehand-convert** (skill) | The one tested route for each conversion: markdown to a Google Doc with its images (one upload, then google-doc-images), a Doc to markdown, a .docx to a Doc, a diagram into a Doc, and which route takes each kind of file to paper. | built |
 | [`ask-agent/`](ask-agent/) **Ask Agent** | A Supernote plugin: lasso your writing or select text in a PDF, tap ✦ Ask, and talk it through with Claude in a panel beside the page, through the Claude API or your own Claude agent. Has its own README and build. | built, in daily use |
 | [`skills/google-doc-images/`](skills/google-doc-images/) (glue) | Places, replaces and tags images in Google Docs as you, because images inserted through Google's APIs show broken. Optional; useful on its own. | built |
-| [`docs/connectors.md`](docs/connectors.md) | What Google's connectors, Apps Script and the tablet can and can't do, each with the date it was last tested. The skills link here instead of repeating it. | kept current |
+| [`docs/connectors.md`](docs/connectors.md) | What Google's connectors, Apps Script and the e-ink device can and can't do, each with the date it was last tested. The skills link here instead of repeating it. | kept current |
 | [`src/core.ts`](src/core.ts) | The rules every part shares (names and rounds, the footer, the page, the Done page, the record, the tag line), as pure functions that run unchanged in Apps Script and in Node. | built |
 | [`skills/setup/`](skills/setup/) **freehand-setup** (skill) | Asks a few questions, finds or makes the Drive folders, writes and checks your settings (`check-settings.ts`), links the skills, gives you a short timed list of the steps only you can do, and proves the install works end to end. Also checks an existing install. | built |
-| [`skills/adapt/`](skills/adapt/) **freehand-adapt** (skill) | For your fork: where each choice lives (the page, the tablet's files, your notes system, your marks, your sources), what every part relies on and must not break, and how to test a change on your real device. | built |
+| [`skills/adapt/`](skills/adapt/) **freehand-adapt** (skill) | For your fork: where each choice lives (the page, the e-ink device's files, your notes system, your marks, your sources), what every part relies on and must not break, and how to test a change on your real device. | built |
 | [`skills/read/`](skills/read/) **freehand-read** (skill) | Reads handwritten notebook pages: `read-pages.py` tracks every page (new, changed, read, filed) in a small state folder with nothing about what pages say, and draws the ones waiting into a scratch folder; your AI transcribes them in your words and files them into whatever notes system you use. | built |
 | [`skills/apply/`](skills/apply/) **freehand-apply** (skill) | Reads the marks on a finished proof and applies them to the source (a Doc, a repo through a pull request, or a file); turns a reading copy's marks into notes. `read-marks.py` puts each marked page back together, the PDF's page under the ink, and `marks.md` is the guide to reading marks. | built |
 
 ## Install (about 20 minutes)
 
-You need a Google account your tablet syncs to (Google Drive), Node 22.18 or later (and Python 3.10 or later to read pages and marks), and an AI agent that uses [Agent Skills](https://agentskills.io) (Claude Code, for example).
+You need a Google account your e-ink device syncs to (Google Drive), Node 22.18 or later (and Python 3.10 or later to read pages and marks), and an AI agent that uses [Agent Skills](https://agentskills.io) (Claude Code, for example).
 
 Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the skills linked), say "set up Freehand". freehand-setup makes the folders and settings (step 2), gives you a short timed list for the script (steps 3, 4 and 6), and checks the whole install once you are done.
 
@@ -52,7 +52,7 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
    git clone https://github.com/savdevarney/freehand && cd freehand
    npm ci && npm run check
    ```
-2. **Make a `freehand` folder in Google Drive** with a `sent` folder inside it, and a `proofs` folder in your tablet's folder (for a Supernote, `Supernote/Document/proofs`). Copy [`settings.example.json`](settings.example.json) into the `freehand` folder as `settings.json` and fill in the folder IDs (the last part of each folder's web address).
+2. **Make a `freehand` folder in Google Drive** with a `sent` folder inside it, and a `proofs` folder in your e-ink device's folder (for a Supernote, `Supernote/Document/proofs`). Copy [`settings.example.json`](settings.example.json) into the `freehand` folder as `settings.json` and fill in the folder IDs (the last part of each folder's web address).
 3. **Install the freehand script** in the Google account that can edit those folders. Pick one:
    - **Paste** (no tools): [script/README.md](script/README.md), "Install". Paste `script/dist/Code.js` and `script/dist/appsscript.json`.
    - **clasp:** turn on the Apps Script API at [script.google.com/home/usersettings](https://script.google.com/home/usersettings), then `npx clasp login` and `npm run scripts:create`.
@@ -64,12 +64,12 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
 6. **Optional, pages back to your AI:** copy [`skills/read/supernote.example.yml`](skills/read/supernote.example.yml) into your notes repo as `.github/workflows/supernote.yml` and set what its comments list (a read-only Google service account, your notebooks folder, and an Anthropic API key if Claude should read the pages for you). Then give the script the watcher's settings ([script/README.md](script/README.md), step 7): every sync starts that workflow, which downloads the changed notebooks, records each page and has your AI read the new ones.
 7. **Optional, images in Docs:** [skills/google-doc-images/README.md](skills/google-doc-images/README.md).
 
-**Try it:** open a Google Doc, click **Send as a proof** in the Freehand panel, wait a minute, and sync your tablet. The proof is in your proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
+**Try it:** open a Google Doc, click **Send as a proof** in the Freehand panel, wait a minute, and sync your e-ink device. The proof is in your proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
 
 ## Use it
 
 **A Google Doc.** Three ways, all ending in the same place:
-- **The panel:** Send as a proof, or Send as a reading copy (pick a folder on the tablet).
+- **The panel:** Send as a proof, or Send as a reading copy (pick a folder on the e-ink device).
 - **The tag:** a line in the Doc's Drive description (Details, Description), checked every five minutes. The script writes back what it did, so the line always shows the state.
   ```
   freehand: proof                                send one round now
@@ -81,7 +81,7 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
 
 **A markdown file** (in a git repo or anywhere): ask your AI. A repo can list standing copies and proofs to send in a `paper.yml` ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go").
 
-**A web article:** "clip this to my tablet" plus a link. Ads, pop-ups and clutter are stripped, images kept, links still tappable. Paywalled sites go through your own signed-in browser; Freehand never works around a paywall or a bot check.
+**A web article:** "clip this to my e-ink device" plus a link. Ads, pop-ups and clutter are stripped, images kept, links still tappable. Paywalled sites go through your own signed-in browser; Freehand never works around a paywall or a bot check.
 
 **Every proof** is a new file with its round in the name, every page names its source and version, and the last page has a **Done** box: nothing is applied until you tick it.
 
@@ -113,13 +113,13 @@ tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.
 
 ## Make it yours
 
-Freehand is one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. Fork it and change it to fit yours: another tablet, another notes system, your own marks. Ask your AI to "adapt Freehand for my <device or tool>": freehand-adapt knows where each choice lives, what must not break, and how to test the change on your real device. If your change would help others, such as a reader for another tablet, send it back as a pull request.
+Freehand is one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. Fork it and change it to fit yours: another e-ink device, another notes system, your own marks. Ask your AI to "adapt Freehand for my <device or tool>": freehand-adapt knows where each choice lives, what must not break, and how to test the change on your real device. If your change would help others, such as a reader for another e-ink device, send it back as a pull request.
 
 ## Privacy
 
 Freehand runs in your accounts: the script in your Google account, the skills in your AI agent. The script reads only the folders and Docs you point it at. The records of what was sent, with a copy of the text as printed, live in your own Drive. Nothing is sent anywhere else.
 
-Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page, plus your note. It goes straight from the tablet to Anthropic's API with your own key ([details](ask-agent/README.md)).
+Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page, plus your note. It goes straight from the e-ink device to Anthropic's API with your own key ([details](ask-agent/README.md)).
 
 ## License
 

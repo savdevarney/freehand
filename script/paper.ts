@@ -8,15 +8,17 @@
  * artifact. Deleting is the acknowledgement: an artifact still there was not placed, and is tried
  * again next minute. The workflow fails (and GitHub emails you) if one waits for over a day.
  *
- * Placing: a reading copy goes over its old file (same Drive file, so the tablet keeps the marks
+ * Placing: a reading copy goes over its old file (same Drive file, so the e-ink device keeps the marks
  * beside it), found by name in its folder, or is created; before a copy with marks is rewritten,
  * the old PDF and its .mark are kept in freehand/kept/<name>/<time>/. A proof is always a new file
- * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives,
- * and any missing folder below one is made.
+ * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives, or
+ * else by settings.json's (the documents, copies or proofs folder), and any missing folder below one
+ * is made. Each PDF's record and snapshot go into freehand/sent, so freehand-apply can read its marks.
  *
- * It uses the watcher's GitHub settings (watch.ts): GITHUB_TOKEN, a fine-grained token for that
- * one repository with Actions read and write (read lists and downloads artifacts, write deletes
- * them), and GITHUB_REPO. Without them it does nothing. Progress through an artifact is kept in a
+ * It pulls from every repo in freehand/repos.json (and GITHUB_REPOS, and the watcher's GITHUB_REPO),
+ * each with its owner's fine-grained token (GITHUB_TOKEN_<OWNER>, else GITHUB_TOKEN) that has Actions
+ * read and write on it (read lists and downloads artifacts, write deletes them). Without a repo and a
+ * token it does nothing. Progress through an artifact is kept in a
  * script property, so a run that times out halfway never sends a proof twice.
  */
 
@@ -26,9 +28,14 @@ export interface PaperEntry {
   source: string
   mode: 'copy' | 'proof'
   path: string // the full Drive path, from My Drive
-  folder: { path: string; id: string } // the nearest folder whose ID paper.yml knows
+  // The nearest folder whose ID paper.yml knows; with no ID, `setting` names which of settings.json's
+  // folders it is, so a repo needs no Drive IDs at all.
+  folder: { path: string; id: string; setting?: 'documents' | 'copies' | 'proofs' }
   under: string[] // folders below that one, made if missing
   name: string
+  record?: string // the record's file inside the artifact, filed in freehand/sent as <record_name>.json
+  snapshot?: string // the snapshot's file, filed beside it as <record_name>.md
+  record_name?: string
   fingerprint?: string
   commit?: string
   pages?: number
@@ -36,6 +43,9 @@ export interface PaperEntry {
 }
 interface Batch { paper: 1; artifact: string; commit: string; created: string; entries: PaperEntry[] }
 interface Artifact { id: number; name: string; created_at: string; expired: boolean }
+
+/** The person's folders, from settings.json: where a PDF goes when its entry has no folder ID. */
+export interface PaperFolders { sent: string; documents: string; copies: string; proofs: string; timeZone?: string }
 
 /** Leave time for the rest of the run: Apps Script stops a run at six minutes. */
 const BUDGET_MS = 4 * 60 * 1000
@@ -45,16 +55,49 @@ function props(): GoogleAppsScript.Properties.Properties {
   return PropertiesService.getScriptProperties()
 }
 
-export function paperConfigured(): boolean {
-  return Boolean(props().getProperty('GITHUB_TOKEN') && props().getProperty('GITHUB_REPO'))
+/**
+ * The repos to pull paper from: freehand/repos.json in Drive ({"repos": ["owner/name", ...]}, a file
+ * an AI can keep up to date), then the GITHUB_REPOS script property (comma-separated), then the
+ * watcher's GITHUB_REPO.
+ */
+export function paperRepos(): string[] {
+  const found = new Set<string>()
+  const add = (r: unknown): void => {
+    const t = String(r ?? '').trim()
+    if (/^[\w.-]+\/[\w.-]+$/.test(t)) found.add(t)
+  }
+  const folderId = props().getProperty('FREEHAND_FOLDER_ID')
+  if (folderId) {
+    try {
+      const files = DriveApp.getFolderById(folderId).getFilesByName('repos.json')
+      if (files.hasNext()) ((JSON.parse(files.next().getBlob().getDataAsString()) as { repos?: unknown[] }).repos || []).forEach(add)
+    } catch (e) {
+      console.log(`paper: repos.json: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  ;(props().getProperty('GITHUB_REPOS') || '').split(',').forEach(add)
+  add(props().getProperty('GITHUB_REPO'))
+  return [...found]
 }
 
-function github(path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'get', redirects = true): GoogleAppsScript.URL_Fetch.HTTPResponse {
-  const repo = (props().getProperty('GITHUB_REPO') || '').trim()
+/**
+ * The token for a repo. A fine-grained token is made for one owner, so each owner can have its own:
+ * GITHUB_TOKEN_<OWNER> (upper case, other characters as _, for example GITHUB_TOKEN_MY_ORG), else GITHUB_TOKEN.
+ */
+export function tokenFor(repo: string): string {
+  const owner = repo.split('/')[0].toUpperCase().replace(/[^A-Z0-9]/g, '_')
+  return (props().getProperty(`GITHUB_TOKEN_${owner}`) || props().getProperty('GITHUB_TOKEN') || '').trim()
+}
+
+export function paperConfigured(): boolean {
+  return paperRepos().some((r) => Boolean(tokenFor(r)))
+}
+
+function github(repo: string, path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'get', redirects = true): GoogleAppsScript.URL_Fetch.HTTPResponse {
   return UrlFetchApp.fetch(`${API}/repos/${repo}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${(props().getProperty('GITHUB_TOKEN') || '').trim()}`,
+      Authorization: `Bearer ${tokenFor(repo)}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     },
@@ -63,17 +106,17 @@ function github(path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'g
   })
 }
 
-function waiting(): Artifact[] {
-  const res = github('/actions/artifacts?per_page=100')
-  if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check GITHUB_TOKEN has Actions read)`)
+function waiting(repo: string): Artifact[] {
+  const res = github(repo, '/actions/artifacts?per_page=100')
+  if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`)
   const all = (JSON.parse(res.getContentText()) as { artifacts: Artifact[] }).artifacts || []
   return all.filter((a) => /^paper-/.test(a.name) && !a.expired)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name))
 }
 
 /** The artifact's zip. GitHub answers with a redirect to storage that must not get the token. */
-function download(a: Artifact): GoogleAppsScript.Base.Blob[] {
-  const res = github(`/actions/artifacts/${a.id}/zip`, 'get', false)
+function download(repo: string, a: Artifact): GoogleAppsScript.Base.Blob[] {
+  const res = github(repo, `/actions/artifacts/${a.id}/zip`, 'get', false)
   if (res.getResponseCode() !== 302) throw new Error(`downloading ${a.name}: GitHub says ${res.getResponseCode()}`)
   const headers = res.getAllHeaders() as Record<string, string>
   const location = headers.Location || headers.location
@@ -83,50 +126,81 @@ function download(a: Artifact): GoogleAppsScript.Base.Blob[] {
 }
 
 /**
- * One pass: place every waiting batch, oldest first, and stop at the first failure (a later batch
- * may hold a newer version of the same copy, so order matters). Returns what was placed.
+ * One pass over every repo. Within a repo, place every waiting batch oldest first and stop at the
+ * first failure (a later batch may hold a newer version of the same copy, so order matters); a
+ * failure in one repo never holds back the others. Returns what was placed.
  */
-export function pullPaper(sentFolderId: string, started = Date.now()): string[] {
-  if (!paperConfigured()) return []
+export function pullPaper(folders: PaperFolders, started = Date.now()): string[] {
   const placed: string[] = []
-  for (const a of waiting()) {
+  for (const repo of paperRepos()) {
+    if (!tokenFor(repo)) continue
     if (Date.now() - started > BUDGET_MS) break
+    try {
+      pullRepo(repo, folders, started, placed)
+    } catch (e) {
+      console.log(`paper: ${e instanceof Error ? e.message : String(e)} (${repo})`)
+    }
+  }
+  return placed
+}
+
+function pullRepo(repo: string, folders: PaperFolders, started: number, placed: string[]): void {
+  for (const a of waiting(repo)) {
+    if (Date.now() - started > BUDGET_MS) return
     const key = `PAPER_${a.id}`
     const done = JSON.parse(props().getProperty(key) || '[]') as string[]
     const files: Record<string, GoogleAppsScript.Base.Blob> = {}
-    for (const b of download(a)) files[(b.getName() || '').split('/').pop() || ''] = b
+    for (const b of download(repo, a)) files[(b.getName() || '').split('/').pop() || ''] = b
     if (!files['paper-batch.json']) throw new Error(`${a.name} has no paper-batch.json`)
     const batch = JSON.parse(files['paper-batch.json'].getDataAsString()) as Batch
     const record: Record<string, unknown>[] = []
     for (const e of batch.entries) {
       if (done.includes(e.file)) continue
-      if (Date.now() - started > BUDGET_MS) return placed // the rest next minute
+      if (Date.now() - started > BUDGET_MS) return // the rest next minute
       const pdf = files[e.file]
       if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`)
-      const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'))
+      const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'), folders)
+      if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId))
       done.push(e.file)
       props().setProperty(key, JSON.stringify(done))
       record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result })
       placed.push(e.path)
     }
-    const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-    DriveApp.getFolderById(sentFolderId).createFile(`${a.name} (placed ${date}).json`,
-      JSON.stringify({ artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
-    const del = github(`/actions/artifacts/${a.id}`, 'delete')
+    const date = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), 'yyyy-MM-dd')
+    DriveApp.getFolderById(folders.sent).createFile(`${repo.split('/')[1]} ${a.name} (placed ${date}).json`,
+      JSON.stringify({ repo, artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
+    const del = github(repo, `/actions/artifacts/${a.id}`, 'delete')
     if (del.getResponseCode() !== 204 && del.getResponseCode() !== 404) {
       throw new Error(`placed ${a.name} but GitHub would not delete it (${del.getResponseCode()}): the token needs Actions read and write`)
     }
     props().deleteProperty(key)
-    console.log(`paper: placed ${a.name} (${record.length} PDFs)`)
+    console.log(`paper: placed ${a.name} from ${repo} (${record.length} PDFs)`)
   }
-  return placed
+}
+
+/**
+ * For the inbox's {"op": "paper"}: every repo, whether it has a token, and whether that token can
+ * list its artifacts. Never the token itself. An AI adding a repo asks this to check its work.
+ */
+export function paperStatus(): Record<string, unknown>[] {
+  return paperRepos().map((repo) => {
+    const owner = repo.split('/')[0]
+    if (!tokenFor(repo)) return { repo, ok: false, token: false, error: `no token for ${owner}: set GITHUB_TOKEN_${owner.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` }
+    try {
+      return { repo, ok: true, token: true, waiting: waiting(repo).length }
+    } catch (e) {
+      return { repo, ok: false, token: true, error: e instanceof Error ? e.message : String(e) }
+    }
+  })
 }
 
 /** Put one PDF where its entry says. */
-export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob): Record<string, unknown> {
+export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob, folders: PaperFolders): Record<string, unknown> {
   if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
   if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
-  let folder = DriveApp.getFolderById(e.folder.id)
+  const id = e.folder.id || (e.folder.setting && folders[e.folder.setting])
+  if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`)
+  let folder = DriveApp.getFolderById(id)
   for (const name of e.under) {
     const next = folder.getFoldersByName(name)
     folder = next.hasNext() ? next.next() : folder.createFolder(name)
@@ -135,19 +209,34 @@ export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob): Reco
   if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
   const old = first(folder.getFilesByName(e.name))
   if (!old) return { fileId: folder.createFile(pdf).getId(), created: true }
-  const kept = keepMarked(folder, old, e.name)
+  const kept = keepMarked(folder, old, e.name, folders.timeZone)
   if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
-  Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the tablet keeps the .mark beside it
+  Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
   return { fileId: old.getId(), kept }
 }
 
+/**
+ * The record and snapshot freehand-apply reads to map marks back to words, filed in freehand/sent
+ * as a send from a session would be, with the placed PDF's ID added.
+ */
+function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.Blob>, sentId: string, pdfId: string): void {
+  const rec = files[e.record!]
+  const snap = files[e.snapshot!]
+  if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`)
+  if (e.record_name!.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
+  const sent = DriveApp.getFolderById(sentId)
+  const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId }
+  sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
+  sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
+}
+
 /** Before a marked copy is rewritten: its PDF and .mark, copied to freehand/kept/<name>/<time>/. */
-function keepMarked(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Drive.File, name: string): string | false {
+function keepMarked(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Drive.File, name: string, timeZone?: string): string | false {
   const mark = first(folder.getFilesByName(`${name}.mark`))
   if (!mark) return false
   let dest = DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || '')
   const base = name.replace(/\.pdf$/i, '')
-  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
+  const stamp = Utilities.formatDate(new Date(), timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
   for (const n of ['kept', base, stamp]) {
     const next = dest.getFoldersByName(n)
     dest = next.hasNext() ? next.next() : dest.createFolder(n)

@@ -1,5 +1,5 @@
 /**
- * The watcher: notice new pages and marks from the tablet, and hand them to your AI.
+ * The watcher: notice new pages and marks from the e-ink device, and hand them to your AI.
  *
  * Each run asks Drive which files in the watched folders changed since the last time. When
  * something changed and Drive has been quiet for a few minutes (so a sync still uploading isn't
@@ -43,7 +43,7 @@ export function watcherConfigured(): boolean {
   return Boolean(props().getProperty('GITHUB_TOKEN') && props().getProperty('GITHUB_REPO') && list('FOLDER_IDS').length)
 }
 
-/** A page or a mark from the tablet: a Supernote notebook or the marks on a PDF. */
+/** A page or a mark from the e-ink device: a Supernote notebook or the marks on a PDF. */
 export function wantedFile(name: string, exclude: readonly string[]): boolean {
   const n = name.toLowerCase()
   return (n.endsWith('.note') || n.endsWith('.mark')) && !n.includes('_conflict_') && !exclude.includes(n)

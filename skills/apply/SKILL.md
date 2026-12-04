@@ -27,7 +27,7 @@ How to read the marks themselves: `marks.md`, beside this file. What the connect
 python3 skills/apply/read-marks.py "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
 ```
 
-It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the tablet's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
+It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the e-ink device's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
 
 **Only when it's done.** Apply a proof only when the Done page is among the marked pages *and* its picture shows the box ticked. Otherwise leave it, however much is marked, and say nothing: the person is still working on it, over as many sittings as they like.
 

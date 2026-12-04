@@ -7,6 +7,8 @@
 #                                computer (a login to your Google account: treat it like a password)
 #   FREEHAND_SCRIPT_ID           the freehand script's ID (Project Settings in the Apps Script editor)
 #   GOOGLE_DOC_IMAGES_SCRIPT_ID  optional: the google-doc-images script's ID
+# and, optionally, the repository variable SCRIPT_TIME_ZONE (for example Europe/Paris): the scripts'
+# own time zone, which dates what they send when settings.json has no timeZone. As shipped: UTC.
 # One-time, in the Google account: turn on the Apps Script API at script.google.com/home/usersettings.
 # Pushing updates the code only: script properties, triggers and the panel's test install stay.
 name: deploy-scripts
@@ -22,6 +24,7 @@ jobs:
       CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
       FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
       GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
+      SCRIPT_TIME_ZONE: ${{ vars.SCRIPT_TIME_ZONE }}
     steps:
       - name: Skip unless configured
         id: gate

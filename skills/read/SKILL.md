@@ -5,7 +5,7 @@ description: "Read someone's handwritten notebook pages from a Supernote, page b
 
 # freehand-read
 
-Pages come back from paper here. A notebook on the tablet syncs to Google Drive as a `.note` file. This skill reads it a page at a time, keeps track of which pages are new, changed or already read, writes down what each page says in the person's own words, and then files it where it belongs.
+Pages come back from paper here. A notebook on the e-ink device syncs to Google Drive as a `.note` file. This skill reads it a page at a time, keeps track of which pages are new, changed or already read, writes down what each page says in the person's own words, and then files it where it belongs.
 
 Two steps, with a status for each, so a long notebook can be read over several sessions: **parse** (transcribe: `unparsed` → `parsed`), then **process** (file it: `parsed` → `processed`). Marks on PDFs (`.mark` files) aren't notebooks: a proof's marks are freehand-apply's, and a reading copy's are read with `../apply/read-marks.py`.
 
@@ -26,7 +26,7 @@ Two steps, with a status for each, so a long notebook can be read over several s
 python3 skills/read/read-pages.py --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
 ```
 
-Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: the keywords and titles the person added on the tablet, and the tablet's own handwriting recognition. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
+Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: the keywords and titles the person added on the e-ink device, and the e-ink device's own handwriting recognition. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
 
 **A first scan of an old notebook:** `--since <date>` sets aside pages created before that date (`skipped`), so a reader doesn't start with years of pages. Ask the person which date.
 
@@ -62,7 +62,7 @@ For each parsed page, decide what it holds, and file it the way their notes syst
 - **A question or instruction for the AI** (a hashtag like `#agent`, or "AI: …") gets done, or raised with them if it needs a yes.
 - **What you can't place:** leave it with a question, rather than guessing where it goes.
 
-Keywords they add on the tablet are hints about where a page belongs. Then `set <notebook> <page> processed`. A page whose ink or keywords change later comes back as `changed`, and is read again from step 2.
+Keywords they add on the e-ink device are hints about where a page belongs. Then `set <notebook> <page> processed`. A page whose ink or keywords change later comes back as `changed`, and is read again from step 2.
 
 Tell the person what's new, in a few lines grouped by topic: what you filed, and the questions you're leaving them. Patterns across pages and days (an idea that keeps coming back, two that contradict) are worth a line too.
 

@@ -1,0 +1,143 @@
+# Freehand's "Send to paper", shared: markdown in your repo to your e-ink device, with no computer on.
+# Your repo calls this (skills/send/paper.example.yml is the small file that does) on every push that
+# touches paper.yml or your markdown. It reads paper.yml, renders the reading copies that changed and
+# the proofs waiting in the queue with skills/send/render.ts, and leaves the PDFs, with their records,
+# as workflow artifacts named paper-*. The freehand script, which runs as you in your Google account,
+# picks each one up within a minute, places it in Drive for the device to sync, and deletes it.
+# Pull, not push: this needs no Google account and no secrets. skills/send/SKILL.md says more.
+#
+# Then it commits what was sent to your repo: freehand/paper.json (so a copy is sent again only when
+# it changes) and paper.yml without the proofs that went out.
+#
+# The caller grants `contents: write` (that commit) and `actions: read` (to see whether earlier
+# artifacts are still waiting). FREEHAND_TOKEN is needed only while Freehand, or your fork, is private.
+name: send to paper
+
+on:
+  workflow_call:
+    inputs:
+      time-zone:
+        description: "Your time zone, for the date on the pages (for example America/Los_Angeles)"
+        type: string
+        default: UTC
+      manifest:
+        description: "Where the record of what was sent lives in the calling repo"
+        type: string
+        default: freehand/paper.json
+      freehand-repo:
+        description: "Where to get Freehand's scripts: change it with the uses: line for a fork"
+        type: string
+        default: savdevarney/freehand
+      freehand-ref:
+        description: "Which version of Freehand's scripts: keep it the same as the uses: line's @ref"
+        type: string
+        default: main
+    secrets:
+      FREEHAND_TOKEN:
+        required: false
+    outputs:
+      batches:
+        description: "How many artifacts were left for the freehand script"
+        value: ${{ jobs.send.outputs.batches }}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      batches: ${{ steps.render.outputs.batches }}
+    env:
+      PAPER_MANIFEST: ${{ inputs.manifest }}
+      PAPER_TIME_ZONE: ${{ inputs.time-zone }}
+    steps:
+      # The branch as it is now, not the commit that started the run: a run that waited sends the latest.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Get Freehand
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.freehand-repo }}
+          ref: ${{ inputs.freehand-ref }}
+          token: ${{ secrets.FREEHAND_TOKEN || github.token }}
+          path: .freehand
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install
+        run: (cd .freehand && npm ci --omit=dev --silent)
+
+      - name: What is due
+        id: plan
+        run: node .freehand/skills/send/send-to-paper.ts --plan
+
+      # The script deletes an artifact once it has placed it. One still here after a day means the
+      # script has stopped picking them up (not installed, token expired): fail, so GitHub emails you.
+      - name: Is the freehand script picking them up?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          old=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
+            --jq "[.artifacts[] | select(.name | startswith(\"paper-\")) | select(.expired | not) | select(.created_at < \"$(date -u -d '1 day ago' +%FT%TZ)\") | .name] | join(\", \")")
+          if [ -n "$old" ]; then
+            echo "::error::Waiting for the freehand script for over a day: $old. Check its executions log in Apps Script, and its GITHUB_TOKEN and GITHUB_REPO."
+            exit 1
+          fi
+
+      - name: Install Chromium
+        if: steps.plan.outputs.live == 'true'
+        run: cd .freehand && npx --no-install playwright install chromium # the runner already has its libraries
+
+      # Only for a repo whose paper.yml names its own renderer (renderers: in paper.yml) with a setup.
+      - name: Prepare the repo's own renderer
+        if: steps.plan.outputs.live == 'true'
+        run: node .freehand/skills/send/send-to-paper.ts --setup
+
+      - name: Render
+        id: render
+        if: steps.plan.outputs.live == 'true'
+        run: node .freehand/skills/send/send-to-paper.ts --out "$RUNNER_TEMP/paper" --prefix "paper-$(git rev-parse --short=7 HEAD)-${GITHUB_RUN_ATTEMPT}"
+
+      # One artifact per batch (each under 30 MB, so the script can fetch it in one go); send-to-paper
+      # makes at most four a run and leaves the rest for the next.
+      - uses: actions/upload-artifact@v4
+        if: steps.render.outputs.batches >= 1
+        with: {name: "${{ steps.render.outputs.prefix }}-1", path: "${{ runner.temp }}/paper/1/", retention-days: 14, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        if: steps.render.outputs.batches >= 2
+        with: {name: "${{ steps.render.outputs.prefix }}-2", path: "${{ runner.temp }}/paper/2/", retention-days: 14, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        if: steps.render.outputs.batches >= 3
+        with: {name: "${{ steps.render.outputs.prefix }}-3", path: "${{ runner.temp }}/paper/3/", retention-days: 14, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        if: steps.render.outputs.batches >= 4
+        with: {name: "${{ steps.render.outputs.prefix }}-4", path: "${{ runner.temp }}/paper/4/", retention-days: 14, compression-level: 0}
+
+      # Only once every upload worked does the repo say "sent".
+      - name: Commit what was sent
+        if: steps.render.outputs.batches >= 1
+        run: |
+          git config user.name "freehand-send"
+          git config user.email "freehand-send@users.noreply.github.com"
+          git add paper.yml "$PAPER_MANIFEST"
+          if git diff --cached --quiet; then echo "nothing to record"; exit 0; fi
+          git commit -q -m "paper: sent to the e-ink device ($(date -u +%F))"
+          for i in 1 2 3; do
+            if git pull -q --rebase origin "${GITHUB_REF_NAME}"; then
+              git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            else
+              git rebase --abort 2>/dev/null || true
+            fi
+            sleep $((i * 5))
+          done
+          echo "::error::could not push the record after 3 tries; the next run sends these again" >&2
+          exit 1
+
+      - name: Report files that would not render
+        if: steps.render.outputs.failed != '' && steps.render.outputs.failed != '0'
+        run: |
+          echo "::error::${{ steps.render.outputs.failed }} file(s) would not render; see the Render step"
+          exit 1

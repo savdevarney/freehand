@@ -1,0 +1,464 @@
+#!/usr/bin/env node
+/**
+ * send-to-paper: markdown in git to the e-ink device, with no computer on. The "Send to paper" workflow
+ * (.github/workflows/send-to-paper.yml) runs this from the root of the repo it was called for. It reads
+ * that repo's paper.yml, finds the reading copies whose words, pictures or renderer changed since they
+ * were last sent and the proofs waiting in the queue, renders each with render.ts, and writes batch
+ * folders: the PDFs, their records and snapshots, and paper-batch.json saying where each goes in Drive.
+ * The workflow uploads each folder as an artifact named paper-<commit>-<n>; the freehand script, which
+ * runs as the person, downloads it within a minute, places everything (script/paper.ts) and deletes the
+ * artifact. Pull, not push: the workflow needs no Google account and no secrets.
+ *
+ * What was sent is committed back to the repo: freehand/paper.json (each copy's fingerprint, each
+ * title's last round) and paper.yml without the proofs that went out.
+ *
+ *   node skills/send/send-to-paper.ts --plan                     what is due; writes copies=, proofs=, live= to GITHUB_OUTPUT
+ *   node skills/send/send-to-paper.ts --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
+ *
+ * Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
+ * (the person's, for the date on the pages; default UTC) and GITHUB_REPOSITORY (owner/name).
+ */
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parse, parseDocument } from 'yaml'
+import { buildRecord, pdfName, snapshot, type Mode, type SentRecord } from '../../src/core.ts'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const RENDERER = join(here, 'render.ts')
+const CORE = join(here, '..', '..', 'src', 'core.ts')
+
+// One artifact must download into Apps Script in one fetch (50 MB at most), so a batch stays under
+// this, and a run makes at most MAX_BATCHES (the workflow has that many upload steps). The rest waits.
+export const BATCH_BYTES = 30e6
+export const MAX_BATCHES = 4
+
+// ---------------------------------------------------------------------------------------------
+// paper.yml
+
+/** A Drive folder: its full path from My Drive, and its ID when paper.yml knows it. */
+export interface FolderRef { path: string; id: string }
+/** A copy rule: the files it matches, and the folder under the e-ink device's documents folder they go to. */
+export interface CopyRule { glob: string; folder: string | null }
+/** A queued proof: one markdown file, and the title to send it under (else one is made). */
+export interface ProofLine { index: number; file: string; title: string | null }
+
+/**
+ * A repo's own renderer for one mode, for a repo whose pages look its own way. `run` is called from
+ * the repo's root as `<run> <file> --mode <mode> --title <title> --round <n> --date <date> --out <dir>`
+ * and prints, as its last line, {"pdf": "<path>", "pages": <n>}, plus for a copy, optionally,
+ * "to": "<folder>/<name>.pdf" under the documents folder (the repo names its own copies), and for a
+ * proof, optionally, "done_page". Freehand still writes the record and the snapshot. `setup` runs
+ * once before any rendering; `files` are the renderer's own files, so a change to them sends again.
+ */
+export interface RepoRenderer { run: string; setup: string | null; files: string[] }
+
+export interface Paper {
+  renderers: Partial<Record<Mode, RepoRenderer>>
+  copies: CopyRule[]
+  proofs: ProofLine[]
+  folder: string | null
+  edits: 'pull-request' | 'main'
+  placedBy: string
+  drive: { root: FolderRef; proofs: FolderRef | null; copies: FolderRef | null; folders: FolderRef[] }
+}
+
+const trimPath = (p: unknown): string => String(p ?? '').split('/').map((s) => s.trim()).filter(Boolean).join('/')
+const ref = (r: { path?: string; id?: string } | undefined): FolderRef | null => (r ? { path: trimPath(r.path), id: r.id ?? '' } : null)
+
+interface RawPaper {
+  copies?: (string | { glob: string; folder?: string })[]
+  proofs?: (string | { file: string; title?: string })[]
+  folder?: string
+  edits?: string
+  placed_by?: string
+  drive?: { root?: FolderRef; proofs?: FolderRef; copies?: FolderRef; folders?: FolderRef[] }
+  renderers?: Partial<Record<Mode, { run?: string; setup?: string; files?: string[] }>>
+}
+
+export function readPaper(text: string): Paper {
+  const raw = (parse(text) ?? {}) as RawPaper
+  const d = raw.drive ?? {}
+  const root = ref(d.root) ?? { path: 'Supernote/Document', id: '' }
+  // A folder may be written from My Drive ("Supernote/Document/study") or under the documents folder ("study").
+  const underRoot = (f: string | undefined): string | null => {
+    const p = trimPath(f)
+    if (!p) return null
+    return p.startsWith(root.path + '/') ? p.slice(root.path.length + 1) : p
+  }
+  const renderers: Paper['renderers'] = {}
+  for (const mode of ['copy', 'proof'] as const) {
+    const r = raw.renderers?.[mode]
+    if (!r) continue
+    if (!r.run) throw new Error(`paper.yml: renderers.${mode} needs run:`)
+    renderers[mode] = { run: r.run, setup: r.setup ?? null, files: (r.files ?? []).map(trimPath) }
+  }
+  return {
+    renderers,
+    copies: (raw.copies ?? []).map((c) => (typeof c === 'string' ? { glob: c, folder: null } : { glob: c.glob, folder: underRoot(c.folder) })),
+    proofs: (raw.proofs ?? []).map((p, index) => (typeof p === 'string' ? { index, file: p, title: null } : { index, file: p.file, title: p.title ?? null })),
+    folder: underRoot(raw.folder),
+    edits: raw.edits === 'main' ? 'main' : 'pull-request',
+    placedBy: raw.placed_by ?? 'workflow',
+    drive: { root, proofs: ref(d.proofs), copies: ref(d.copies), folders: (d.folders ?? []).map((f) => ref(f)!).filter((f) => f.path) },
+  }
+}
+
+/** Take sent proofs off the queue, keeping the file's comments and layout. Highest index first. */
+export function dequeue(text: string, indexes: number[]): string {
+  const doc = parseDocument(text)
+  for (const i of [...indexes].sort((a, b) => b - a)) doc.deleteIn(['proofs', i])
+  const seq = doc.get('proofs') as { items?: unknown[]; flow?: boolean } | undefined
+  if (seq?.items && !seq.items.length) seq.flow = true
+  return String(doc)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Which files, called what, going where
+
+/** * and ? within one folder, ** across folders, [..] as in a shell. */
+export function globRegex(glob: string): RegExp {
+  let re = ''
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]
+    if (c === '*' && glob[i + 1] === '*') { re += '.*'; i++; if (glob[i + 1] === '/') i++ }
+    else if (c === '*') re += '[^/]*'
+    else if (c === '?') re += '[^/]'
+    else if (c === '[') { const j = glob.indexOf(']', i); re += glob.slice(i, j + 1); i = j }
+    else re += c.replace(/[.+^${}()|\\]/g, '\\$&')
+  }
+  return new RegExp(`^${re}$`)
+}
+
+/** A file's title: its frontmatter title, else its first heading, else its name; before any colon. */
+export function titleOf(md: string, file: string): string {
+  const fm = (/^---\n([\s\S]*?)\n---\n/.exec(md) ?? [])[1] ?? ''
+  const t = /^title:\s*(.+?)\s*$/m.exec(fm)?.[1]?.replace(/^(["'])(.*)\1$/, '$2')
+    ?? /^#\s+(.+?)\s*$/m.exec(md.replace(/^---\n[\s\S]*?\n---\n/, ''))?.[1]
+    ?? basename(file, '.md')
+  return t.split(':')[0].replace(/[\\/]/g, '-').trim() || basename(file, '.md')
+}
+
+/**
+ * Where a PDF goes. With paper.yml's Drive IDs, the nearest known folder and the folders to make
+ * below it; without them, the folder is named by which of the person's settings.json folders it is
+ * (documents, copies or proofs), and the script looks up the ID. Nothing to set up for most people.
+ */
+export interface Place { path: string; folder: FolderRef & { setting?: 'documents' | 'copies' | 'proofs' }; under: string[]; name: string }
+
+export function placeFor(mode: Mode, folder: string | null, name: string, drive: Paper['drive']): Place {
+  if (mode === 'proof') {
+    return drive.proofs?.id
+      ? { path: `${drive.proofs.path}/${name}`, folder: drive.proofs, under: [], name }
+      : { path: `${drive.proofs?.path || 'proofs'}/${name}`, folder: { path: drive.proofs?.path || 'proofs', id: '', setting: 'proofs' }, under: [], name }
+  }
+  if (!folder) {
+    return drive.copies?.id
+      ? { path: `${drive.copies.path}/${name}`, folder: drive.copies, under: [], name }
+      : { path: `${drive.copies?.path || 'copies'}/${name}`, folder: { path: drive.copies?.path || 'copies', id: '', setting: 'copies' }, under: [], name }
+  }
+  return placeUnder(folder, name, drive)
+}
+
+/** A copy's place in a folder under the documents folder ('' for the documents folder itself). */
+export function placeUnder(folder: string, name: string, drive: Paper['drive']): Place {
+  if (!name.endsWith('.pdf') || name.includes('/')) throw new Error(`not a PDF name: ${name}`)
+  const dir = folder ? `${drive.root.path}/${folder}` : drive.root.path
+  const known = [drive.root, ...(drive.proofs ? [drive.proofs] : []), ...drive.folders]
+    .filter((f) => f.id && (dir === f.path || dir.startsWith(f.path + '/')))
+    .sort((a, b) => b.path.length - a.path.length)[0]
+  const base = known ?? { path: drive.root.path, id: '', setting: 'documents' as const }
+  const under = dir.slice(base.path.length).split('/').filter(Boolean)
+  if (under.some((p) => p === '.' || p === '..')) throw new Error(`not a folder path: ${folder}`)
+  return { path: `${dir}/${name}`, folder: base, under, name }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What was sent: freehand/paper.json in the repo
+
+export interface Manifest {
+  copies: Record<string, { pdf: string; fingerprint: string; round: number; sent: string; commit: string; artifact: string }>
+  rounds: Record<string, number> // "<mode>:<title>": the last round sent from this repo
+}
+
+export const emptyManifest = (): Manifest => ({ copies: {}, rounds: {} })
+
+/** What a copy is built from: its words, every local picture it shows, and the renderer. */
+export function fingerprint(file: string, renderer: string[] = [RENDERER, CORE]): string {
+  const h = createHash('sha256')
+  const text = readFileSync(file, 'utf8')
+  h.update(text)
+  for (const m of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|<img [^>]*src="([^"]+)"/g)) {
+    const src = m[1] || m[2]
+    if (/^(https?|data):/.test(src)) continue
+    const p = resolve(dirname(file), decodeURI(src))
+    h.update(src)
+    if (existsSync(p)) h.update(readFileSync(p))
+  }
+  for (const r of renderer) h.update(readFileSync(r))
+  return h.digest('hex').slice(0, 16)
+}
+
+function* markdownFiles(repo: string, dir = repo): Generator<string> {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    // Hidden folders count (a repo may keep its notes in one), but not git's, Freehand's own or packages.
+    if (['.git', '.github', '.freehand', 'node_modules'].includes(e.name)) continue
+    const p = join(dir, e.name)
+    if (e.isDirectory()) yield* markdownFiles(repo, p)
+    else if (e.name.endsWith('.md')) yield relative(repo, p).split(sep).join('/')
+  }
+}
+
+export interface Due {
+  mode: Mode
+  path: string // from the repo root
+  title: string
+  round: number
+  place: Place
+  fingerprint?: string
+  proof?: number // its index in paper.yml's queue
+}
+
+export interface Plan { paper: Paper; manifest: Manifest; due: Due[]; repoName: string }
+
+export function plan(repo: string, manifest: Manifest, repoName: string, renderer?: string[]): Plan {
+  const file = join(repo, 'paper.yml')
+  const paper = readPaper(existsSync(file) ? readFileSync(file, 'utf8') : '')
+  const rounds = { ...manifest.rounds }
+  const next = (mode: Mode, title: string): number => (rounds[`${mode}:${title}`] = (rounds[`${mode}:${title}`] ?? 0) + 1)
+  const due: Due[] = []
+  if (paper.copies.length) {
+    for (const path of [...markdownFiles(repo)].sort()) {
+      const rule = paper.copies.find((r) => globRegex(r.glob).test(path))
+      if (!rule) continue
+      const title = titleOf(readFileSync(join(repo, path), 'utf8'), path)
+      const own = paper.renderers.copy
+      const fp = fingerprint(join(repo, path), own ? own.files.map((f) => join(repo, f)) : renderer)
+      const name = pdfName(title, 'copy', 1)
+      const last = manifest.copies[path]
+      // A repo's own renderer names its copies, so only what it is built from counts.
+      if (last && last.fingerprint === fp && (own || last.pdf === name)) continue
+      due.push({ mode: 'copy', path, title, round: next('copy', title), place: placeFor('copy', rule.folder ?? paper.folder, name, paper.drive), fingerprint: fp })
+    }
+  }
+  for (const p of paper.proofs) {
+    const path = trimPath(p.file)
+    if (!existsSync(join(repo, path))) throw new Error(`paper.yml: no file ${path} to proof`)
+    // A repo's proofs start with its name, so the e-ink device's proofs folder sorts by where they came from.
+    const title = p.title ?? `${repoName} ${titleOf(readFileSync(join(repo, path), 'utf8'), path)}`
+    const round = next('proof', title)
+    due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index })
+  }
+  return { paper, manifest, due, repoName }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rendering into batches
+
+/** What a renderer leaves: the PDF, its record and its snapshot, in a scratch folder. */
+export interface Built { pdf: string; record: string; snapshot: string; parsed: SentRecord; work: string; to?: string }
+export type Renderer = (d: Due, o: { repo: string; repoSlug: string; commit: string; date: string; edits: Paper['edits'] }) => Built
+
+/** The real one: render.ts, as a person would run it. */
+export const renderWithRenderTs: Renderer = (d, o) => {
+  const work = mkdtempSync(join(tmpdir(), 'paper-'))
+  const source = `${o.repoSlug.split('/').pop()}: ${d.path}`
+  const ref = { kind: 'git', repo: o.repoSlug, path: d.path, commit: o.commit, ...(d.mode === 'proof' ? { edits: o.edits } : {}) }
+  const out = execFileSync(process.execPath, [RENDERER, join(o.repo, d.path), '--mode', d.mode, '--title', d.title, '--source', source,
+    '--version', `commit ${o.commit.slice(0, 7)}`, '--source-ref', JSON.stringify(ref), '--round', String(d.round), '--date', o.date, '--out', work],
+  { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+  const parsed = JSON.parse(out.trim().split('\n').pop()!) as SentRecord
+  return { pdf: join(work, parsed.pdf), record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work }
+}
+
+/**
+ * A repo's own renderer (RepoRenderer above). It makes only the PDF; the record and snapshot are
+ * Freehand's, so freehand-apply reads its marks like any other.
+ */
+export function repoRenderer(r: RepoRenderer): Renderer {
+  return (d, o) => {
+    const work = mkdtempSync(join(tmpdir(), 'paper-'))
+    const out = execFileSync('bash', ['-c', `${r.run} "$@"`, 'renderer', join(o.repo, d.path), '--mode', d.mode, '--title', d.title,
+      '--round', String(d.round), '--date', o.date, '--out', work], { cwd: o.repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+    const said = JSON.parse(out.trim().split('\n').pop()!) as { pdf: string; pages: number; to?: string; done_page?: number }
+    const pdf = resolve(o.repo, said.pdf)
+    if (!existsSync(pdf)) throw new Error(`the renderer said ${said.pdf}, which isn't there`)
+    const md = readFileSync(join(o.repo, d.path), 'utf8')
+    const parsed = buildRecord({
+      title: d.title, mode: d.mode, round: d.round, date: o.date, sentAt: new Date().toISOString(),
+      source: { label: `${o.repoSlug.split('/').pop()}: ${d.path}`, kind: 'git', repo: o.repoSlug, path: d.path, commit: o.commit, ...(d.mode === 'proof' ? { edits: o.edits } : {}) },
+      version: `commit ${o.commit.slice(0, 7)}`, pages: said.pages, images: [],
+      sha256: createHash('sha256').update(readFileSync(pdf)).digest('hex'), madeBy: 'repo-renderer',
+    })
+    parsed.pdf = d.mode === 'copy' && said.to ? basename(said.to) : basename(pdf)
+    if (d.mode === 'proof' && said.done_page) parsed.done_page = said.done_page
+    writeFileSync(join(work, `${parsed.name}.json`), JSON.stringify(parsed, null, 2) + '\n')
+    writeFileSync(join(work, parsed.snapshot), snapshot(md, []))
+    return { pdf, record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work, ...(d.mode === 'copy' && said.to ? { to: said.to } : {}) }
+  }
+}
+
+/** Run the setup of each repo renderer that has something to render. */
+export function setupRenderers(p: Plan, repo: string, log: (s: string) => void = console.log): void {
+  for (const mode of ['copy', 'proof'] as const) {
+    const r = p.paper.renderers[mode]
+    if (!r?.setup || !p.due.some((d) => d.mode === mode)) continue
+    log(`setting up the ${mode} renderer: ${r.setup}`)
+    execFileSync('bash', ['-c', r.setup], { cwd: repo, stdio: 'inherit' })
+  }
+}
+
+export interface Entry extends Place {
+  file: string
+  record: string
+  snapshot: string
+  record_name: string
+  source: string
+  mode: Mode
+  commit: string
+  pages: number | null
+  done_page: number | null
+  fingerprint?: string
+}
+
+export interface Rendered { batches: number; failed: string[]; deferred: number; sent: Due[] }
+
+export function render(p: Plan, o: { repo: string; out: string; prefix: string; repoSlug: string; commit: string; date: string; now?: Date; renderer?: Renderer; log?: (s: string) => void }): Rendered {
+  const { repo, out, prefix, commit } = o
+  const own = { copy: p.paper.renderers.copy && repoRenderer(p.paper.renderers.copy), proof: p.paper.renderers.proof && repoRenderer(p.paper.renderers.proof) }
+  const pick = (d: Due): Renderer => o.renderer ?? own[d.mode] ?? renderWithRenderTs
+  const log = o.log ?? console.log
+  const sentAt = (o.now ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z')
+  const batches: { n: number; bytes: number; entries: Entry[] }[] = []
+  const failed: string[] = []
+  const sent: Due[] = []
+  let deferred = 0
+  const room = (bytes: number) => {
+    let b = batches[batches.length - 1]
+    if (!b || (b.bytes + bytes > BATCH_BYTES && b.entries.length)) {
+      if (batches.length >= MAX_BATCHES) return null
+      b = { n: batches.length + 1, bytes: 0, entries: [] }
+      batches.push(b)
+      mkdirSync(join(out, String(b.n)), { recursive: true })
+    }
+    return b
+  }
+
+  const manifest = p.manifest
+  for (const d of p.due) {
+    let built: Built | null = null
+    try {
+      built = pick(d)(d, { repo, repoSlug: o.repoSlug, commit, date: o.date, edits: p.paper.edits })
+      // A repo's renderer may name its copy: then that is its place, and its name never changes.
+      if (built.to) {
+        const to = trimPath(built.to)
+        d.place = placeUnder(to.includes('/') ? to.slice(0, to.lastIndexOf('/')) : '', basename(to), p.paper.drive)
+      }
+      const bytes = statSync(built.pdf).size
+      if (bytes > 45e6) throw new Error(`the PDF is ${Math.round(bytes / 1e6)} MB, too big for one download into Apps Script`)
+      const b = room(bytes)
+      if (!b) { deferred++; continue }
+      const n = String(b.entries.length + 1).padStart(3, '0')
+      const dir = join(out, String(b.n))
+      copyFileSync(built.pdf, join(dir, `${n}.pdf`))
+      copyFileSync(built.record, join(dir, `${n}.json`))
+      copyFileSync(built.snapshot, join(dir, `${n}.md`))
+      b.bytes += bytes
+      const artifact = `${prefix}-${b.n}`
+      b.entries.push({
+        file: `${n}.pdf`, record: `${n}.json`, snapshot: `${n}.md`, record_name: built.parsed.name, source: d.path, mode: d.mode, ...d.place,
+        commit, pages: built.parsed.pages, done_page: built.parsed.done_page, ...(d.fingerprint ? { fingerprint: d.fingerprint } : {}),
+      })
+      manifest.rounds[`${d.mode}:${d.title}`] = d.round
+      if (d.mode === 'copy') manifest.copies[d.path] = { pdf: d.place.name, fingerprint: d.fingerprint!, round: d.round, sent: sentAt, commit, artifact }
+      sent.push(d)
+      log(`${d.mode.padEnd(5)} ${d.path} → ${d.place.path} (${built.parsed.pages} pages, ${artifact})`)
+    } catch (e) {
+      failed.push(`${d.mode} ${d.path}: ${(e as Error).message}`)
+    } finally {
+      if (built) rmSync(built.work, { recursive: true, force: true })
+    }
+  }
+  for (const b of batches) {
+    writeFileSync(join(out, String(b.n), 'paper-batch.json'),
+      JSON.stringify({ paper: 1, artifact: `${prefix}-${b.n}`, commit, created: sentAt, entries: b.entries }, null, 2) + '\n')
+  }
+  if (deferred) log(`${deferred} more wait for the next run (at most ${MAX_BATCHES} artifacts of ${BATCH_BYTES / 1e6} MB a run)`)
+  return { batches: batches.length, failed, deferred, sent }
+}
+
+/** Write down what went: the manifest, and paper.yml without the proofs that were sent. */
+export function record(repo: string, manifestPath: string, manifest: Manifest, sent: Due[]): void {
+  mkdirSync(dirname(join(repo, manifestPath)), { recursive: true })
+  const copies = Object.fromEntries(Object.entries(manifest.copies).sort(([a], [b]) => a.localeCompare(b)))
+  const rounds = Object.fromEntries(Object.entries(manifest.rounds).sort(([a], [b]) => a.localeCompare(b)))
+  writeFileSync(join(repo, manifestPath), JSON.stringify({ copies, rounds }, null, 2) + '\n')
+  const proofs = sent.filter((d) => d.proof !== undefined).map((d) => d.proof!)
+  if (proofs.length) {
+    const file = join(repo, 'paper.yml')
+    writeFileSync(file, dequeue(readFileSync(file, 'utf8'), proofs))
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function summary(p: Plan, why: string | null): string {
+  const copies = p.due.filter((d) => d.mode === 'copy').length
+  const proofs = p.due.length - copies
+  const what = `${copies} cop${copies === 1 ? 'y' : 'ies'} and ${proofs} proof${proofs === 1 ? '' : 's'}`
+  return [why ? `Not sending (${why}). Would send ${what}:` : `Sending ${what} to paper.`,
+    ...p.due.map((d) => `- ${d.mode}: ${d.path} → ${d.place.path}`)].join('\n')
+}
+
+/** The person's date, for the footer and the record: PAPER_TIME_ZONE, else UTC. */
+export function localDate(timeZone = process.env.PAPER_TIME_ZONE || 'UTC', d = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(d)
+}
+
+function main(): void {
+  const args = process.argv.slice(2)
+  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
+  const repo = process.cwd()
+  const repoSlug = process.env.GITHUB_REPOSITORY || basename(repo)
+  const manifestPath = process.env.PAPER_MANIFEST || 'freehand/paper.json'
+  const manifest: Manifest = existsSync(join(repo, manifestPath))
+    ? { ...emptyManifest(), ...JSON.parse(readFileSync(join(repo, manifestPath), 'utf8')) as Partial<Manifest> }
+    : emptyManifest()
+  const p = plan(repo, manifest, repoSlug.split('/').pop()!)
+  // An older setup may say another machine places the copies: then this only lists what it would send.
+  const why = p.paper.placedBy !== 'workflow' ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
+  const text = summary(p, why)
+  console.log(text)
+  const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
+  if (args.includes('--setup')) {
+    if (!why) setupRenderers(p, repo)
+    return
+  }
+  if (args.includes('--plan')) {
+    const copies = p.due.filter((d) => d.mode === 'copy').length
+    output(`copies=${copies}\nproofs=${p.due.length - copies}\nlive=${!why && p.due.length > 0}\n`)
+    if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n')
+    return
+  }
+  if (why || !p.due.length) return
+  const out = opt('--out')
+  if (!out) throw new Error('--out <dir> is needed to render')
+  const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
+  const prefix = opt('--prefix') || `paper-${commit.slice(0, 7)}`
+  const r = render(p, { repo, out, prefix, repoSlug, commit, date: localDate() })
+  record(repo, manifestPath, p.manifest, r.sent)
+  // A file that would not render must not hold back the rest: they are uploaded and recorded, and
+  // the workflow fails at its very end (failed=N), so GitHub still emails the person.
+  output(`prefix=${prefix}\nbatches=${r.batches}\nfailed=${r.failed.length}\n`)
+  if (r.failed.length) {
+    console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
+    if (!process.env.GITHUB_OUTPUT) process.exitCode = 1
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  try { main() } catch (e) { console.error(`send-to-paper: ${(e as Error).message}`); process.exit(1) }
+}
