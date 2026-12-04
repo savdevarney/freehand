@@ -1,0 +1,37 @@
+name: Something's not working
+description: A bug in the freehand command, the script, the skills or Ask Agent.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out anything from your pages or documents you don't want public. A description is enough.
+  - type: dropdown
+    id: piece
+    attributes:
+      label: Which piece?
+      options:
+        - The freehand command
+        - The freehand script (Apps Script)
+        - A skill (send, read, apply, setup, …)
+        - Ask Agent
+        - The docs or freehand.sh
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: "1. freehand init\n2. …"
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "freehand --version, and your device and its firmware if it's about the device"

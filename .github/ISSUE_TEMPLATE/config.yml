@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sponsor Freehand
+    url: https://github.com/sponsors/savdevarney
+    about: Keeps it going, and sponsors' requests go to the front of the list.
+  - name: The docs
+    url: https://freehand.sh/docs/
+    about: How to install, use and extend Freehand.
