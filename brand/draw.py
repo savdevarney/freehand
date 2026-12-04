@@ -138,27 +138,69 @@ def svg(w: int, h: int, body: str, title: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
-# The mark: A, the proof. A dog-eared page with a proofreader's caret.
+# The mark: G, the writing ✦. Ask Agent's ✦ with its bottom point drawn out into a pen nib, slit
+# and breather hole cut through it. Freehand writes; Ask Agent (the plain ✦) answers.
 
+def quad(a: tuple[float, float], c: tuple[float, float], b: tuple[float, float], n: int = 10) -> list[tuple[float, float]]:
+    """Points along a quadratic curve from a to b, pulled toward c."""
+    return [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1])
+            for t in (i / n for i in range(n))]
+
+
+def nib_star(cx: float = 60, cy: float = 48) -> list[tuple[float, float]]:
+    """Four points, the bottom one long. Each side bows in toward the centre, more on the nib's sides."""
+    tips = [(cx, cy - 40), (cx + 42, cy), (cx, cy + 68), (cx - 42, cy)]
+    bows = [0.13, 0.22, 0.22, 0.13]
+    pts: list[tuple[float, float]] = []
+    for i, k in enumerate(bows):
+        a, b = tips[i], tips[(i + 1) % 4]
+        pts += quad(a, (cx + (a[0] + b[0] - 2 * cx) * k, cy + (a[1] + b[1] - 2 * cy) * k), b)
+    return pts + [tips[0]]
+
+
+def zigzag(poly: list[tuple[float, float]], step: float) -> list[tuple[float, float]]:
+    """Colouring in, the way a pen does: back and forth across the shape, top to bottom."""
+    def span(y: float) -> tuple[float, float] | None:
+        xs = [ax + (y - ay) / (by - ay) * (bx - ax) for (ax, ay), (bx, by) in zip(poly, poly[1:]) if (ay <= y < by) or (by <= y < ay)]
+        return (min(xs), max(xs)) if len(xs) >= 2 else None
+    ys = [p[1] for p in poly]
+    pts, left, y = [], True, min(ys) + step / 2
+    while y + step / 2 < max(ys):
+        a, b = span(y), span(y + step / 2)
+        if a and b:
+            pts += [(a[0], y), (b[1], y + step / 2)] if left else [(a[1], y), (b[0], y + step / 2)]
+            left = not left
+        y += step
+    return pts
+
+
+def path(pts: list[tuple[float, float]], close: bool = False) -> str:
+    return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + (' Z' if close else '')
+
+
+STAR = nib_star()
+# The slit and the hole are cut out with a mask rather than painted white, so the dark versions
+# (no paper, light ink) show the background through them too.
+MARK_DEFS = ('<mask id="nib-cut"><rect width="120" height="120" fill="#fff"/>'
+             '<path d="M60 56 L60 112" stroke="#000" stroke-width="7"/><circle cx="60" cy="50" r="7.5" fill="#000"/></mask>'
+             '<mask id="nib-cut-small"><rect width="120" height="120" fill="#fff"/>'
+             '<path d="M60 56 L60 106" stroke="#000" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="50" r="6.5" fill="#000"/></mask>')
 MARK_BODY = (
-    f'<path d="M27 13 L79 14 L97 33 L96 107 L28 106 Z" fill="{PAPER}" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>'
-    f'<path d="M79 14 L80 33 L97 33 Z" fill="url(#hatch-mark)" stroke="{INK}" stroke-width="3.5" stroke-linejoin="round"/>'
-    f'<path d="M40 52 L84 51 M40 67 L60 67 M72 67 L84 66 M40 83 L80 82" stroke="{INK}" stroke-width="3.5" stroke-linecap="round"/>'
-    f'<path d="M60 78 L66 66 L72 78" fill="none" stroke="{INK}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    f'<g mask="url(#nib-cut)"><path d="{path(STAR, True)}" fill="{PAPER}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>'
+    f'<path d="{path(zigzag(STAR, 8))}" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g>'
+    f'<path d="M60 58 L60 110" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
+    f'<circle cx="60" cy="50" r="7.5" fill="none" stroke="{INK}" stroke-width="4"/>'
 )
-MARK_HATCH = (f'<pattern id="hatch-mark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
-              f'<line x1="0" y1="0" x2="0" y2="6" stroke="{INK}" stroke-width="1.6"/></pattern>')
-# Small sizes drop the lines: the page and the caret are what still read at 16px.
-MARK_SMALL = (f'<path d="M27 13 L79 14 L97 33 L96 107 L28 106 Z" fill="{PAPER}" stroke="{INK}" stroke-width="9" stroke-linejoin="round"/>'
-              f'<path d="M48 84 L62 56 L76 84" fill="none" stroke="{INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>')
+# Small sizes fill the ✦ solid: the colouring in would close up at 16px, the slit and hole still read.
+MARK_SMALL = f'<path d="{path(STAR, True)}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut-small)"/>'
 
 
 def mark() -> str:
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title><defs>{MARK_HATCH}</defs>{MARK_BODY}</svg>\n'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title><defs>{MARK_DEFS}</defs>{MARK_BODY}</svg>\n'
 
 
 def mark_small() -> str:
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title>{MARK_SMALL}</svg>\n'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title><defs>{MARK_DEFS}</defs>{MARK_SMALL}</svg>\n'
 
 
 def wordmark() -> str:
@@ -169,7 +211,7 @@ def wordmark() -> str:
     swash = (f'<path d="M150 124 C 250 132, {150 + tw * 0.6:.0f} 114, {150 + tw - 40:.0f} 121 C {150 + tw:.0f} 123, {150 + tw + 22:.0f} 114, {150 + tw + 14:.0f} 107 '
              f'C {150 + tw + 6:.0f} 100, {150 + tw - 18:.0f} 110, {150 + tw - 8:.0f} 127" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="freehand">'
-            f'<title>freehand</title><defs>{MARK_HATCH}</defs><g transform="translate(6 12) scale(1.05)">{MARK_BODY}</g>'
+            f'<title>freehand</title><defs>{MARK_DEFS}</defs><g transform="translate(6 12) scale(1.05)">{MARK_BODY}</g>'
             f'{hand("freehand", 150, 100, size, 900)}{swash}</svg>\n')
 
 
