@@ -30,7 +30,7 @@ import {
 } from '../src/core.ts'
 import { dispatch, watchTablet, watcherConfigured, watcherStatus } from './watch.ts'
 import { ALIVE_FILE, handedOff } from '../src/watch.ts'
-import { paperConfigured, paperRepos, paperStatus, pullPaper } from './paper.ts'
+import { firstLive, paperConfigured, paperRepos, paperStatus, pullPaper } from './paper.ts'
 export { allowThisDoc, onDocsHomepage, onFileScopeGranted, sendFromPanel } from './panel.ts'
 
 /** How often the inbox is checked is the trigger's (every minute); tags are checked this often. */
@@ -138,8 +138,8 @@ export function dispatchNow(): void {
 /** Whether `freehand watch` on a computer is handling the pages now: its file in the inbox is fresh. */
 function computerIsWatching(): boolean {
   try {
-    const files = inbox(settings()).getFilesByName(ALIVE_FILE)
-    return files.hasNext() && handedOff(files.next().getBlob().getDataAsString(), Date.now())
+    const alive = firstLive(inbox(settings()).getFilesByName(ALIVE_FILE))
+    return alive !== null && handedOff(alive.getBlob().getDataAsString(), Date.now())
   } catch {
     return false // no settings or no inbox yet: nobody else is watching
   }
@@ -156,25 +156,23 @@ function zoneOf(s: Settings): string {
 function settings(): Settings {
   const id = PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID')
   if (!id) throw new Error('Set the script property FREEHAND_FOLDER_ID to your Drive "freehand" folder.')
-  const files = DriveApp.getFolderById(id).getFilesByName('settings.json')
-  if (!files.hasNext()) throw new Error('No settings.json in the freehand folder.')
-  return JSON.parse(files.next().getBlob().getDataAsString()) as Settings
+  const file = firstLive(DriveApp.getFolderById(id).getFilesByName('settings.json'))
+  if (!file) throw new Error('No settings.json in the freehand folder.')
+  return JSON.parse(file.getBlob().getDataAsString()) as Settings
 }
 
 function inbox(s: Settings): GoogleAppsScript.Drive.Folder {
   if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId)
   const id = PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID') || ''
   const parent = DriveApp.getFolderById(id)
-  const found = parent.getFoldersByName('inbox')
-  return found.hasNext() ? found.next() : parent.createFolder('inbox')
+  return firstLive(parent.getFoldersByName('inbox')) || parent.createFolder('inbox')
 }
 
 /** A folder under the e-ink device's documents folder, made if missing ("study/papers"). */
 function tabletFolder(s: Settings, path: string[]): GoogleAppsScript.Drive.Folder {
   let folder = DriveApp.getFolderById((s.documents || s.copies).folderId)
   for (const name of path) {
-    const next = folder.getFoldersByName(name)
-    folder = next.hasNext() ? next.next() : folder.createFolder(name)
+    folder = firstLive(folder.getFoldersByName(name)) || folder.createFolder(name)
   }
   return folder
 }
@@ -406,9 +404,9 @@ function exportMarkdown(docId: string): string {
 
 /** A copy keeps its Drive file (and so the e-ink device keeps its marks): new pages, same file. */
 function writeInPlace(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Base.Blob): string {
-  const existing = folder.getFilesByName(pdf.getName() || '')
-  if (!existing.hasNext()) return folder.createFile(pdf).getId()
-  const id = existing.next().getId()
+  const existing = firstLive(folder.getFilesByName(pdf.getName() || ''))
+  if (!existing) return folder.createFile(pdf).getId()
+  const id = existing.getId()
   need(Drive, 'Drive').Files.update({}, id, pdf)
   return id
 }

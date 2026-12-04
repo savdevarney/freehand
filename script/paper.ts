@@ -50,8 +50,8 @@ export function paperRepos(): string[] {
   const folderId = props().getProperty('FREEHAND_FOLDER_ID')
   if (folderId) {
     try {
-      const files = DriveApp.getFolderById(folderId).getFilesByName('repos.json')
-      if (files.hasNext()) ((JSON.parse(files.next().getBlob().getDataAsString()) as { repos?: unknown[] }).repos || []).forEach(add)
+      const file = firstLive(DriveApp.getFolderById(folderId).getFilesByName('repos.json'))
+      if (file) ((JSON.parse(file.getBlob().getDataAsString()) as { repos?: unknown[] }).repos || []).forEach(add)
     } catch (e) {
       console.log(`paper: repos.json: ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -189,8 +189,8 @@ type DriveFile = GoogleAppsScript.Drive.File
 function driveStore(): Store<DriveFolder, DriveFile, Blob> {
   return {
     folder: (id) => DriveApp.getFolderById(id),
-    child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
-    file: (folder, name) => first(folder.getFilesByName(name)),
+    child: (folder, name) => firstLive(folder.getFoldersByName(name)) || folder.createFolder(name),
+    file: (folder, name) => firstLive(folder.getFilesByName(name)),
     idOf: (file) => file.getId(),
     create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
     replace: (file, pdf) => {
@@ -205,8 +205,9 @@ function driveStore(): Store<DriveFolder, DriveFile, Blob> {
 /** Put one PDF where its entry says. */
 export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Placed {
   const store = driveStore()
-  const top = DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || '')
-  const kept = { get id(): string { return store.child(top, 'kept').getId() } } // made only when a marked copy needs it
+  // The freehand folder is looked up only when a marked copy is kept (made on first use), not for
+  // every placement.
+  const kept = { get id(): string { return store.child(DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || ''), 'kept').getId() } }
   const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
   const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
   const placed = place(store, e, pdf, roots, stamp)
@@ -228,6 +229,14 @@ function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.B
   sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
 }
 
-function first<T>(it: { hasNext(): boolean; next(): T }): T | null {
-  return it.hasNext() ? it.next() : null
+/**
+ * The first file or folder not in the trash. DriveApp's by-name lookups include trashed ones, so a
+ * proof someone deleted would otherwise count as "already there" and never be sent again.
+ */
+export function firstLive<T extends { isTrashed(): boolean }>(it: { hasNext(): boolean; next(): T }): T | null {
+  while (it.hasNext()) {
+    const x = it.next()
+    if (!x.isTrashed()) return x
+  }
+  return null
 }

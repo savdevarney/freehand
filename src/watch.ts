@@ -14,16 +14,30 @@
 /** A file the watcher noticed: its name and when it last changed (ISO 8601). */
 export interface Change { name: string; modifiedTime: string }
 
+/**
+ * How much later than a newer file an older one can still arrive and be read. A device that was
+ * offline syncs everything at once, but not in order: a notebook edited this morning can land after
+ * one edited this afternoon has been read, with a modified time from before it.
+ */
+export const LATE_SYNC_MS = 48 * 60 * 60 * 1000
+
+/**
+ * The files a watcher has already dealt with, by name, with the modified time each had then: only
+ * those from the last LATE_SYNC_MS before lastSeen, so it stays small. A watcher that saved none
+ * yet (state from before this existed) goes by lastSeen alone until its next run.
+ */
+export type Seen = Record<string, string>
+
 /** What a watcher should do on this check. */
 export type WatchStep =
   /** First check ever: start watching from now, so an old backlog isn't replayed. */
-  | { kind: 'start'; lastSeen: string }
+  | { kind: 'start'; lastSeen: string; seen: Seen }
   /** Nothing new since the last change handled. */
   | { kind: 'none' }
   /** Something changed, but the newest change is too recent: check again later. */
   | { kind: 'wait'; changed: Change[]; quietLeftMs: number }
-  /** Act now; once the action is accepted, remember `newest` as the last change handled. */
-  | { kind: 'run'; changed: Change[]; newest: string }
+  /** Act now; once the action is accepted, remember `newest` as lastSeen and `seen` with it. */
+  | { kind: 'run'; changed: Change[]; newest: string; seen: Seen }
 
 /** A page or a mark from the e-ink device: a Supernote notebook or the marks on a PDF. */
 export function wantedFile(name: string, exclude: readonly string[]): boolean {
@@ -32,18 +46,47 @@ export function wantedFile(name: string, exclude: readonly string[]): boolean {
 }
 
 /**
- * The decision, from what changed and when. `changes` may include files from before `lastSeen`
- * (a local folder lists everything); only later ones count.
+ * The decision, from what changed and when. `changes` should cover at least LATE_SYNC_MS before
+ * `lastSeen` (lookbackFrom); a local folder lists everything, which is fine too. A file counts if it
+ * changed after `lastSeen`, or if it is recent and not in `seen` with the same modified time: one
+ * that synced late.
  */
-export function nextStep(lastSeen: string | null, changes: readonly Change[], now: number, quietMs: number): WatchStep {
-  if (!lastSeen) return { kind: 'start', lastSeen: new Date(now).toISOString() }
+export function nextStep(lastSeen: string | null, changes: readonly Change[], now: number, quietMs: number, seen?: Seen): WatchStep {
+  if (!lastSeen) {
+    const from = new Date(now).toISOString()
+    return { kind: 'start', lastSeen: from, seen: recent({}, changes, from) } // what's there now is backlog
+  }
   const since = Date.parse(lastSeen)
-  const changed = changes.filter((c) => Date.parse(c.modifiedTime) > since)
+  const counts = (c: Change): boolean => {
+    const at = Date.parse(c.modifiedTime)
+    if (at > since) return true
+    return seen !== undefined && at > since - LATE_SYNC_MS && seen[c.name] !== c.modifiedTime
+  }
+  const changed = changes.filter(counts)
   if (!changed.length) return { kind: 'none' }
-  const newest = changed.map((c) => c.modifiedTime).reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b))
-  const quietFor = now - Date.parse(newest)
+  const newestChange = latest(changed.map((c) => c.modifiedTime))
+  const quietFor = now - Date.parse(newestChange)
   if (quietFor < quietMs) return { kind: 'wait', changed, quietLeftMs: quietMs - quietFor }
-  return { kind: 'run', changed, newest }
+  const newest = latest([newestChange, lastSeen]) // a late file never moves lastSeen back
+  return { kind: 'run', changed, newest, seen: recent(seen ?? {}, changes, newest) }
+}
+
+/** Where a watcher should start listing from: LATE_SYNC_MS before lastSeen (or before now). */
+export function lookbackFrom(lastSeen: string | null, now: number): string {
+  return new Date((lastSeen ? Date.parse(lastSeen) : now) - LATE_SYNC_MS).toISOString()
+}
+
+function latest(times: readonly string[]): string {
+  return times.reduce((a, b) => (Date.parse(a) >= Date.parse(b) ? a : b))
+}
+
+/** `seen` with every listed file added, keeping only the ones recent enough to sync late. */
+function recent(seen: Seen, changes: readonly Change[], lastSeen: string): Seen {
+  const from = Date.parse(lastSeen) - LATE_SYNC_MS
+  const next: Seen = {}
+  for (const [name, at] of Object.entries(seen)) if (Date.parse(at) > from) next[name] = at
+  for (const c of changes) if (Date.parse(c.modifiedTime) > from) next[c.name] = c.modifiedTime
+  return next
 }
 
 /**

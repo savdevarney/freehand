@@ -9,6 +9,7 @@
  */
 
 import { folderPath, parseRecordName, parseTag, withTag, type Mode } from '../src/core.ts'
+import { firstLive } from './paper.ts'
 
 type Event = GoogleAppsScript.Addons.EventObject
 
@@ -16,15 +17,15 @@ interface PanelSettings { documents?: { folderId: string }; copies: { folderId: 
 
 function panelSettings(): PanelSettings {
   const id = PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID') || ''
-  const files = DriveApp.getFolderById(id).getFilesByName('settings.json')
-  return JSON.parse(files.next().getBlob().getDataAsString()) as PanelSettings
+  const file = firstLive(DriveApp.getFolderById(id).getFilesByName('settings.json'))
+  if (!file) throw new Error('No settings.json in the freehand folder.')
+  return JSON.parse(file.getBlob().getDataAsString()) as PanelSettings
 }
 
 function panelInbox(s: PanelSettings): GoogleAppsScript.Drive.Folder {
   if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId)
   const parent = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID') || '')
-  const found = parent.getFoldersByName('inbox')
-  return found.hasNext() ? found.next() : parent.createFolder('inbox')
+  return firstLive(parent.getFoldersByName('inbox')) || parent.createFolder('inbox')
 }
 
 /** Folders on the e-ink device a copy can go to: the documents folder's subfolders, two levels deep. */
