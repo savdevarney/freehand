@@ -345,6 +345,19 @@ def device() -> str:
             f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
 
 
+def shell() -> str:
+    """The frame for real Supernote screens on the site: a drawn device with a 3:4 hole where the
+    screen goes. It sits over the screenshot, so the screen is real and only the device is drawn."""
+    w, h, sx, sy, sw = 340, 444, 24, 24, 292
+    sh = sw * 4 / 3
+    outer = box(6, 6, w - 12, h - 12, 330, stroke=3.2, fill='url(#hatch)')
+    hole = f' M{sx} {sy} H{sx + sw} V{sy + sh:.1f} H{sx} Z'
+    frame = outer.replace(' Z" fill=', hole + '" fill-rule="evenodd" fill=', 1)
+    edge = box(sx, sy, sw, sh, 331, stroke=2.4, fill='none')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" aria-hidden="true">'
+            f'<defs>{HATCH}</defs>{frame}{edge}</svg>\n')
+
+
 def spark(cx: float, cy: float, r: float, solid: bool = True, stroke: float = 3) -> str:
     """Ask Agent's ✦: the plain one, four even points, no nib. It answers; Freehand's nib writes."""
     tips = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
@@ -414,6 +427,7 @@ if __name__ == '__main__':
         ROOT / 'docs' / 'images' / 'seams.svg': seams(),
         ROOT / 'site' / 'images' / 'device.svg': device(),
         ROOT / 'site' / 'images' / 'ask.svg': ask_device(),
+        ROOT / 'site' / 'images' / 'shell.svg': shell(),
         ROOT / 'site' / 'favicon.svg': favicon(),
         ROOT / 'site' / 'images' / 'og.svg': og(),
     }
