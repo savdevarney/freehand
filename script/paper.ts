@@ -15,9 +15,10 @@
  * else by settings.json's (the documents, copies or proofs folder), and any missing folder below one
  * is made. Each PDF's record and snapshot go into freehand/sent, so freehand-apply can read its marks.
  *
- * It uses the watcher's GitHub settings (watch.ts): GITHUB_TOKEN, a fine-grained token for that
- * one repository with Actions read and write (read lists and downloads artifacts, write deletes
- * them), and GITHUB_REPO. Without them it does nothing. Progress through an artifact is kept in a
+ * It pulls from every repo in freehand/repos.json (and GITHUB_REPOS, and the watcher's GITHUB_REPO),
+ * each with its owner's fine-grained token (GITHUB_TOKEN_<OWNER>, else GITHUB_TOKEN) that has Actions
+ * read and write on it (read lists and downloads artifacts, write deletes them). Without a repo and a
+ * token it does nothing. Progress through an artifact is kept in a
  * script property, so a run that times out halfway never sends a proof twice.
  */
 
@@ -54,16 +55,49 @@ function props(): GoogleAppsScript.Properties.Properties {
   return PropertiesService.getScriptProperties()
 }
 
-export function paperConfigured(): boolean {
-  return Boolean(props().getProperty('GITHUB_TOKEN') && props().getProperty('GITHUB_REPO'))
+/**
+ * The repos to pull paper from: freehand/repos.json in Drive ({"repos": ["owner/name", ...]}, a file
+ * an AI can keep up to date), then the GITHUB_REPOS script property (comma-separated), then the
+ * watcher's GITHUB_REPO.
+ */
+export function paperRepos(): string[] {
+  const found = new Set<string>()
+  const add = (r: unknown): void => {
+    const t = String(r ?? '').trim()
+    if (/^[\w.-]+\/[\w.-]+$/.test(t)) found.add(t)
+  }
+  const folderId = props().getProperty('FREEHAND_FOLDER_ID')
+  if (folderId) {
+    try {
+      const files = DriveApp.getFolderById(folderId).getFilesByName('repos.json')
+      if (files.hasNext()) ((JSON.parse(files.next().getBlob().getDataAsString()) as { repos?: unknown[] }).repos || []).forEach(add)
+    } catch (e) {
+      console.log(`paper: repos.json: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  ;(props().getProperty('GITHUB_REPOS') || '').split(',').forEach(add)
+  add(props().getProperty('GITHUB_REPO'))
+  return [...found]
 }
 
-function github(path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'get', redirects = true): GoogleAppsScript.URL_Fetch.HTTPResponse {
-  const repo = (props().getProperty('GITHUB_REPO') || '').trim()
+/**
+ * The token for a repo. A fine-grained token is made for one owner, so each owner can have its own:
+ * GITHUB_TOKEN_<OWNER> (upper case, other characters as _, for example GITHUB_TOKEN_MY_ORG), else GITHUB_TOKEN.
+ */
+export function tokenFor(repo: string): string {
+  const owner = repo.split('/')[0].toUpperCase().replace(/[^A-Z0-9]/g, '_')
+  return (props().getProperty(`GITHUB_TOKEN_${owner}`) || props().getProperty('GITHUB_TOKEN') || '').trim()
+}
+
+export function paperConfigured(): boolean {
+  return paperRepos().some((r) => Boolean(tokenFor(r)))
+}
+
+function github(repo: string, path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'get', redirects = true): GoogleAppsScript.URL_Fetch.HTTPResponse {
   return UrlFetchApp.fetch(`${API}/repos/${repo}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${(props().getProperty('GITHUB_TOKEN') || '').trim()}`,
+      Authorization: `Bearer ${tokenFor(repo)}`,
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     },
@@ -72,17 +106,17 @@ function github(path: string, method: GoogleAppsScript.URL_Fetch.HttpMethod = 'g
   })
 }
 
-function waiting(): Artifact[] {
-  const res = github('/actions/artifacts?per_page=100')
-  if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check GITHUB_TOKEN has Actions read)`)
+function waiting(repo: string): Artifact[] {
+  const res = github(repo, '/actions/artifacts?per_page=100')
+  if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`)
   const all = (JSON.parse(res.getContentText()) as { artifacts: Artifact[] }).artifacts || []
   return all.filter((a) => /^paper-/.test(a.name) && !a.expired)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name))
 }
 
 /** The artifact's zip. GitHub answers with a redirect to storage that must not get the token. */
-function download(a: Artifact): GoogleAppsScript.Base.Blob[] {
-  const res = github(`/actions/artifacts/${a.id}/zip`, 'get', false)
+function download(repo: string, a: Artifact): GoogleAppsScript.Base.Blob[] {
+  const res = github(repo, `/actions/artifacts/${a.id}/zip`, 'get', false)
   if (res.getResponseCode() !== 302) throw new Error(`downloading ${a.name}: GitHub says ${res.getResponseCode()}`)
   const headers = res.getAllHeaders() as Record<string, string>
   const location = headers.Location || headers.location
@@ -92,24 +126,37 @@ function download(a: Artifact): GoogleAppsScript.Base.Blob[] {
 }
 
 /**
- * One pass: place every waiting batch, oldest first, and stop at the first failure (a later batch
- * may hold a newer version of the same copy, so order matters). Returns what was placed.
+ * One pass over every repo. Within a repo, place every waiting batch oldest first and stop at the
+ * first failure (a later batch may hold a newer version of the same copy, so order matters); a
+ * failure in one repo never holds back the others. Returns what was placed.
  */
 export function pullPaper(folders: PaperFolders, started = Date.now()): string[] {
-  if (!paperConfigured()) return []
   const placed: string[] = []
-  for (const a of waiting()) {
+  for (const repo of paperRepos()) {
+    if (!tokenFor(repo)) continue
     if (Date.now() - started > BUDGET_MS) break
+    try {
+      pullRepo(repo, folders, started, placed)
+    } catch (e) {
+      console.log(`paper: ${e instanceof Error ? e.message : String(e)} (${repo})`)
+    }
+  }
+  return placed
+}
+
+function pullRepo(repo: string, folders: PaperFolders, started: number, placed: string[]): void {
+  for (const a of waiting(repo)) {
+    if (Date.now() - started > BUDGET_MS) return
     const key = `PAPER_${a.id}`
     const done = JSON.parse(props().getProperty(key) || '[]') as string[]
     const files: Record<string, GoogleAppsScript.Base.Blob> = {}
-    for (const b of download(a)) files[(b.getName() || '').split('/').pop() || ''] = b
+    for (const b of download(repo, a)) files[(b.getName() || '').split('/').pop() || ''] = b
     if (!files['paper-batch.json']) throw new Error(`${a.name} has no paper-batch.json`)
     const batch = JSON.parse(files['paper-batch.json'].getDataAsString()) as Batch
     const record: Record<string, unknown>[] = []
     for (const e of batch.entries) {
       if (done.includes(e.file)) continue
-      if (Date.now() - started > BUDGET_MS) return placed // the rest next minute
+      if (Date.now() - started > BUDGET_MS) return // the rest next minute
       const pdf = files[e.file]
       if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`)
       const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'), folders)
@@ -120,16 +167,31 @@ export function pullPaper(folders: PaperFolders, started = Date.now()): string[]
       placed.push(e.path)
     }
     const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-    DriveApp.getFolderById(folders.sent).createFile(`${a.name} (placed ${date}).json`,
-      JSON.stringify({ artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
-    const del = github(`/actions/artifacts/${a.id}`, 'delete')
+    DriveApp.getFolderById(folders.sent).createFile(`${repo.split('/')[1]} ${a.name} (placed ${date}).json`,
+      JSON.stringify({ repo, artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
+    const del = github(repo, `/actions/artifacts/${a.id}`, 'delete')
     if (del.getResponseCode() !== 204 && del.getResponseCode() !== 404) {
       throw new Error(`placed ${a.name} but GitHub would not delete it (${del.getResponseCode()}): the token needs Actions read and write`)
     }
     props().deleteProperty(key)
-    console.log(`paper: placed ${a.name} (${record.length} PDFs)`)
+    console.log(`paper: placed ${a.name} from ${repo} (${record.length} PDFs)`)
   }
-  return placed
+}
+
+/**
+ * For the inbox's {"op": "paper"}: every repo, whether it has a token, and whether that token can
+ * list its artifacts. Never the token itself. An AI adding a repo asks this to check its work.
+ */
+export function paperStatus(): Record<string, unknown>[] {
+  return paperRepos().map((repo) => {
+    const owner = repo.split('/')[0]
+    if (!tokenFor(repo)) return { repo, ok: false, token: false, error: `no token for ${owner}: set GITHUB_TOKEN_${owner.toUpperCase().replace(/[^A-Z0-9]/g, '_')}` }
+    try {
+      return { repo, ok: true, token: true, waiting: waiting(repo).length }
+    } catch (e) {
+      return { repo, ok: false, token: true, error: e instanceof Error ? e.message : String(e) }
+    }
+  })
 }
 
 /** Put one PDF where its entry says. */

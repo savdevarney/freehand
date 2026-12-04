@@ -67,7 +67,19 @@ folder: study/my-repo    # optional: where this repo's copies land, under the e-
 
 A proof line can also give its title: `- {file: docs/plans/launch.md, title: "launch plan"}`. Otherwise a repo's proof is called `<repo name> <the file's title>`.
 
-**Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings. Drive folders come from `settings.json`, so `paper.yml` needs no IDs; a `drive:` block (the documents folder as `root`, the `proofs` folder, other known `folders`, full paths with IDs) is optional, and a copy then goes into the nearest known folder, making any missing below it. Without the workflow, send from a session with `render.ts` (below).
+**Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings.
+
+**A repo whose pages look its own way** can name its own renderer per mode, and Freehand still writes the record and snapshot:
+
+```yaml
+renderers:
+  copy:
+    setup: cd tools/pdf && npm ci          # once, before rendering
+    run: node tools/pdf/copy.mjs           # called as: <run> <file> --mode --title --round --date --out <dir>
+    files: [tools/pdf/copy.mjs]            # its own files: a change to them sends every copy again
+```
+
+It prints, as its last line, `{"pdf": "<path>", "pages": <n>}`; a copy's renderer may add `"to": "<folder>/<name>.pdf"` (under the documents folder) to name the copy itself, and a proof's may add `"done_page"`. A copy is never renamed once it's on the device, so a renderer that names copies must keep giving the same name. Drive folders come from `settings.json`, so `paper.yml` needs no IDs; a `drive:` block (the documents folder as `root`, the `proofs` folder, other known `folders`, full paths with IDs) is optional, and a copy then goes into the nearest known folder, making any missing below it. Without the workflow, send from a session with `render.ts` (below).
 
 A repo with no `paper.yml` still works: send what the person asks for, as a proof, with edits back as a pull request.
 

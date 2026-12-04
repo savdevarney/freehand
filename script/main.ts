@@ -29,7 +29,7 @@ import {
   type Mode, type SentRecord, type Tag,
 } from '../src/core.ts'
 import { dispatch, watchTablet, watcherConfigured, watcherStatus } from './watch.ts'
-import { paperConfigured, pullPaper } from './paper.ts'
+import { paperConfigured, paperRepos, paperStatus, pullPaper } from './paper.ts'
 export { allowThisDoc, onDocsHomepage, onFileScopeGranted, sendFromPanel } from './panel.ts'
 
 /** How often the inbox is checked is the trigger's (every minute); tags are checked this often. */
@@ -56,6 +56,7 @@ type Request =
   | ({ op: 'send' } & SendRequest)
   | { op: 'scan' }
   | { op: 'clear'; fileIds: string[] }
+  | { op: 'paper' }
 
 // ---------------------------------------------------------------------------------------------
 // Entry points (each becomes a top-level function in dist/Code.js)
@@ -74,7 +75,7 @@ export function setup(): void {
   const watching = watcherConfigured()
     ? 'watching the e-ink device every minute (status shows the folders)'
     : 'not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)'
-  const paper = paperConfigured() ? 'paper from GitHub every minute' : 'no paper from GitHub (no GITHUB_TOKEN and GITHUB_REPO)'
+  const paper = paperConfigured() ? `paper from ${paperRepos().join(', ')} every minute` : 'no paper from GitHub (no repo with a token: repos.json, GITHUB_REPOS or GITHUB_REPO, and GITHUB_TOKEN)'
   console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`)
   run()
 }
@@ -208,6 +209,7 @@ function handle(s: Settings, req: Request): Record<string, unknown> {
   }
   if (req.op === 'scan') return { sent: scanTags(s) }
   if (req.op === 'clear') return clearFiles(s, req.fileIds || [])
+  if (req.op === 'paper') return { repos: paperStatus() }
   throw new Error(`unknown op: ${(req as { op?: string }).op}`)
 }
 

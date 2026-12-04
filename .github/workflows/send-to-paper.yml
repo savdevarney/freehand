@@ -91,6 +91,11 @@ jobs:
         if: steps.plan.outputs.live == 'true'
         run: cd .freehand && npx --no-install playwright install chromium # the runner already has its libraries
 
+      # Only for a repo whose paper.yml names its own renderer (renderers: in paper.yml) with a setup.
+      - name: Prepare the repo's own renderer
+        if: steps.plan.outputs.live == 'true'
+        run: node .freehand/skills/send/send-to-paper.ts --setup
+
       - name: Render
         id: render
         if: steps.plan.outputs.live == 'true'

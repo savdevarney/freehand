@@ -1,6 +1,6 @@
 ---
 name: freehand-setup
-description: "Set Freehand up for someone, or check an install: ask a few questions, find or make the Drive folders, write and check freehand/settings.json, give the AI the skills, and hand the person a short, timed list of the steps only they can do (installing the Apps Script, the Docs panel, the optional watcher). Use when someone says 'set up Freehand', 'install Freehand', 'connect my Supernote', or when another Freehand skill finds no settings."
+description: "Set Freehand up for someone, or check an install: ask a few questions, find or make the Drive folders, write and check freehand/settings.json, give the AI the skills, and hand the person a short, timed list of the steps only they can do (installing the Apps Script, the Docs panel, the optional watcher). Also adds Send to paper to git repos in one ask. Use when someone says 'set up Freehand', 'install Freehand', 'connect my Supernote', 'add <repo> to paper', 'send <repo>'s docs to my Supernote', or when another Freehand skill finds no settings."
 ---
 
 # freehand-setup
@@ -93,6 +93,22 @@ When they say the script is in, check it end to end. Don't ask them to check.
 ## 7. Write down where things are
 
 In their notes, or wherever their AI looks first: the account the script runs as, the `freehand` folder's id, the inbox's id (from the script's `status`), and which optional parts are on. The next session then starts from that note, rather than searching Drive again.
+
+## Add a repo to Send to paper
+
+So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git repo"). **One ask:** which repos (and, if it isn't obvious, the person's time zone). Then do all of this yourself and come back only with what needs them.
+
+1. **For each repo,** in a checkout of its default branch:
+   ```sh
+   node skills/setup/add-repo.ts <checkout> --time-zone <their zone> [--branch <default branch>]
+   ```
+   It writes `paper.yml` (an empty queue, with examples in its comments) unless there is one, and `.github/workflows/send-to-paper.yml`, and prints the repo's `owner/name`. Commit them the way that repo takes changes: its own rules first (a pull request if it reviews everything), else straight to its default branch. Nothing runs until the workflow is on that branch.
+2. **Tell the script.** Add each `owner/name` to `freehand/repos.json` in Drive (`{"repos": ["owner/name", ...]}`) with the Drive connector: create it if it isn't there (then the connector can update it later), else update it. If the connector can't update it because another account made it, ask the person to add the lines, or set the script property `GITHUB_REPOS` instead.
+3. **Check, with the inbox:** drop `{"op": "paper"}` into `freehand/inbox/` and read `paper.done.json` a minute later. Each repo says `ok`, or what's wrong:
+   - `no token for <owner>`: the one step that needs the person. A fine-grained token belongs to one owner (a user or an organization), so each owner needs its own: github.com/settings/personal-access-tokens, Generate new token, **Resource owner** `<owner>`, **Only select repositories** (the ones added) or All repositories, **Repository permissions: Actions, Read and write**, a year's expiry. Then in the script's Project Settings, Script properties: `GITHUB_TOKEN_<OWNER>` (the owner upper-cased, other characters as `_`: `my-org` is `GITHUB_TOKEN_MY_ORG`); `GITHUB_TOKEN` covers any owner without its own. If a token for that owner exists but lists only some repos, they **edit** it (its page, Repository access) and add the new ones: the token's value doesn't change, so nothing else needs setting.
+   - `listing artifacts: GitHub says 404` (or 403): the token can't see that repo, or lacks Actions read. Same page, edit the token.
+   - No answer at all, or `op` unknown: the script predates multi-repo paper. Push Freehand's script (`npm run scripts:push`, or the deploy workflow) and check again.
+4. **Tell them** which repos are ready, and that sending is now an edit to `paper.yml` and a push.
 
 ## Checking an existing install
 

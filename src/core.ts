@@ -155,7 +155,7 @@ export interface SentRecord {
   images: (string | null)[] | null
   snapshot: string
   sha256: string | null
-  made_by: 'freehand-script' | 'freehand-render'
+  made_by: 'freehand-script' | 'freehand-render' | 'repo-renderer'
   pdf_id?: string
 }
 

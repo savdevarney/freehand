@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, placeFor, plan, readPaper, record, render, titleOf, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, placeFor, plan, readPaper, record, render, setupRenderers, titleOf, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -114,4 +114,42 @@ test('a file that will not render is reported, and the rest still go', () => {
 test('dequeue keeps comments and turns an empty queue into []', () => {
   assert.equal(dequeue('# keep\nproofs:\n  - a.md\n  - b.md # two\n', [0]), '# keep\nproofs:\n  - b.md # two\n')
   assert.equal(dequeue('proofs:\n  - a.md\n', [0]), 'proofs: []\n')
+})
+
+test("a repo's own renderer: it makes the PDF and may name the copy; Freehand records it, and a change to the renderer sends again", () => {
+  const dir = repo({
+    'paper.yml': `copies: [notes/*.md]
+renderers:
+  copy:
+    setup: echo ready > tools/ready
+    run: node tools/render.mjs
+    files: [tools/render.mjs]
+`,
+    'notes/01-a.md': '---\nstudy_copy: "study/old name.pdf"\n---\n# A\n\n![x](x.png)\n',
+    // Prints where its copy goes, as a repo that names its own copies would.
+    'tools/render.mjs': `import { writeFileSync } from 'node:fs'
+const a = process.argv.slice(2), out = a[a.indexOf('--out') + 1]
+writeFileSync(out + '/x.pdf', '%PDF ' + a[a.indexOf('--title') + 1])
+console.log('working...')
+console.log(JSON.stringify({ pdf: out + '/x.pdf', pages: 4, to: 'study/old name.pdf' }))
+`,
+  })
+  const p = plan(dir, emptyManifest(), 'notes', RENDERER)
+  assert.equal(p.due.length, 1)
+  setupRenderers(p, dir, () => {})
+  assert.equal(readFileSync(join(dir, 'tools/ready'), 'utf8'), 'ready\n')
+  const out = mkdtempSync(join(tmpdir(), 'paper-out-'))
+  const r = render(p, { repo: dir, out, prefix: 'paper-x', repoSlug: 'me/notes', commit: 'abc1234', date: '2026-12-03', log: () => {} })
+  assert.deepEqual(r.failed, [])
+  const e = JSON.parse(readFileSync(join(out, '1', 'paper-batch.json'), 'utf8')).entries[0]
+  assert.deepEqual([e.name, e.under, e.folder.setting, e.path], ['old name.pdf', ['study'], 'documents', 'Supernote/Document/study/old name.pdf'])
+  const rec = JSON.parse(readFileSync(join(out, '1', '001.json'), 'utf8'))
+  assert.deepEqual([rec.pdf, rec.pages, rec.made_by, rec.source.path], ['old name.pdf', 4, 'repo-renderer', 'notes/01-a.md'])
+  assert.match(readFileSync(join(out, '1', '001.md'), 'utf8'), /\{\{image:1\}\}/)
+  record(dir, 'freehand/paper.json', p.manifest, r.sent)
+  const m = JSON.parse(readFileSync(join(dir, 'freehand/paper.json'), 'utf8'))
+  assert.equal(m.copies['notes/01-a.md'].pdf, 'old name.pdf')
+  assert.deepEqual(plan(dir, m, 'notes', RENDERER).due, [], 'named by the renderer, so the title is not compared')
+  writeFileSync(join(dir, 'tools/render.mjs'), readFileSync(join(dir, 'tools/render.mjs'), 'utf8') + '// changed\n')
+  assert.equal(plan(dir, m, 'notes', RENDERER).due.length, 1, 'the renderer changed')
 })

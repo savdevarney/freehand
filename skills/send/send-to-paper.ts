@@ -25,7 +25,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse, parseDocument } from 'yaml'
-import { pdfName, type Mode, type SentRecord } from '../../src/core.ts'
+import { buildRecord, pdfName, snapshot, type Mode, type SentRecord } from '../../src/core.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const RENDERER = join(here, 'render.ts')
@@ -46,7 +46,18 @@ export interface CopyRule { glob: string; folder: string | null }
 /** A queued proof: one markdown file, and the title to send it under (else one is made). */
 export interface ProofLine { index: number; file: string; title: string | null }
 
+/**
+ * A repo's own renderer for one mode, for a repo whose pages look its own way. `run` is called from
+ * the repo's root as `<run> <file> --mode <mode> --title <title> --round <n> --date <date> --out <dir>`
+ * and prints, as its last line, {"pdf": "<path>", "pages": <n>}, plus for a copy, optionally,
+ * "to": "<folder>/<name>.pdf" under the documents folder (the repo names its own copies), and for a
+ * proof, optionally, "done_page". Freehand still writes the record and the snapshot. `setup` runs
+ * once before any rendering; `files` are the renderer's own files, so a change to them sends again.
+ */
+export interface RepoRenderer { run: string; setup: string | null; files: string[] }
+
 export interface Paper {
+  renderers: Partial<Record<Mode, RepoRenderer>>
   copies: CopyRule[]
   proofs: ProofLine[]
   folder: string | null
@@ -65,6 +76,7 @@ interface RawPaper {
   edits?: string
   placed_by?: string
   drive?: { root?: FolderRef; proofs?: FolderRef; copies?: FolderRef; folders?: FolderRef[] }
+  renderers?: Partial<Record<Mode, { run?: string; setup?: string; files?: string[] }>>
 }
 
 export function readPaper(text: string): Paper {
@@ -77,7 +89,15 @@ export function readPaper(text: string): Paper {
     if (!p) return null
     return p.startsWith(root.path + '/') ? p.slice(root.path.length + 1) : p
   }
+  const renderers: Paper['renderers'] = {}
+  for (const mode of ['copy', 'proof'] as const) {
+    const r = raw.renderers?.[mode]
+    if (!r) continue
+    if (!r.run) throw new Error(`paper.yml: renderers.${mode} needs run:`)
+    renderers[mode] = { run: r.run, setup: r.setup ?? null, files: (r.files ?? []).map(trimPath) }
+  }
   return {
+    renderers,
     copies: (raw.copies ?? []).map((c) => (typeof c === 'string' ? { glob: c, folder: null } : { glob: c.glob, folder: underRoot(c.folder) })),
     proofs: (raw.proofs ?? []).map((p, index) => (typeof p === 'string' ? { index, file: p, title: null } : { index, file: p.file, title: p.title ?? null })),
     folder: underRoot(raw.folder),
@@ -140,7 +160,13 @@ export function placeFor(mode: Mode, folder: string | null, name: string, drive:
       ? { path: `${drive.copies.path}/${name}`, folder: drive.copies, under: [], name }
       : { path: `${drive.copies?.path || 'copies'}/${name}`, folder: { path: drive.copies?.path || 'copies', id: '', setting: 'copies' }, under: [], name }
   }
-  const dir = `${drive.root.path}/${folder}`
+  return placeUnder(folder, name, drive)
+}
+
+/** A copy's place in a folder under the documents folder ('' for the documents folder itself). */
+export function placeUnder(folder: string, name: string, drive: Paper['drive']): Place {
+  if (!name.endsWith('.pdf') || name.includes('/')) throw new Error(`not a PDF name: ${name}`)
+  const dir = folder ? `${drive.root.path}/${folder}` : drive.root.path
   const known = [drive.root, ...(drive.proofs ? [drive.proofs] : []), ...drive.folders]
     .filter((f) => f.id && (dir === f.path || dir.startsWith(f.path + '/')))
     .sort((a, b) => b.path.length - a.path.length)[0]
@@ -208,10 +234,12 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
       const rule = paper.copies.find((r) => globRegex(r.glob).test(path))
       if (!rule) continue
       const title = titleOf(readFileSync(join(repo, path), 'utf8'), path)
-      const fp = fingerprint(join(repo, path), renderer)
+      const own = paper.renderers.copy
+      const fp = fingerprint(join(repo, path), own ? own.files.map((f) => join(repo, f)) : renderer)
       const name = pdfName(title, 'copy', 1)
       const last = manifest.copies[path]
-      if (last && last.fingerprint === fp && last.pdf === name) continue
+      // A repo's own renderer names its copies, so only what it is built from counts.
+      if (last && last.fingerprint === fp && (own || last.pdf === name)) continue
       due.push({ mode: 'copy', path, title, round: next('copy', title), place: placeFor('copy', rule.folder ?? paper.folder, name, paper.drive), fingerprint: fp })
     }
   }
@@ -230,7 +258,7 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
 // Rendering into batches
 
 /** What a renderer leaves: the PDF, its record and its snapshot, in a scratch folder. */
-export interface Built { pdf: string; record: string; snapshot: string; parsed: SentRecord; work: string }
+export interface Built { pdf: string; record: string; snapshot: string; parsed: SentRecord; work: string; to?: string }
 export type Renderer = (d: Due, o: { repo: string; repoSlug: string; commit: string; date: string; edits: Paper['edits'] }) => Built
 
 /** The real one: render.ts, as a person would run it. */
@@ -243,6 +271,43 @@ export const renderWithRenderTs: Renderer = (d, o) => {
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
   const parsed = JSON.parse(out.trim().split('\n').pop()!) as SentRecord
   return { pdf: join(work, parsed.pdf), record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work }
+}
+
+/**
+ * A repo's own renderer (RepoRenderer above). It makes only the PDF; the record and snapshot are
+ * Freehand's, so freehand-apply reads its marks like any other.
+ */
+export function repoRenderer(r: RepoRenderer): Renderer {
+  return (d, o) => {
+    const work = mkdtempSync(join(tmpdir(), 'paper-'))
+    const out = execFileSync('bash', ['-c', `${r.run} "$@"`, 'renderer', join(o.repo, d.path), '--mode', d.mode, '--title', d.title,
+      '--round', String(d.round), '--date', o.date, '--out', work], { cwd: o.repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+    const said = JSON.parse(out.trim().split('\n').pop()!) as { pdf: string; pages: number; to?: string; done_page?: number }
+    const pdf = resolve(o.repo, said.pdf)
+    if (!existsSync(pdf)) throw new Error(`the renderer said ${said.pdf}, which isn't there`)
+    const md = readFileSync(join(o.repo, d.path), 'utf8')
+    const parsed = buildRecord({
+      title: d.title, mode: d.mode, round: d.round, date: o.date, sentAt: new Date().toISOString(),
+      source: { label: `${o.repoSlug.split('/').pop()}: ${d.path}`, kind: 'git', repo: o.repoSlug, path: d.path, commit: o.commit, ...(d.mode === 'proof' ? { edits: o.edits } : {}) },
+      version: `commit ${o.commit.slice(0, 7)}`, pages: said.pages, images: [],
+      sha256: createHash('sha256').update(readFileSync(pdf)).digest('hex'), madeBy: 'repo-renderer',
+    })
+    parsed.pdf = d.mode === 'copy' && said.to ? basename(said.to) : basename(pdf)
+    if (d.mode === 'proof' && said.done_page) parsed.done_page = said.done_page
+    writeFileSync(join(work, `${parsed.name}.json`), JSON.stringify(parsed, null, 2) + '\n')
+    writeFileSync(join(work, parsed.snapshot), snapshot(md, []))
+    return { pdf, record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work, ...(d.mode === 'copy' && said.to ? { to: said.to } : {}) }
+  }
+}
+
+/** Run the setup of each repo renderer that has something to render. */
+export function setupRenderers(p: Plan, repo: string, log: (s: string) => void = console.log): void {
+  for (const mode of ['copy', 'proof'] as const) {
+    const r = p.paper.renderers[mode]
+    if (!r?.setup || !p.due.some((d) => d.mode === mode)) continue
+    log(`setting up the ${mode} renderer: ${r.setup}`)
+    execFileSync('bash', ['-c', r.setup], { cwd: repo, stdio: 'inherit' })
+  }
 }
 
 export interface Entry extends Place {
@@ -262,7 +327,8 @@ export interface Rendered { batches: number; failed: string[]; deferred: number;
 
 export function render(p: Plan, o: { repo: string; out: string; prefix: string; repoSlug: string; commit: string; date: string; now?: Date; renderer?: Renderer; log?: (s: string) => void }): Rendered {
   const { repo, out, prefix, commit } = o
-  const renderer = o.renderer ?? renderWithRenderTs
+  const own = { copy: p.paper.renderers.copy && repoRenderer(p.paper.renderers.copy), proof: p.paper.renderers.proof && repoRenderer(p.paper.renderers.proof) }
+  const pick = (d: Due): Renderer => o.renderer ?? own[d.mode] ?? renderWithRenderTs
   const log = o.log ?? console.log
   const sentAt = (o.now ?? new Date()).toISOString().replace(/\.\d{3}Z$/, 'Z')
   const batches: { n: number; bytes: number; entries: Entry[] }[] = []
@@ -284,7 +350,12 @@ export function render(p: Plan, o: { repo: string; out: string; prefix: string; 
   for (const d of p.due) {
     let built: Built | null = null
     try {
-      built = renderer(d, { repo, repoSlug: o.repoSlug, commit, date: o.date, edits: p.paper.edits })
+      built = pick(d)(d, { repo, repoSlug: o.repoSlug, commit, date: o.date, edits: p.paper.edits })
+      // A repo's renderer may name its copy: then that is its place, and its name never changes.
+      if (built.to) {
+        const to = trimPath(built.to)
+        d.place = placeUnder(to.includes('/') ? to.slice(0, to.lastIndexOf('/')) : '', basename(to), p.paper.drive)
+      }
       const bytes = statSync(built.pdf).size
       if (bytes > 45e6) throw new Error(`the PDF is ${Math.round(bytes / 1e6)} MB, too big for one download into Apps Script`)
       const b = room(bytes)
@@ -361,6 +432,10 @@ function main(): void {
   const text = summary(p, why)
   console.log(text)
   const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
+  if (args.includes('--setup')) {
+    if (!why) setupRenderers(p, repo)
+    return
+  }
   if (args.includes('--plan')) {
     const copies = p.due.filter((d) => d.mode === 'copy').length
     output(`copies=${copies}\nproofs=${p.due.length - copies}\nlive=${!why && p.due.length > 0}\n`)
