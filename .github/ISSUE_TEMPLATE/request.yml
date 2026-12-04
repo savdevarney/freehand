@@ -1,0 +1,49 @@
+name: Request a device, app or agent
+description: Tell us what you'd use Freehand with, so we know what to build next.
+title: "Request: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Today Freehand is a Supernote, Google Docs and Claude loop. Requests decide what it works with next. Thumbs-up an existing request instead of opening a second one: the most-wanted ones get built first.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What should Freehand work with?
+      options:
+        - An e-ink device (reMarkable, Boox, Kindle Scribe, …)
+        - A source to send from (Notion, Word, EPUB, email, …)
+        - A sync app or place (Dropbox, OneDrive, iCloud, USB, …)
+        - A notes app to bring pages back to (Obsidian, Notion, …)
+        - Another AI agent (instead of, or as well as, Claude)
+        - Ask Agent on another device
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: which
+    attributes:
+      label: Which one?
+      placeholder: e.g. reMarkable Paper Pro
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How would you use it?
+      description: What you'd send, what you'd mark up or write, and what you'd want back. A sentence or two is plenty.
+  - type: checkboxes
+    id: sponsor
+    attributes:
+      label: Sponsoring
+      description: Sponsors' requests go to the front of the list. [Sponsor Freehand](https://github.com/sponsors/savdevarney).
+      options:
+        - label: I sponsor Freehand
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Helping
+      options:
+        - label: I can test it on my own device or account
+        - label: I'd like to build it ([CONTRIBUTING](https://github.com/savdevarney/freehand/blob/main/CONTRIBUTING.md) and [the six seams](https://freehand.sh/docs/explanation/the-six-seams/) show where it plugs in)

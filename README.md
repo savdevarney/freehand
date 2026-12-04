@@ -18,7 +18,7 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
   <sub>Ask Agent on a Supernote: lasso a drawing, ask "what should I name him?", and Claude answers beside the page.</sub>
 </p>
 
-**Right now it's a Supernote, Google and Claude loop.** That's what it's built with and used on every day: a Supernote syncing through Google Drive, Google Docs (or markdown) as the source, and Claude, as the agent that runs the skills and the one Ask Agent talks to. It's the only setup tested. Sending PDFs should work for any e-ink device that syncs a folder, and the skills should work with any agent that reads [Agent Skills](https://agentskills.io), but nobody has tried those yet; reading pages and marks back, and Ask Agent, are Supernote-only. Other devices, sync apps, agents and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
+**Right now it's a Supernote, Google and Claude loop.** That's what it's built with and used on every day: a Supernote syncing through Google Drive, Google Docs (or markdown) as the source, and Claude, as the agent that runs the skills and the one Ask Agent talks to. It's the only setup tested. Sending PDFs should work for any e-ink device that syncs a folder, and the skills should work with any agent that reads [Agent Skills](https://agentskills.io), but nobody has tried those yet; reading pages and marks back, and Ask Agent, are Supernote-only. Other devices, sync apps, agents and notes systems are where Freehand grows next: [request the one you use](https://github.com/savdevarney/freehand/issues/new?template=request.yml), and [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
 
@@ -170,7 +170,7 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 For your own taste (your marks, your folders, your page), fork it: ask your AI to "adapt Freehand for my <device or tool>", and freehand-adapt knows where each choice lives and what must not break.
 
-**Support it:** Freehand is free and open source. If it helps you, [sponsoring it on GitHub](https://github.com/sponsors/savdevarney) keeps it going.
+**Ask for what you'd use:** [request a device, app or agent](https://github.com/savdevarney/freehand/issues/new?template=request.yml), or thumbs-up a [request that's already there](https://github.com/savdevarney/freehand/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement). The most-wanted get built first. Freehand is free and open source, and [sponsors'](https://github.com/sponsors/savdevarney) requests go to the front of the list.
 
 ## Privacy
 

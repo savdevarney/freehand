@@ -43,6 +43,10 @@ node cli/freehand.ts              # the command, run from source
   to look up. Say what something does for the person using it.
 - **Commits:** one change each, in the imperative (`feat: …`, `fix: …`, `docs: …`).
 
+## Requests
+
+What Freehand works with next comes from requests: the issue form "Request a device, app or agent" (`.github/ISSUE_TEMPLATE/request.yml`). The most thumbs-up go first, and sponsors' requests go to the front.
+
 ## Releases
 
 A tag `v<version>` that matches `package.json` publishes every piece (`.github/workflows/release.yml`).
