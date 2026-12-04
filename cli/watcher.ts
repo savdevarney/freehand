@@ -139,7 +139,15 @@ export class Watcher {
 
   /** One check, as the freehand script does every minute. */
   async check(now = Date.now(), signal?: AbortSignal): Promise<CheckResult> {
-    this.heartbeat?.beat(now)
+    const stopBeating = keepBeating(this.heartbeat, now)
+    try {
+      return await this.checkOnce(now, signal)
+    } finally {
+      stopBeating()
+    }
+  }
+
+  private async checkOnce(now: number, signal?: AbortSignal): Promise<CheckResult> {
     const state = this.store.load()
     const step = nextStep(state.lastSeen, this.source.list(), now, this.quietMs)
     if (step.kind === 'start') {
@@ -216,7 +224,13 @@ export class JsonStateStore implements StateStore {
   constructor(file: string) { this.file = file }
   load(): State {
     if (!existsSync(this.file)) return { lastSeen: null }
-    return { lastSeen: null, ...(JSON.parse(readFileSync(this.file, 'utf8')) as Partial<State>) }
+    const saved = JSON.parse(readFileSync(this.file, 'utf8')) as Partial<State> & Record<string, unknown>
+    // A config's watcher keeps pages, marks and repos in one file (KeyedStateStore); saving over it
+    // here would lose them all, and the pages synced since would never be read.
+    if (!('lastSeen' in saved) && ['pages', 'marks', 'repos'].some((k) => k in saved)) {
+      throw new Error(`${this.file} is the state of a watch from a config: give --state another file`)
+    }
+    return { lastSeen: null, ...saved }
   }
   save(s: State): void {
     writeFileWhole(this.file, JSON.stringify(s, null, 2) + '\n')
@@ -242,6 +256,21 @@ export class KeyedStateStore<T> {
   save(value: T): void {
     writeFileWhole(this.file, JSON.stringify({ ...this.all(), [this.key]: value }, null, 2) + '\n')
   }
+}
+
+/**
+ * Beats now, and again every `everyMs` until the returned function is called: a command can run
+ * for longer than ALIVE_FOR_MS, and the freehand script must not take over while it does. A beat
+ * that fails (the inbox folder gone for a moment) is logged, not thrown: it must never stop the work.
+ */
+export function keepBeating(heartbeat: Heartbeat | null | undefined, now = Date.now(), everyMs = ALIVE_EVERY_MS,
+  log: (line: string) => void = (l) => console.error(l)): () => void {
+  if (!heartbeat) return () => {}
+  const beat = (at: number): void => { try { heartbeat.beat(at) } catch (e) { log(`watch: could not write the alive file: ${(e as Error).message}`) } }
+  beat(now)
+  const timer = setInterval(() => beat(Date.now()), everyMs)
+  timer.unref()
+  return () => clearInterval(timer)
 }
 
 /** Writes ALIVE_FILE into the inbox folder, every ALIVE_EVERY_MS at most, so Drive isn't kept busy. */

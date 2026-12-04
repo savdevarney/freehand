@@ -22,8 +22,9 @@ import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
-import { expand } from './place.ts'
+import { expand, localFolders } from './place.ts'
 import { freehand } from './steps.ts'
+import { CommandFailed } from './watcher.ts'
 
 /** Where each device keeps its folders, from the top of the drive. */
 export const DEVICES: Record<string, { notebooks: string; documents: string }> = {
@@ -115,6 +116,10 @@ async function main(): Promise<void> {
       writeFileSync(settings, folderSettings(device))
       console.log(`Wrote ${settings}: where proofs, copies and records go.`)
     }
+    // Placing on disk needs its folders to be there; a device that has never had a proofs or study
+    // folder hasn't made them yet. (Folders below these are made as they're needed.)
+    const folders = localFolders(drive, settings)
+    for (const d of [folders.documents, folders.copies, folders.proofs, folders.sent]) mkdirSync(d, { recursive: true })
 
     // 3. Which repos?
     let repos = all('--repo').map(expand)
@@ -134,9 +139,14 @@ async function main(): Promise<void> {
       const dir = mkdtempSync(join(tmpdir(), 'freehand-init-'))
       try {
         writeFileSync(join(dir, 'test.md'), TEST_PAGE)
-        const ok = freehand('render', [join(dir, 'test.md'), '--mode', 'copy', '--title', 'Freehand test page', '--source', 'freehand init',
-          '--version', 'init', '--out', dir, '--place', drive])
-        if (!ok) throw new Error('the test page did not render')
+        // Waited for: the folder it reads from is removed below. A failure throws CommandFailed, which says why.
+        try {
+          await freehand('render', [join(dir, 'test.md'), '--mode', 'copy', '--title', 'Freehand test page', '--source', 'freehand init',
+            '--version', 'init', '--out', dir, '--place', drive, '--settings', settings])
+        } catch (e) {
+          if (e instanceof CommandFailed) throw new Error(`the config is written, but the test page wasn't sent: freehand render ${e.reason} (its output is above)`)
+          throw e
+        }
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }

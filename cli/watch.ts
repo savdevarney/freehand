@@ -25,7 +25,8 @@
  *               paths that changed) and FREEHAND_TEXT (the same in words) in its environment.
  *               Exit 0 and the changes are handled; anything else and they're tried again after
  *               five minutes.
- *   --state     where it remembers the last change handled (default ~/.freehand/watch.json)
+ *   --state     where it remembers the last change handled (default ~/.freehand/watch-run.json; a
+ *               config's watch keeps its own in ~/.freehand/watch.json)
  *   --alive     your freehand inbox folder, on disk: while this watcher runs it keeps a small
  *               freehand-watcher.json there, and the freehand script leaves the pages to it
  *   --once      one check, then exit (for cron or launchd); otherwise every --every seconds (30)
@@ -45,7 +46,7 @@ import { constants, homedir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Stopped, Watcher, type State } from './watcher.ts'
+import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Stopped, Watcher, keepBeating, type State } from './watcher.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
 import { expand } from './place.ts'
@@ -119,11 +120,15 @@ export function fromConfig(file: string, log: (line: string) => void = (l) => co
     // Each part on its own: one failing never holds back the others, and is tried again next time.
     // A stop is the one thing that is not caught here: it ends the check.
     async check(signal) {
-      alive?.beat(Date.now())
-      for (const [kind, w] of watchers) {
-        try { await w.check(Date.now(), signal) } catch (e) { if (e instanceof Stopped) throw e; log(`watch ${kind}: ${(e as Error).message}`) }
+      const stopBeating = keepBeating(alive, Date.now(), undefined, log) // for the whole check: a then: can run for a long time
+      try {
+        for (const [kind, w] of watchers) {
+          try { await w.check(Date.now(), signal) } catch (e) { if (e instanceof Stopped) throw e; log(`watch ${kind}: ${(e as Error).message}`) }
+        }
+        try { for (const r of (await repos?.check(Date.now(), signal)) ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { if (e instanceof Stopped) throw e; log(`watch repos: ${(e as Error).message}`) }
+      } finally {
+        stopBeating()
       }
-      try { for (const r of (await repos?.check(Date.now(), signal)) ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { if (e instanceof Stopped) throw e; log(`watch repos: ${(e as Error).message}`) }
     },
     everyMs: c.everySeconds * 1000,
     program: [process.execPath, self(), '--config', file, '--once'],
@@ -143,15 +148,23 @@ function fromArgs(args: string[], folders: string[]): Setup {
     console.error(USAGE)
     process.exit(2)
   }
-  const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch.json'))
+  // Not watch.json: a config's watch keeps pages, marks and repos there, in another shape.
+  const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch-run.json'))
   const alive = opt('--alive')
   if (alive && !existsSync(alive)) { console.error(`not a folder: ${alive}`); process.exit(2) }
   const quiet = opt('--quiet') ?? '3'
+  const every = opt('--every') ?? '30'
+  const bad = ([['--quiet', quiet], ['--every', every]] as const).filter(([, v]) => !(Number(v) > 0))
+  if (bad.length) {
+    console.error(bad.map(([n, v]) => `${n} should be a number above 0, not "${v}"`).join('\n'))
+    console.error(USAGE)
+    process.exit(2)
+  }
   const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
   const watcher = new Watcher(new FolderSource(folders, exclude), new CommandAction(command), new JsonStateStore(stateFile), Number(quiet) * 60000, alive ? new AliveFile(alive) : undefined)
   return {
     async check(signal) { await watcher.check(Date.now(), signal) },
-    everyMs: Number(opt('--every') ?? '30') * 1000,
+    everyMs: Number(every) * 1000,
     // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
     program: [process.execPath, self(), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
       ...(exclude.length ? ['--exclude', exclude.join(',')] : []), ...(alive ? ['--alive', resolve(alive)] : []), '--once'],
@@ -159,14 +172,32 @@ function fromArgs(args: string[], folders: string[]): Setup {
   }
 }
 
-function install(program: string[]): void {
+/** Whether launchd still has the agent loaded. */
+function loaded(): boolean {
+  try { execFileSync('launchctl', ['print', `gui/${process.getuid?.()}/${AGENT_LABEL}`], { stdio: 'ignore' }); return true } catch { return false }
+}
+
+async function install(program: string[]): Promise<void> {
   if (process.platform !== 'darwin') { console.error('--install is for macOS; elsewhere, run this with --once from cron.'); process.exit(2) }
   const log = join(homedir(), '.freehand', 'watch.log')
   mkdirSync(dirname(log), { recursive: true })
   mkdirSync(dirname(agentPath()), { recursive: true })
   writeFileSync(agentPath(), launchAgent(program, log))
+  // Installing again: bootout returns before the old agent has gone, and loading the new one while
+  // it's still going fails ("Bootstrap failed: 5"). So wait for it, and try a few times.
   launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
-  execFileSync('launchctl', ['bootstrap', `gui/${process.getuid?.()}`, agentPath()])
+  for (let i = 0; i < 40 && loaded(); i++) await sleep(250)
+  for (let attempt = 1; ; attempt++) {
+    try {
+      execFileSync('launchctl', ['bootstrap', `gui/${process.getuid?.()}`, agentPath()], { stdio: ['ignore', 'ignore', 'pipe'] })
+      break
+    } catch (e) {
+      if (attempt < 5) { await sleep(1000); continue }
+      const why = String((e as { stderr?: Buffer }).stderr ?? '').trim() || (e as Error).message
+      console.error(`watch: launchd would not load ${agentPath()}: ${why}\nTry again in a moment, or run freehand watch --uninstall first.`)
+      process.exit(1)
+    }
+  }
   console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
 }
 
@@ -219,7 +250,7 @@ async function main(): Promise<void> {
     setup = fromArgs(args, folders)
   }
   if (args.includes('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
-  if (args.includes('--install')) return install(setup.program)
+  if (args.includes('--install')) return await install(setup.program)
   if (args.includes('--once')) {
     try { await setup.check(stop.signal) } catch (e) { if (!(e instanceof Stopped)) throw e }
   } else {
