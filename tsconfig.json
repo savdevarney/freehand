@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "cli", "skills", "tools", "script/build.ts", "script/main.test.ts"]
+  "include": ["src", "cli", "skills", "tools", "script/build.ts", "script/main.test.ts", "docs-site/scripts"]
 }
