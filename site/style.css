@@ -59,7 +59,8 @@ main > section { padding-block: clamp(32px, 5vw, 56px); }
 /* ---- hero ---- */
 .hero { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 56px; }
 .hero-words { flex: 1 1 420px; display: flex; flex-direction: column; gap: 22px; }
-h1 { font-size: clamp(60px, 8vw, 104px); line-height: 0.95; }
+h1 { font-size: clamp(44px, 6.4vw, 96px); line-height: 0.95; }
+h1 span { display: inline-block; white-space: nowrap; }   /* two lines, each kept whole */
 .lede { font-size: clamp(22px, 2vw, 27px); max-width: 32ch; }
 .device { flex: 0 1 380px; width: 100%; max-width: 380px; height: auto; margin-inline: auto; }
 
