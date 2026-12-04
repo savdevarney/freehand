@@ -1,0 +1,31 @@
+---
+// The mark and "freehand" go home to freehand.sh; "docs" goes to the front page of these docs.
+const base = import.meta.env.BASE_URL.replace(/\/$/, '')
+---
+
+<div class="site-title">
+  <a class="home" href="/" aria-label="freehand, home">
+    <img src={`${base}/mark.svg`} alt="" width="34" height="34" />
+    <span class="name">freehand</span>
+  </a>
+  <a class="docs" href={`${base}/`}>docs</a>
+</div>
+
+<style>
+  .site-title { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+  a { color: var(--ink); text-decoration: none; }
+  .home { display: flex; align-items: center; gap: 0.5rem; }
+  .name { font-family: var(--hand); font-size: 1.9rem; font-weight: 900; line-height: 1; }
+  .docs { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.04em; border: 2px solid var(--ink); border-radius: var(--drawn); padding: 0.1rem 0.6rem; }
+  .docs { flex-shrink: 0; }
+  .docs:hover { background: var(--wash); }
+  .home img { flex-shrink: 0; }
+  /* A phone's header also holds the search and menu buttons: the name gives way first. */
+  @media (max-width: 30rem) {
+    .site-title { gap: 0.5rem; }
+    .home { gap: 0.35rem; }
+    .home img { width: 26px; height: 26px; }
+    .name { font-size: 1.45rem; }
+    .docs { padding-inline: 0.45rem; }
+  }
+</style>

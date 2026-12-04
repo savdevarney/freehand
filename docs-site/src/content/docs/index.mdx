@@ -1,0 +1,44 @@
+---
+title: Freehand docs
+description: Freehand sends documents to an e-ink device as PDFs to mark up by hand, and brings the marks back to your AI. Start here.
+template: splash
+hero:
+  tagline: keep your pen in the loop. Send a document to paper, mark it up by hand, and your AI applies what you wrote.
+  actions:
+    - text: Make your first proof
+      link: /docs/tutorials/first-proof/
+      icon: right-arrow
+    - text: See it on GitHub
+      link: https://github.com/savdevarney/freehand
+      variant: minimal
+      icon: external
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components'
+
+These docs come in four kinds, because a person opening them wants one of four different things. Pick the kind that matches what you want right now.
+
+<CardGrid>
+  <Card title="Tutorials" icon="rocket">
+    **I want to learn.** Follow one path, start to finish, and watch it work. There are no choices to make along the way.
+
+    [Your first proof](/docs/tutorials/first-proof/)
+  </Card>
+  <Card title="How-to guides" icon="setting">
+    **I have a job to do.** Short recipes for a task you already understand: install the script, read notebooks, set up Ask Agent.
+
+    [Browse the guides](/docs/how-to/install-the-apps-script/)
+  </Card>
+  <Card title="Reference" icon="open-book">
+    **I need a fact.** Every command, every config key and the TypeScript API. Most of it is written from the code, so it can't drift.
+
+    [The commands](/docs/reference/commands/)
+  </Card>
+  <Card title="Explanation" icon="information">
+    **I want to understand.** Why Freehand is a loop, where new pieces plug in, and why it uses paper.
+
+    [The loop](/docs/explanation/the-loop/)
+  </Card>
+</CardGrid>
+
+Right now Freehand works only with a Supernote. It's the device it's built and used daily with, syncing through Google Drive. [The six seams](/docs/explanation/the-six-seams/) show where a new device, format or sync app plugs in.
