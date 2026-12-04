@@ -75,6 +75,8 @@ still uploading isn't read half-done. What notices and what acts differ:
 | **Needs** | a GitHub token, or a URL | nothing: no token, and your notebooks never leave your computer |
 | **Runs when** | always | while the computer is on (`--install` adds a macOS launch agent that checks every minute) |
 
+**Next for the watcher:** [proposals/start-local.md](proposals/start-local.md). `freehand watch` reads a config file and runs both directions on one computer, so a first install needs no Apps Script, GitHub or tokens.
+
 **Both at once, without reading anything twice.** Give `freehand watch` your inbox folder with
 `--alive`, and it keeps a small `freehand-watcher.json` there. While that file is fresh (written in
 the last ten minutes), the script only moves its `LAST_SEEN` on and leaves the reading to the
