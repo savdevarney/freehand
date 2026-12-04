@@ -5,3 +5,6 @@ node_modules/
 
 # Sav Hand is Sav DeVarney's own handwriting and is not licensed with the code. brand/draw.py reads it from here.
 brand/fonts/
+
+# The site gets Sav Hand at deploy (site/README.md).
+site/fonts/

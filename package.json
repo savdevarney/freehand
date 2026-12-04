@@ -30,7 +30,10 @@
     "scripts:push": "node tools/deploy-scripts.ts",
     "skills:link": "node tools/link-skills.ts",
     "build:cli": "tsc -p tsconfig.build.json",
-    "prepack": "npm run build:cli"
+    "prepack": "npm run build:cli",
+    "site:fonts": "mkdir -p site/fonts && cp brand/fonts/*.woff2 site/fonts/",
+    "site": "npm run site:fonts && python3 -m http.server 8788 --directory site",
+    "site:deploy": "npm run site:fonts && npx wrangler pages deploy site --project-name freehand"
   },
   "dependencies": {
     "@ghostery/adblocker-playwright": "2.20.3",

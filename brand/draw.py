@@ -3,7 +3,7 @@
 # dependencies = ["fonttools[woff]==4.55.3"]
 # ///
 """
-Draws Freehand's brand files: the mark, the wordmark and the diagrams the docs show.
+Draws Freehand's brand files: the mark, the wordmark, the diagrams the docs show and the site's pictures.
 
     uv run --script brand/draw.py
 
@@ -292,6 +292,61 @@ def seams() -> str:
     return svg(1440, 950, b, 'Where things plug in: a device, a way in, a page, a place, a trigger and a way back, each a seam around the loop, which stays the same.')
 
 
+# ---------------------------------------------------------------------------------------------
+# The site: freehand.sh (site/)
+
+GREY = '#c9c9c5'
+
+
+def rule(x0: float, x1: float, y: float, seed: int, color: str = GREY, width: float = 8) -> str:
+    """A line of type on the screen, drawn as a soft grey bar, a little uneven like the rest."""
+    r = random.Random(seed)
+    return (f'<path d="M{x0:.1f} {y:.1f} Q{(x0 + x1) / 2:.1f} {y + wobble(r, 0.8):.1f} {x1:.1f} {y + wobble(r, 0.6):.1f}" '
+            f'fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round"/>')
+
+
+def device() -> str:
+    """The hero: an e-ink device, drawn, with a proof on it and the pen's marks. Never a photo."""
+    b = box(14, 14, 392, 512, 300, stroke=3.2, fill='url(#hatch)')
+    b += box(46, 46, 328, 448, 301, stroke=2.4)
+    b += rule(74, 250, 92, 1, '#9a9a96', 12)                           # the proof's title
+    rows = [(74, 344), (74, 330), (74, 340), (74, 300), (74, 338), (74, 326), (74, 344), (74, 280), (74, 336), (74, 318), (74, 240)]
+    for i, (x0, x1) in enumerate(rows):
+        y = 140 + i * 30
+        if i == 3:                                                     # a caret: something goes in here
+            b += rule(x0, 180, y, 10 + i) + rule(204, x1, y, 20 + i)
+            b += line([(184, y + 12), (192, y - 4), (200, y + 12)], 40, stroke=3)
+            b += f'<g transform="rotate(-4 200 {y - 22})">{hand("tighter here?", 150, y - 16, 26)}</g>'
+        elif i == 5:                                                   # struck through
+            b += rule(x0, x1, y, 10 + i) + line([(x0 - 4, y + 1), (x1 + 6, y - 2)], 41, stroke=3)
+        elif i == 8:                                                   # a word circled, with a note in the margin
+            b += rule(x0, 150, y, 10 + i) + rule(170, 250, y, 30 + i) + rule(270, x1, y, 50 + i)
+            b += f'<path d="M166 {y - 12} C 190 {y - 20}, 254 {y - 16}, 256 {y} C 258 {y + 14}, 196 {y + 16}, 170 {y + 10} C 156 {y + 6}, 160 {y - 10}, 180 {y - 13}" fill="none" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
+        else:
+            b += rule(x0, x1, y, 10 + i)
+    b += hand('why does this work?', 78, 486, 25)
+    qx = 78 + text_width('why does this work?', 25) + 4             # Ask Agent's ✦ goes just after the question
+    b += f'<g transform="translate({qx:.1f} 460) scale(.26)"><path d="{STAR_D}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut)"/></g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 540" width="420" height="540" role="img" '
+            f'aria-label="An e-ink device showing a proof, marked by pen: a caret asking for something tighter, a line struck through, a word circled, and a question written at the bottom.">'
+            f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
+
+
+def favicon() -> str:
+    """The small mark, in light ink when the browser is dark."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><style>@media (prefers-color-scheme: dark) {{ path {{ fill: {DARK_INK}; stroke: {DARK_INK}; }} }}</style>'
+            f'<defs>{MARK_DEFS}</defs>{MARK_SMALL}</svg>\n')
+
+
+def og() -> str:
+    """The card a link shows when it's shared: 1200 by 630."""
+    b = f'<rect width="1200" height="630" fill="{PAPER}"/><g transform="translate(96 150) scale(2.6)">{MARK_BODY}</g>'
+    b += hand('freehand', 460, 300, 150, 900)
+    b += hand('pen first, AI second.', 466, 400, 56, 700)
+    b += mono('freehand.sh', 466, 470, 26)
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><defs>{MARK_DEFS}</defs>{b}</svg>\n'
+
+
 if __name__ == '__main__':
     out = {
         HERE / 'freehand-mark.svg': mark(),
@@ -299,7 +354,12 @@ if __name__ == '__main__':
         HERE / 'freehand-wordmark.svg': wordmark(),
         ROOT / 'docs' / 'images' / 'loop.svg': loop(),
         ROOT / 'docs' / 'images' / 'seams.svg': seams(),
+        ROOT / 'site' / 'images' / 'device.svg': device(),
+        ROOT / 'site' / 'favicon.svg': favicon(),
+        ROOT / 'site' / 'images' / 'og.svg': og(),
     }
+    out[ROOT / 'site' / 'images' / 'loop.svg'] = out[ROOT / 'docs' / 'images' / 'loop.svg']
+    out[ROOT / 'site' / 'images' / 'mark.svg'] = out[HERE / 'freehand-mark.svg']
     # GitHub's dark theme: the same drawing in light ink with no paper, for a <picture> source.
     # The diagrams keep their white sheet, so they read the same in both.
     for name in ('freehand-mark', 'freehand-mark-small', 'freehand-wordmark'):
