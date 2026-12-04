@@ -29,6 +29,7 @@ import {
   type Mode, type SentRecord, type Tag,
 } from '../src/core.ts'
 import { dispatch, watchTablet, watcherConfigured, watcherStatus } from './watch.ts'
+import { ALIVE_FILE, handedOff } from '../src/watch.ts'
 import { paperConfigured, paperRepos, paperStatus, pullPaper } from './paper.ts'
 export { allowThisDoc, onDocsHomepage, onFileScopeGranted, sendFromPanel } from './panel.ts'
 
@@ -76,7 +77,7 @@ export function setup(): void {
   ScriptApp.newTrigger('run').timeBased().everyMinutes(1).create()
   const watching = watcherConfigured()
     ? 'watching the e-ink device every minute (status shows the folders)'
-    : 'not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)'
+    : 'not watching the e-ink device (no FOLDER_IDS, or no GITHUB_TOKEN and GITHUB_REPO, or TARGET url without WATCH_URL)'
   const paper = paperConfigured() ? `paper from ${paperRepos().join(', ')} every minute` : 'no paper from GitHub (no repo with a token: repos.json, GITHUB_REPOS or GITHUB_REPO, and GITHUB_TOKEN)'
   console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`)
   run()
@@ -88,7 +89,7 @@ export function run(): void {
   if (!lock.tryLock(1000)) return // a previous run is still working
   try {
     try {
-      watchTablet() // first, and on its own: a GitHub failure is retried next run, and never blocks sending
+      watchTablet(computerIsWatching) // first, and on its own: a failure is retried next run, and never blocks sending
     } catch (e) {
       console.log(`watcher: ${message(e)}`)
     }
@@ -128,10 +129,20 @@ export function status(): void {
   }, null, 2))
 }
 
-/** Proves the GitHub token works: a workflow run should appear in GitHub Actions. */
+/** Proves the watcher's target works: a workflow run should appear in GitHub Actions, or WATCH_URL gets a POST. */
 export function dispatchNow(): void {
   dispatch()
-  console.log('Asked GitHub to run the workflow.')
+  console.log('Asked the watcher\'s target to start the reading.')
+}
+
+/** Whether `freehand watch` on a computer is handling the pages now: its file in the inbox is fresh. */
+function computerIsWatching(): boolean {
+  try {
+    const files = inbox(settings()).getFilesByName(ALIVE_FILE)
+    return files.hasNext() && handedOff(files.next().getBlob().getDataAsString(), Date.now())
+  } catch {
+    return false // no settings or no inbox yet: nobody else is watching
+  }
 }
 
 // ---------------------------------------------------------------------------------------------

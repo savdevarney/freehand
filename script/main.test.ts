@@ -26,6 +26,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   const log: string[] = []
   const watched: { name: string; parent: string; modifiedTime: string }[] = []
   const dispatches: string[] = []
+  const posts: { url: string; headers: Record<string, string>; body: { text: string; changed: string[] } }[] = []
   const docs = new Map<string, { images: { w: number; h: number; alt: string }[]; paragraphs: number; laidOut?: Record<string, unknown> }>()
 
   const add = (name: string, parent: string | null, extra: Partial<Node> = {}): Node => {
@@ -130,7 +131,11 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
       update: (_r: unknown, id: string, b: Blob) => { const x = nodes.get(id)!; x.content = b.content; log.push(`update ${x.name}`) },
     } },
     Docs: { Documents: { get: () => ({ revisionId: 'REV0123456789xyz' }) } },
-    UrlFetchApp: { fetch: (url: string, o: { method?: string; headers?: Record<string, string>; followRedirects?: boolean } = {}) => {
+    UrlFetchApp: { fetch: (url: string, o: { method?: string; headers?: Record<string, string>; followRedirects?: boolean; payload?: string } = {}) => {
+      if (url.startsWith('https://hooks.example/')) {
+        posts.push({ url, headers: JSON.parse(JSON.stringify(o.headers || {})) as Record<string, string>, body: JSON.parse(o.payload || '{}') })
+        return { getResponseCode: () => opts.github ?? 202, getContentText: () => 'refused' }
+      }
       const art = /\/actions\/artifacts(?:\/(\d+)(\/zip)?)?(\?|$)/.exec(url)
       if (art) {
         assert.ok(o.headers?.Authorization, 'GitHub calls carry the token')
@@ -206,7 +211,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   runInContext(code, ctx)
   const call = (fn: string) => runInContext(`${fn}()`, ctx)
   const callWith = (fn: string, e: unknown) => { (ctx as Record<string, unknown>).__e = e; return runInContext(`${fn}(__e)`, ctx) }
-  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, zones, folders: { freehand, proofs, study, sent, documents } }
+  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, posts, now, zones, folders: { freehand, proofs, study, sent, documents } }
 }
 
 test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
@@ -391,6 +396,53 @@ test('watcher: a missing setting or a 404 says exactly what to fix', () => {
   assert.throws(() => g.call('dispatchNow'), /GITHUB_REPO should be owner\/name/)
   const h = watching({ github: 404 })
   assert.throws(() => h.call('dispatchNow'), /can't find the workflow supernote.yml in me\/memory with this token/)
+})
+
+test('watcher: TARGET url POSTs what changed, with its token and headers, and never touches GitHub', () => {
+  const g = watching()
+  g.props.delete('GITHUB_TOKEN')
+  g.props.delete('GITHUB_REPO')
+  g.props.set('TARGET', 'url')
+  g.props.set('WATCH_URL', 'https://hooks.example/read?key=abc')
+  g.props.set('WATCH_TOKEN', 'tok')
+  g.props.set('WATCH_HEADERS', '{"x-version": "1"}')
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 0)
+  assert.equal(g.posts.length, 1)
+  assert.deepEqual(g.posts[0].body, { text: '1 file(s) changed on the e-ink device: Ideas.note', changed: ['Ideas.note'] })
+  assert.deepEqual(g.posts[0].headers, { 'x-version': '1', Authorization: 'Bearer tok' })
+  assert.equal(g.props.get('LAST_SEEN'), ago(g.now, 10))
+})
+
+test('watcher: a URL that refuses keeps LAST_SEEN, so the next run retries', () => {
+  const g = watching({ github: 500 })
+  g.props.set('TARGET', 'url')
+  g.props.set('WATCH_URL', 'https://hooks.example/read')
+  const before = g.props.get('LAST_SEEN')
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) })
+  g.call('run')
+  assert.equal(g.props.get('LAST_SEEN'), before)
+  assert.ok(g.log.some((l) => /WATCH_URL answered 500/.test(l)))
+})
+
+test('watcher: while the computer\'s watcher is fresh it does the work; once stale, the script takes over', () => {
+  const g = watching()
+  g.call('setup') // makes the inbox
+  const inbox = g.live((x) => x.folder && x.name === 'inbox')[0]
+  const alive = { id: 'alive', name: 'freehand-watcher.json', parent: inbox.id, folder: false, trashed: false, description: '',
+    content: JSON.stringify({ at: ago(g.now, 3) }), created: 0, updated: 0, mime: 'application/json' }
+  g.nodes.set('alive', alive)
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 0, 'left to the computer')
+  assert.equal(g.props.get('LAST_SEEN'), ago(g.now, 10), 'and not replayed later')
+  assert.ok(g.log.some((l) => /left to the watcher on your computer/.test(l)))
+
+  alive.content = JSON.stringify({ at: ago(g.now, 30) })
+  g.watched.push({ name: 'Book.pdf.mark', parent: 'BOOKS', modifiedTime: ago(g.now, 5) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 1, 'stale: the script starts the reading itself')
 })
 
 // ---------------------------------------------------------------------------------------------

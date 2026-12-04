@@ -3,26 +3,41 @@
  *
  * Each run asks Drive which files in the watched folders changed since the last time. When
  * something changed and Drive has been quiet for a few minutes (so a sync still uploading isn't
- * caught half-done), it starts the GitHub workflow that scans the pages, once, and remembers what
- * it saw. It reads file names and modification times only, never contents, and the GitHub token
- * only needs permission to run workflows. Optional: without its settings, it does nothing.
+ * caught half-done), it starts whatever reads the pages, once, and remembers what it saw: a GitHub
+ * workflow (the default), or any URL you give it (a hosted agent, your own service). It reads file
+ * names and modification times only, never contents. Optional: without its settings, it does nothing.
+ * The rules it decides by are shared with `freehand watch` on a computer (src/watch.ts).
+ *
+ * When `freehand watch` runs on your computer with --alive set to the inbox folder, it keeps a small
+ * freehand-watcher.json there. While that file is fresh, this watcher lets the computer do the work
+ * and only moves LAST_SEEN on; once it goes stale (the laptop sleeps), this watcher takes over.
  *
  * Its settings are script properties:
- *   GITHUB_TOKEN   fine-grained token: this repository only, Actions: read and write
- *   GITHUB_REPO    owner/name, for example "me/memory"
  *   FOLDER_IDS     comma-separated Drive folder IDs to watch (notebooks, books)
- *   WORKFLOW       optional: the workflow file (default supernote.yml)
- *   REF            optional: the branch to run it on (default main)
+ *   TARGET         optional: github (default) or url
+ *   with github:
+ *     GITHUB_TOKEN fine-grained token: this repository only, Actions: read and write
+ *     GITHUB_REPO  owner/name, for example "me/memory"
+ *     WORKFLOW     optional: the workflow file (default supernote.yml)
+ *     REF          optional: the branch to run it on (default main)
+ *   with url:
+ *     WATCH_URL    where to POST {"text": "...", "changed": ["Ideas.note", ...]}; any 2xx answer counts
+ *     WATCH_TOKEN  optional: sent as "Authorization: Bearer <token>"
+ *     WATCH_HEADERS optional: more headers, as a JSON object
  *   QUIET_MINUTES  optional: wait this long after the newest change (default 3)
  *   EXCLUDE        optional: file names to ignore (none; for example private.note,journal.note)
  *   LAST_SEEN      managed: the newest change already handled
  */
+import { ALIVE_FILE, changedText, nextStep, wantedFile, type Change } from '../src/watch.ts'
+
+export { wantedFile }
 
 const DEFAULTS: Record<string, string> = {
   WORKFLOW: 'supernote.yml',
   REF: 'main',
   QUIET_MINUTES: '3',
   EXCLUDE: '',
+  TARGET: 'github',
 }
 
 function props(): GoogleAppsScript.Properties.Properties {
@@ -38,46 +53,50 @@ function list(name: string): string[] {
   return setting(name).split(',').map((s) => s.trim()).filter(Boolean)
 }
 
+function target(): 'github' | 'url' {
+  return setting('TARGET').toLowerCase() === 'url' ? 'url' : 'github'
+}
+
 /** Whether the watcher has what it needs. Without it, the script only sends Docs. */
 export function watcherConfigured(): boolean {
-  return Boolean(props().getProperty('GITHUB_TOKEN') && props().getProperty('GITHUB_REPO') && list('FOLDER_IDS').length)
+  if (!list('FOLDER_IDS').length) return false
+  return target() === 'url' ? Boolean(setting('WATCH_URL')) : Boolean(props().getProperty('GITHUB_TOKEN') && props().getProperty('GITHUB_REPO'))
 }
 
-/** A page or a mark from the e-ink device: a Supernote notebook or the marks on a PDF. */
-export function wantedFile(name: string, exclude: readonly string[]): boolean {
-  const n = name.toLowerCase()
-  return (n.endsWith('.note') || n.endsWith('.mark')) && !n.includes('_conflict_') && !exclude.includes(n)
-}
 
-interface Changed { name: string; modifiedTime: string }
-
-/** One check: start the workflow if pages changed and Drive has gone quiet. */
-export function watchTablet(): void {
+/**
+ * One check: start the reading if pages changed and Drive has gone quiet. `computerIsWatching`
+ * says whether `freehand watch` on a computer is handling them now (main.ts reads its file).
+ */
+export function watchTablet(computerIsWatching: () => boolean = () => false): void {
   if (!watcherConfigured()) return
   const last = props().getProperty('LAST_SEEN')
-  if (!last) {
-    props().setProperty('LAST_SEEN', new Date().toISOString())
+  const step = nextStep(last, last ? changedFiles(last) : [], Date.now(), Number(setting('QUIET_MINUTES')) * 60000)
+  if (step.kind === 'none') return
+  if (step.kind === 'start') {
+    props().setProperty('LAST_SEEN', step.lastSeen)
     console.log('watcher: first check, watching from now.')
     return
   }
-  const changed = changedFiles(last)
-  if (!changed.length) return
-  const newest = changed.map((f) => f.modifiedTime).reduce((a, b) => (new Date(a) > new Date(b) ? a : b))
-  const quietMs = Number(setting('QUIET_MINUTES')) * 60000
-  if (Date.now() - new Date(newest).getTime() < quietMs) {
-    console.log(`watcher: ${changed.length} file(s) changed; waiting for Drive to be quiet for ${setting('QUIET_MINUTES')} minutes.`)
+  if (step.kind === 'wait') {
+    console.log(`watcher: ${step.changed.length} file(s) changed; waiting for Drive to be quiet for ${setting('QUIET_MINUTES')} minutes.`)
     return
   }
-  dispatch()
-  props().setProperty('LAST_SEEN', newest) // only after GitHub accepted it, so a failure is retried
-  console.log(`watcher: started the workflow for ${changed.length} changed file(s): ${changed.map((f) => f.name).join(', ')}`)
+  if (computerIsWatching()) {
+    props().setProperty('LAST_SEEN', step.newest)
+    console.log(`watcher: ${step.changed.length} changed file(s) left to the watcher on your computer (its ${ALIVE_FILE} is fresh).`)
+    return
+  }
+  dispatch(step.changed)
+  props().setProperty('LAST_SEEN', step.newest) // only after the target accepted it, so a failure is retried
+  console.log(`watcher: started the reading for ${step.changed.length} changed file(s): ${step.changed.map((f) => f.name).join(', ')}`)
 }
 
-function changedFiles(since: string): Changed[] {
+function changedFiles(since: string): Change[] {
   const drive = Drive
   if (!drive) throw new Error('Turn on the Drive advanced service.')
   const exclude = list('EXCLUDE').map((n) => n.toLowerCase())
-  const found: Changed[] = []
+  const found: Change[] = []
   for (const folder of list('FOLDER_IDS')) {
     let pageToken: string | undefined
     do {
@@ -98,8 +117,9 @@ function changedFiles(since: string): Changed[] {
   return found
 }
 
-/** Asks GitHub to run the workflow. Throws unless GitHub accepted it. */
-export function dispatch(): void {
+/** Starts the reading: the GitHub workflow, or a POST to WATCH_URL. Throws unless it was accepted. */
+export function dispatch(changed: readonly Change[] = []): void {
+  if (target() === 'url') return post(changed)
   const repo = setting('GITHUB_REPO')
   const missing = ['GITHUB_TOKEN', 'GITHUB_REPO'].filter((k) => !setting(k))
   if (missing.length) throw new Error(`Set the script property ${missing.join(' and ')} first (Project Settings, Script properties).`)
@@ -125,10 +145,32 @@ export function dispatch(): void {
   if (code !== 204) throw new Error(`GitHub answered ${code}: ${String(res.getContentText()).slice(0, 200)}`)
 }
 
+/** POSTs what changed to WATCH_URL. Throws unless the answer is 2xx. */
+function post(changed: readonly Change[]): void {
+  const url = setting('WATCH_URL')
+  if (!/^https:\/\//.test(url)) throw new Error(`Set the script property WATCH_URL to an https:// address first, not "${url}".`)
+  let extra: Record<string, string> = {}
+  if (setting('WATCH_HEADERS')) {
+    try { extra = JSON.parse(setting('WATCH_HEADERS')) as Record<string, string> } catch { throw new Error('WATCH_HEADERS should be a JSON object, like {"x-api-version": "1"}.') }
+  }
+  const token = props().getProperty('WATCH_TOKEN')
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { ...extra, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    payload: JSON.stringify({ text: changedText(changed), changed: changed.map((c) => c.name) }),
+    muteHttpExceptions: true,
+  })
+  const code = res.getResponseCode()
+  if (code < 200 || code >= 300) throw new Error(`WATCH_URL answered ${code}: ${String(res.getContentText()).slice(0, 200)}`)
+}
+
 /** The watcher's settings for status(): never the token. Checks each folder can be reached. */
 export function watcherStatus(): Record<string, unknown> {
   return {
     configured: watcherConfigured(),
+    target: target(),
+    url: setting('WATCH_URL').replace(/[?#].*$/, ''), // never a query string: it may hold a key
     repo: setting('GITHUB_REPO'),
     workflow: setting('WORKFLOW'),
     ref: setting('REF'),
@@ -138,6 +180,6 @@ export function watcherStatus(): Record<string, unknown> {
     quietMinutes: setting('QUIET_MINUTES'),
     exclude: list('EXCLUDE'),
     lastSeen: props().getProperty('LAST_SEEN'),
-    tokenSet: Boolean(props().getProperty('GITHUB_TOKEN')),
+    tokenSet: Boolean(props().getProperty(target() === 'url' ? 'WATCH_TOKEN' : 'GITHUB_TOKEN')),
   }
 }

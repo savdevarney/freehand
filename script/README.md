@@ -25,6 +25,8 @@ To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 i
    - `FOLDER_IDS`: the e-ink device folders to watch, comma-separated (notebooks, books)
    - optional: `WORKFLOW` (default `supernote.yml`), `REF` (`main`), `QUIET_MINUTES` (`3`), `EXCLUDE` (notebooks never to watch, comma-separated; none by default)
 
+   **Not using GitHub?** Set `TARGET` to `url` and `WATCH_URL` to any https address instead of the two GitHub settings: each batch of changes is POSTed there as `{"text": "...", "changed": ["Ideas.note", ...]}`, with `WATCH_TOKEN` as a bearer token and `WATCH_HEADERS` (a JSON object) if it needs them. **Watching from your computer instead?** `freehand watch` does the same from the folders Google Drive for desktop syncs, and with `--alive` the script leaves the reading to it while it's on ([`../docs/architecture.md`](../docs/architecture.md), "The watcher").
+
 8. **The panel in Docs:** Deploy, Test deployments, choose **Google Workspace Add-on**, then **Install**. Open any Google Doc: Freehand is in the side panel on the right. The first time in a Doc, it asks to read that Doc.
 
 Then tag a Doc: in Drive, open its Details and add the line `freehand: proof` to its description. Within five minutes (or run `scanNow`) the proof is in your e-ink device's proofs folder and the line says `freehand: proof 1 sent <date>`.

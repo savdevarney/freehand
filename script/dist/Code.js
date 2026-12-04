@@ -7,9 +7,9 @@ var Freehand = (() => {
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
-  var __export = (target, all) => {
+  var __export = (target2, all) => {
     for (var name in all)
-      __defProp(target, name, { get: all[name], enumerable: true });
+      __defProp(target2, name, { get: all[name], enumerable: true });
   };
   var __copyProps = (to, from, except, desc) => {
     if (from && typeof from === "object" || typeof from === "function") {
@@ -164,12 +164,48 @@ var Freehand = (() => {
     return (folder || "").split("/").map((s) => s.trim()).filter(Boolean);
   }
 
+  // src/watch.ts
+  function wantedFile(name, exclude) {
+    const n = name.toLowerCase();
+    return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_") && !exclude.includes(n);
+  }
+  function nextStep(lastSeen, changes, now, quietMs) {
+    if (!lastSeen) return { kind: "start", lastSeen: new Date(now).toISOString() };
+    const since = Date.parse(lastSeen);
+    const changed = changes.filter((c) => Date.parse(c.modifiedTime) > since);
+    if (!changed.length) return { kind: "none" };
+    const newest = changed.map((c) => c.modifiedTime).reduce((a, b) => Date.parse(a) >= Date.parse(b) ? a : b);
+    const quietFor = now - Date.parse(newest);
+    if (quietFor < quietMs) return { kind: "wait", changed, quietLeftMs: quietMs - quietFor };
+    return { kind: "run", changed, newest };
+  }
+  var ALIVE_FILE = "freehand-watcher.json";
+  var ALIVE_EVERY_MS = 2 * 60 * 1e3;
+  var ALIVE_FOR_MS = 10 * 60 * 1e3;
+  function handedOff(alive, now, aliveForMs = ALIVE_FOR_MS) {
+    if (!alive) return false;
+    let at;
+    try {
+      at = JSON.parse(alive).at;
+    } catch {
+      return false;
+    }
+    if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return false;
+    const age = now - Date.parse(at);
+    return age >= -6e4 && age < aliveForMs;
+  }
+  function changedText(changed) {
+    const names = changed.map((c) => c.name);
+    return `${names.length} file(s) changed on the e-ink device: ${names.join(", ")}`;
+  }
+
   // script/watch.ts
   var DEFAULTS = {
     WORKFLOW: "supernote.yml",
     REF: "main",
     QUIET_MINUTES: "3",
-    EXCLUDE: ""
+    EXCLUDE: "",
+    TARGET: "github"
   };
   function props() {
     return PropertiesService.getScriptProperties();
@@ -181,32 +217,35 @@ var Freehand = (() => {
   function list(name) {
     return setting(name).split(",").map((s) => s.trim()).filter(Boolean);
   }
+  function target() {
+    return setting("TARGET").toLowerCase() === "url" ? "url" : "github";
+  }
   function watcherConfigured() {
-    return Boolean(props().getProperty("GITHUB_TOKEN") && props().getProperty("GITHUB_REPO") && list("FOLDER_IDS").length);
+    if (!list("FOLDER_IDS").length) return false;
+    return target() === "url" ? Boolean(setting("WATCH_URL")) : Boolean(props().getProperty("GITHUB_TOKEN") && props().getProperty("GITHUB_REPO"));
   }
-  function wantedFile(name, exclude) {
-    const n = name.toLowerCase();
-    return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_") && !exclude.includes(n);
-  }
-  function watchTablet() {
+  function watchTablet(computerIsWatching2 = () => false) {
     if (!watcherConfigured()) return;
     const last = props().getProperty("LAST_SEEN");
-    if (!last) {
-      props().setProperty("LAST_SEEN", (/* @__PURE__ */ new Date()).toISOString());
+    const step = nextStep(last, last ? changedFiles(last) : [], Date.now(), Number(setting("QUIET_MINUTES")) * 6e4);
+    if (step.kind === "none") return;
+    if (step.kind === "start") {
+      props().setProperty("LAST_SEEN", step.lastSeen);
       console.log("watcher: first check, watching from now.");
       return;
     }
-    const changed = changedFiles(last);
-    if (!changed.length) return;
-    const newest = changed.map((f) => f.modifiedTime).reduce((a, b) => new Date(a) > new Date(b) ? a : b);
-    const quietMs = Number(setting("QUIET_MINUTES")) * 6e4;
-    if (Date.now() - new Date(newest).getTime() < quietMs) {
-      console.log(`watcher: ${changed.length} file(s) changed; waiting for Drive to be quiet for ${setting("QUIET_MINUTES")} minutes.`);
+    if (step.kind === "wait") {
+      console.log(`watcher: ${step.changed.length} file(s) changed; waiting for Drive to be quiet for ${setting("QUIET_MINUTES")} minutes.`);
       return;
     }
-    dispatch();
-    props().setProperty("LAST_SEEN", newest);
-    console.log(`watcher: started the workflow for ${changed.length} changed file(s): ${changed.map((f) => f.name).join(", ")}`);
+    if (computerIsWatching2()) {
+      props().setProperty("LAST_SEEN", step.newest);
+      console.log(`watcher: ${step.changed.length} changed file(s) left to the watcher on your computer (its ${ALIVE_FILE} is fresh).`);
+      return;
+    }
+    dispatch(step.changed);
+    props().setProperty("LAST_SEEN", step.newest);
+    console.log(`watcher: started the reading for ${step.changed.length} changed file(s): ${step.changed.map((f) => f.name).join(", ")}`);
   }
   function changedFiles(since) {
     const drive = Drive;
@@ -232,7 +271,8 @@ var Freehand = (() => {
     }
     return found;
   }
-  function dispatch() {
+  function dispatch(changed = []) {
+    if (target() === "url") return post(changed);
     const repo = setting("GITHUB_REPO");
     const missing = ["GITHUB_TOKEN", "GITHUB_REPO"].filter((k) => !setting(k));
     if (missing.length) throw new Error(`Set the script property ${missing.join(" and ")} first (Project Settings, Script properties).`);
@@ -256,9 +296,34 @@ var Freehand = (() => {
     if (code === 401) throw new Error("GitHub says the token is wrong or expired (401). Paste GITHUB_TOKEN again, whole.");
     if (code !== 204) throw new Error(`GitHub answered ${code}: ${String(res.getContentText()).slice(0, 200)}`);
   }
+  function post(changed) {
+    const url = setting("WATCH_URL");
+    if (!/^https:\/\//.test(url)) throw new Error(`Set the script property WATCH_URL to an https:// address first, not "${url}".`);
+    let extra = {};
+    if (setting("WATCH_HEADERS")) {
+      try {
+        extra = JSON.parse(setting("WATCH_HEADERS"));
+      } catch {
+        throw new Error('WATCH_HEADERS should be a JSON object, like {"x-api-version": "1"}.');
+      }
+    }
+    const token = props().getProperty("WATCH_TOKEN");
+    const res = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: { ...extra, ...token ? { Authorization: `Bearer ${token}` } : {} },
+      payload: JSON.stringify({ text: changedText(changed), changed: changed.map((c) => c.name) }),
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    if (code < 200 || code >= 300) throw new Error(`WATCH_URL answered ${code}: ${String(res.getContentText()).slice(0, 200)}`);
+  }
   function watcherStatus() {
     return {
       configured: watcherConfigured(),
+      target: target(),
+      url: setting("WATCH_URL").replace(/[?#].*$/, ""),
+      // never a query string: it may hold a key
       repo: setting("GITHUB_REPO"),
       workflow: setting("WORKFLOW"),
       ref: setting("REF"),
@@ -272,7 +337,7 @@ var Freehand = (() => {
       quietMinutes: setting("QUIET_MINUTES"),
       exclude: list("EXCLUDE"),
       lastSeen: props().getProperty("LAST_SEEN"),
-      tokenSet: Boolean(props().getProperty("GITHUB_TOKEN"))
+      tokenSet: Boolean(props().getProperty(target() === "url" ? "WATCH_TOKEN" : "GITHUB_TOKEN"))
     };
   }
 
@@ -552,7 +617,7 @@ var Freehand = (() => {
     inbox(s);
     ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "run").forEach((t) => ScriptApp.deleteTrigger(t));
     ScriptApp.newTrigger("run").timeBased().everyMinutes(1).create();
-    const watching = watcherConfigured() ? "watching the e-ink device every minute (status shows the folders)" : "not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
+    const watching = watcherConfigured() ? "watching the e-ink device every minute (status shows the folders)" : "not watching the e-ink device (no FOLDER_IDS, or no GITHUB_TOKEN and GITHUB_REPO, or TARGET url without WATCH_URL)";
     const paper = paperConfigured() ? `paper from ${paperRepos().join(", ")} every minute` : "no paper from GitHub (no repo with a token: repos.json, GITHUB_REPOS or GITHUB_REPO, and GITHUB_TOKEN)";
     console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`);
     run();
@@ -562,7 +627,7 @@ var Freehand = (() => {
     if (!lock.tryLock(1e3)) return;
     try {
       try {
-        watchTablet();
+        watchTablet(computerIsWatching);
       } catch (e) {
         console.log(`watcher: ${message(e)}`);
       }
@@ -599,7 +664,15 @@ var Freehand = (() => {
   }
   function dispatchNow() {
     dispatch();
-    console.log("Asked GitHub to run the workflow.");
+    console.log("Asked the watcher's target to start the reading.");
+  }
+  function computerIsWatching() {
+    try {
+      const files = inbox(settings()).getFilesByName(ALIVE_FILE);
+      return files.hasNext() && handedOff(files.next().getBlob().getDataAsString(), Date.now());
+    } catch {
+      return false;
+    }
   }
   function zoneOf(s) {
     return s.timeZone || Session.getScriptTimeZone();
@@ -761,8 +834,8 @@ var Freehand = (() => {
       const pdf = work.getAs("application/pdf").setName(pdfName(title, req.mode, round, date));
       const bytes = pdf.getBytes();
       const pages = countPdfPages(Utilities.newBlob(bytes).getDataAsString("ISO-8859-1"));
-      const target = req.mode === "proof" ? DriveApp.getFolderById(s.proofs.folderId) : req.folder ? tabletFolder(s, folderPath(req.folder)) : DriveApp.getFolderById(s.copies.folderId);
-      const pdfId = req.mode === "copy" ? writeInPlace(target, pdf) : target.createFile(pdf).getId();
+      const target2 = req.mode === "proof" ? DriveApp.getFolderById(s.proofs.folderId) : req.folder ? tabletFolder(s, folderPath(req.folder)) : DriveApp.getFolderById(s.copies.folderId);
+      const pdfId = req.mode === "copy" ? writeInPlace(target2, pdf) : target2.createFile(pdf).getId();
       const record = buildRecord({
         title,
         mode: req.mode,
