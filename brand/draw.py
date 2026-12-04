@@ -316,15 +316,15 @@ def loop_mobile() -> str:
     b += card(left, 420, cw, 140, [('freehand', 50, 900), ('lays it out for a pen', 30, 400)], 40, stroke=3)
     b += line([(cx, 560), (cx, 658)], 41, head=True)
     b += hand('a PDF', cx + 20, 606, 28, 700) + mono('via your sync app', cx + 20, 636, 18)
-    # the device sits left of centre, so Ask Agent fits beside it
-    dcx, dw = 320, 250
+    # the device sits in the column like the cards, so the arrows in and out run straight; Ask Agent fits beside it
+    dcx, dw = cx, 230
     dh = dw * 444 / 340
     dtop = 660
     b += device_card(dcx, dtop + dh / 2, dw, [('your e-ink device', 30, 700), ('read, mark, write', 26, 400)], 50)
-    b += line([(dcx + dw / 2, dtop + dh / 2), (500, dtop + dh / 2)], 51, dashed=True)
-    b += card(500, dtop + dh / 2 - 60, 196, 120, [('Ask Agent', 30, 700), ('ask from', 24, 400), ('the page', 24, 400)], 52, dashed=True)
+    b += line([(dcx + dw / 2, dtop + dh / 2), (516, dtop + dh / 2)], 51, dashed=True)
+    b += card(516, dtop + dh / 2 - 60, 184, 120, [('Ask Agent', 30, 700), ('ask from', 24, 400), ('the page', 24, 400)], 52, dashed=True)
     y = dtop + dh                       # the device's bottom edge
-    b += line([(dcx, y), (dcx, y + 40), (cx, y + 40), (cx, y + 118)], 60, head=True)
+    b += line([(cx, y), (cx, y + 118)], 60, head=True)
     b += hand('pages and marks,', cx + 20, y + 76, 26) + hand('when you sync', cx + 20, y + 104, 26)
     y += 120
     b += card(left, y, cw, 150, [('your AI', 42, 700), ('reads the pen, links', 30, 400), ('what you know', 30, 400)], 61)
