@@ -2,3 +2,6 @@ node_modules/
 .clasp.json
 .clasprc.json
 /dist/
+
+# Sav Hand is Sav DeVarney's own handwriting and is not licensed with the code. brand/draw.py reads it from here.
+brand/fonts/
