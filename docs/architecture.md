@@ -95,6 +95,13 @@ straight into the device's folders on disk, by the same rules the script uses in
 (`src/place.ts`), and Send to paper in CI steps aside. `freehand watch --status` shows what a config
 watches and what it has handled; `--once` checks once; `--install` checks every minute in the background.
 
+**Stopping.** Ctrl-C or SIGTERM stops the whole watcher, not just the pause between checks. A check
+under way ends its command (and whatever that started), removes its scratch folder of drawn pages,
+and saves no state, so the same changes are handled the next time it starts; state files are written
+whole or not at all. It exits 130 after Ctrl-C and 143 after SIGTERM (128 plus the signal, as a
+shell reports it), and a second Ctrl-C exits at once. A command that runs and fails is a different
+thing: it is logged with why (`the command failed: exited 3`) and tried again after five minutes.
+
 **Both at once, without reading anything twice.** Give `freehand watch` your inbox folder with
 `--alive`, and it keeps a small `freehand-watcher.json` there. While that file is fresh (written in
 the last ten minutes), the script only moves its `LAST_SEEN` on and leaves the reading to the

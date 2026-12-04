@@ -13,7 +13,8 @@
  * installs them on first use. Without uv, they run with python3 and need its requirements installed
  * with pip. FREEHAND_PYTHON picks another python (a virtualenv's, say), and wins over uv.
  */
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { constants } from 'node:os'
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -54,16 +55,36 @@ export function invocation(name: string, args: readonly string[], uv = hasUv()):
   return uv ? ['uv', ['run', '--quiet', '--script', script, ...args]] : ['python3', [script, ...args]]
 }
 
-function main(): void {
+/**
+ * Runs the child and resolves with the code this process should exit with: the child's own, or
+ * 128 + the signal that ended it (the usual shell way; 130 is Ctrl-C, 143 is SIGTERM).
+ * SIGINT and SIGTERM sent to this process go on to the child, which decides how to stop.
+ * (Ctrl-C at a terminal reaches the child too, since it shares our process group: it sees the
+ * signal twice, which is why `freehand watch` ignores a repeat that follows at once.)
+ */
+export function runChild(program: string, argv: readonly string[], name: string): Promise<number> {
+  return new Promise((done) => {
+    const child = spawn(program, argv, { stdio: 'inherit' })
+    const forward = (sig: NodeJS.Signals) => (): void => { child.kill(sig) }
+    const handlers = (['SIGINT', 'SIGTERM'] as const).map((sig) => [sig, forward(sig)] as const)
+    for (const [sig, handler] of handlers) process.on(sig, handler)
+    const end = (code: number): void => {
+      for (const [sig, handler] of handlers) process.off(sig, handler)
+      done(code)
+    }
+    child.on('error', (e) => { console.error(`freehand ${name}: ${e.message}`); end(1) })
+    child.on('close', (code, sig) => end(code ?? (sig ? 128 + (constants.signals[sig] ?? 0) : 1)))
+  })
+}
+
+async function main(): Promise<void> {
   const [name, ...args] = process.argv.slice(2)
   if (name === '--version') { console.log((JSON.parse(readFileSync(source('package.json'), 'utf8')) as { version: string }).version); return }
   if (!name || name === 'help' || name === '--help' || name === '-h') { console.log(usage()); return }
   if (!(name in COMMANDS)) { console.error(`freehand: no command "${name}"\n\n${usage()}`); process.exit(2) }
   const [program, argv] = invocation(name, args)
-  const r = spawnSync(program, argv, { stdio: 'inherit' })
-  if (r.error) { console.error(`freehand ${name}: ${r.error.message}`); process.exit(1) }
-  process.exit(r.status ?? 1)
+  process.exit(await runChild(program, argv, name))
 }
 
 // Through `npm link` this file is reached by a symlink, so compare real paths.
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) await main()

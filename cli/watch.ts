@@ -30,16 +30,22 @@
  *               freehand-watcher.json there, and the freehand script leaves the pages to it
  *   --once      one check, then exit (for cron or launchd); otherwise every --every seconds (30)
  *
+ * Stopping: Ctrl-C or SIGTERM stops the whole watcher. A check under way ends its command (and
+ * whatever that started), removes its scratch folder, and saves no state, so the same changes are
+ * handled on the next start. The exit code is 130 for Ctrl-C and 143 for SIGTERM (128 plus the
+ * signal, as a shell reports it); a second Ctrl-C exits at once, whatever is still running.
+ *
  * It polls instead of waiting for file-system events: a sync app's events are unreliable (Drive
  * for desktop's streaming mode shows files before their contents arrive), events are lost while a
  * laptop sleeps, and listing a few folders every 30 seconds costs nothing.
  */
 import { existsSync, mkdirSync, statSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { homedir } from 'node:os'
+import { constants, homedir } from 'node:os'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Watcher, type State } from './watcher.ts'
+import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Stopped, Watcher, type State } from './watcher.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
 import { expand } from './place.ts'
@@ -87,7 +93,7 @@ const USAGE = 'usage: freehand watch [--config <file>] [--once | --install | --s
 const VALUED = new Set(['--run', '--state', '--quiet', '--every', '--exclude', '--alive', '--config'])
 
 /** A watch, put together: one check, how often, and the command line launchd would run. */
-interface Setup { check(): Promise<void>; everyMs: number; program: string[]; describe: string; status?(): unknown }
+interface Setup { check(signal?: AbortSignal): Promise<void>; everyMs: number; program: string[]; describe: string; status?(): unknown }
 
 const self = (): string => fileURLToPath(import.meta.url)
 
@@ -107,16 +113,17 @@ export function fromConfig(file: string, log: (line: string) => void = (l) => co
       marksState, quietMs, undefined, log)])
   }
   const repoState = new KeyedStateStore<RepoState>(c.state, 'repos', {})
-  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState) : null
+  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState, undefined, log) : null
   const alive = c.alive ? new AliveFile(c.alive) : null
   return {
     // Each part on its own: one failing never holds back the others, and is tried again next time.
-    async check() {
+    // A stop is the one thing that is not caught here: it ends the check.
+    async check(signal) {
       alive?.beat(Date.now())
       for (const [kind, w] of watchers) {
-        try { await w.check() } catch (e) { log(`watch ${kind}: ${(e as Error).message}`) }
+        try { await w.check(Date.now(), signal) } catch (e) { if (e instanceof Stopped) throw e; log(`watch ${kind}: ${(e as Error).message}`) }
       }
-      try { for (const r of repos?.check() ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { log(`watch repos: ${(e as Error).message}`) }
+      try { for (const r of (await repos?.check(Date.now(), signal)) ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { if (e instanceof Stopped) throw e; log(`watch repos: ${(e as Error).message}`) }
     },
     everyMs: c.everySeconds * 1000,
     program: [process.execPath, self(), '--config', file, '--once'],
@@ -143,7 +150,7 @@ function fromArgs(args: string[], folders: string[]): Setup {
   const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
   const watcher = new Watcher(new FolderSource(folders, exclude), new CommandAction(command), new JsonStateStore(stateFile), Number(quiet) * 60000, alive ? new AliveFile(alive) : undefined)
   return {
-    async check() { await watcher.check() },
+    async check(signal) { await watcher.check(Date.now(), signal) },
     everyMs: Number(opt('--every') ?? '30') * 1000,
     // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
     program: [process.execPath, self(), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
@@ -163,6 +170,29 @@ function install(program: string[]): void {
   console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
 }
 
+/** Checks, then waits, until `signal` aborts. A stop ends a check and the wait at once. */
+export async function watchLoop(setup: Pick<Setup, 'check' | 'everyMs'>, signal: AbortSignal, log: (line: string) => void = (l) => console.error(l)): Promise<void> {
+  while (!signal.aborted) {
+    try {
+      await setup.check(signal)
+    } catch (e) {
+      if (e instanceof Stopped) break
+      log(`watch: ${(e as Error).message}`)
+    }
+    // With a signal, the timer rejects the moment it aborts, instead of running out its time.
+    try { await sleep(setup.everyMs, undefined, { signal }) } catch { break }
+  }
+}
+
+/** The exit code for a stop: 128 + the signal's number, as a shell reports it (SIGINT 130, SIGTERM 143), so a caller can tell a stop from a failure. */
+export function stopCode(signal: AbortSignal): number {
+  const name = signal.reason instanceof Stopped ? signal.reason.signalName : null
+  return name ? 128 + constants.signals[name] : 0
+}
+
+/** A repeat of a signal within this long is the same Ctrl-C, arriving twice (see cli/freehand.ts). */
+const SAME_SIGNAL_MS = 300
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
   const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
@@ -171,6 +201,15 @@ async function main(): Promise<void> {
     rmSync(agentPath(), { force: true })
     console.log(`watch: removed ${agentPath()}`)
     return
+  }
+  // One stop for everything: each child process and the wait between checks listen to this signal.
+  const stop = new AbortController()
+  let stoppedAt = 0
+  for (const name of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(name, () => {
+      if (!stop.signal.aborted) { stoppedAt = Date.now(); stop.abort(new Stopped(name)); return }
+      if (Date.now() - stoppedAt > SAME_SIGNAL_MS) process.exit(128 + constants.signals[name]) // asked twice: stop now
+    })
   }
   const folders = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.has(args[i - 1]))).map((f) => resolve(f))
   let setup: Setup
@@ -181,11 +220,15 @@ async function main(): Promise<void> {
   }
   if (args.includes('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
   if (args.includes('--install')) return install(setup.program)
-  if (args.includes('--once')) return setup.check()
-  console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
-  for (;;) {
-    try { await setup.check() } catch (e) { console.error(`watch: ${(e as Error).message}`) }
-    await new Promise((r) => setTimeout(r, setup.everyMs))
+  if (args.includes('--once')) {
+    try { await setup.check(stop.signal) } catch (e) { if (!(e instanceof Stopped)) throw e }
+  } else {
+    console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
+    await watchLoop(setup, stop.signal)
+  }
+  if (stop.signal.aborted) {
+    console.log('watch: stopped.')
+    process.exit(stopCode(stop.signal))
   }
 }
 
