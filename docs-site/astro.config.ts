@@ -1,0 +1,71 @@
+import { defineConfig } from 'astro/config'
+import starlight from '@astrojs/starlight'
+import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc'
+
+/**
+ * The Freehand docs, at freehand.sh/docs. They build into ../site/docs, next to the landing page,
+ * so one deploy of site/ carries both.
+ *
+ * The sidebar follows Diátaxis (diataxis.fr): four kinds of page, each answering a different need.
+ *   Tutorials     learn by doing, one path with nothing to decide
+ *   How-to guides get a specific job done
+ *   Reference     look a fact up, written from the code wherever it can be
+ *   Explanation   understand why it is the way it is
+ */
+export default defineConfig({
+  site: 'https://freehand.sh',
+  base: '/docs',
+  outDir: '../site/docs',
+  trailingSlash: 'always',
+  devToolbar: { enabled: false },
+  // Every stylesheet is a file, never a <style> in the page: the docs' Content-Security-Policy allows no inline styles.
+  build: { inlineStylesheets: 'never' },
+  integrations: [
+    starlight({
+      title: 'freehand',
+      description: 'Docs for Freehand: send documents to an e-ink device as PDFs to mark up by hand, and bring the marks back.',
+      favicon: '/favicon.svg',
+      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/savdevarney/freehand' }],
+      head: [{ tag: 'meta', attrs: { name: 'color-scheme', content: 'light' } }],
+      customCss: ['./src/styles/freehand.css'],
+      // Black ink on white paper, like the site: no theme switch, and no script to apply one.
+      components: {
+        SiteTitle: './src/components/SiteTitle.astro',
+        ThemeProvider: './src/components/Nothing.astro',
+        ThemeSelect: './src/components/Nothing.astro',
+      },
+      expressiveCode: {
+        themes: ['github-light'],
+        useStarlightDarkModeSwitch: false,
+        useStarlightUiThemeColors: false,
+        styleOverrides: {
+          borderColor: '#0a0a0a',
+          borderWidth: '2px',
+          borderRadius: '10px 4px 12px 4px / 4px 11px 4px 10px',
+          codeFontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
+          codeFontSize: '0.85rem',
+        },
+      },
+      plugins: [
+        // The TypeScript API, written from the code each time the docs build: the modules that
+        // docs/extending.md tells people to build on. (The package has no `exports` map yet.)
+        starlightTypeDoc({
+          entryPoints: ['../src/core.ts', '../src/place.ts', '../src/watch.ts', '../cli/place.ts', '../cli/watcher.ts', '../cli/config.ts'],
+          tsconfig: '../tsconfig.json',
+          output: 'reference/api',
+          sidebar: { label: 'TypeScript API', collapsed: true },
+          typeDoc: { readme: './api-intro.md' },
+        }),
+      ],
+      sidebar: [
+        { label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] },
+        { label: 'How-to guides', items: [{ autogenerate: { directory: 'how-to' } }] },
+        {
+          label: 'Reference',
+          items: ['reference/commands', 'reference/config', 'reference/paper-yml', 'reference/settings-json', typeDocSidebarGroup],
+        },
+        { label: 'Explanation', items: [{ autogenerate: { directory: 'explanation' } }] },
+      ],
+    }),
+  ],
+})

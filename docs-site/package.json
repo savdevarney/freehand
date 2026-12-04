@@ -1,0 +1,26 @@
+{
+  "name": "freehand-docs",
+  "private": true,
+  "type": "module",
+  "description": "The Freehand docs, built with Starlight into ../site/docs (served at freehand.sh/docs).",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "sync": "node scripts/sync-assets.ts",
+    "predev": "npm run sync",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "prebuild": "npm run sync",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "postbuild": "node scripts/csp.ts && node scripts/check-links.ts"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.2",
+    "astro": "7.4.14",
+    "starlight-typedoc": "0.23.3",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "typescript": "6.0.3"
+  }
+}

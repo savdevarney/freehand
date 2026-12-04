@@ -1,0 +1,73 @@
+---
+title: Send a Google Doc, a markdown file or an article
+description: Get one document onto your e-ink device as a PDF, as a proof to edit or a reading copy to read and annotate.
+sidebar:
+  order: 2
+---
+
+Pick what you're sending, and whether you want a **proof** or a **reading copy**:
+
+- A **proof** is one round of edits. It ends with a Done page, and every round is a new file. Your marks become edits to the source.
+- A **reading copy** is for reading. It keeps one name and is rewritten in place when the source changes, so your marks stay beside it. Your marks become notes, never edits.
+
+## Send a Google Doc
+
+This needs the freehand script ([install the Apps Script](/docs/how-to/install-the-apps-script/)). Use whichever of these suits you. They all end in the same place.
+
+**From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the device.
+
+**With a tag.** In Drive, open the Doc's **Details** and put a line in its description. The script checks every five minutes and writes back what it did, so the line always shows the state:
+
+```text
+freehand: proof                                send one round now
+freehand: proof 2 sent 2026-11-30              round 2 went out
+freehand: copy, folder: study/papers           keep a reading copy current there
+freehand: proof, error: <what went wrong>      skipped until you edit the line
+```
+
+**By asking your AI.** Say "send this Doc to my Supernote". It drops a request in the script's inbox and the PDF lands within a minute.
+
+Sync your device. Proofs are in your proofs folder, copies in your copies folder (or the folder you named).
+
+## Send a markdown file
+
+Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.
+
+```sh
+freehand render notes.md --mode proof --title "My notes" --source "notes.md" --version "v1" \
+  --place "<your drive>"
+```
+
+`--place` takes the top of your synced drive, the folder Google Drive for desktop keeps on disk. It saves the PDF straight into the device's folder, and the record and snapshot into `freehand/sent/`. For a reading copy, use `--mode copy`; add `--folder <path>` to put it somewhere other than your copies folder.
+
+For a proof of the second round, add `--round 2`, so it's a new file. The command's [full options](/docs/reference/commands/#render) are in the reference.
+
+Without a synced drive, leave out `--place` and use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the device yourself.
+
+## Send a web article
+
+An article is a reading copy. First clip it into clean markdown:
+
+```sh
+freehand clip https://example.com/some-article --out ./clip
+```
+
+`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy into the device's articles folder:
+
+```sh
+freehand render clip/<slug>.md --mode copy --title "<article title>" --source "<publication>: <article title>" \
+  --version "clipped 2026-12-04" --source-ref '{"kind":"web","url":"https://example.com/some-article","retrieved":"2026-12-04"}' \
+  --place "<your drive>" --folder articles
+```
+
+If `clip` reports **`blocked`** (a bot check or an error) or **`looks_truncated`** (a paywall cut it short), Freehand stops there. It never works around either. Save the page from your own signed-in browser (in Chrome, Save Page As, Webpage, HTML Only) and clip that file with `--html <file>`.
+
+## What you end up with
+
+| You sent | Where it lands on the device | The marks become |
+|---|---|---|
+| A proof | `proofs/<title> - proof <n>.pdf` | edits to the source, once you tick Done |
+| A reading copy | your copies folder, or the folder you named | notes |
+| An article | the articles folder | notes |
+
+Next: [apply a proof's marks](/docs/how-to/apply-a-proof/), or [keep a whole repo on paper](/docs/how-to/keep-a-repo-on-paper/).

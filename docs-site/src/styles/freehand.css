@@ -1,0 +1,176 @@
+/*
+ * The docs, in the site's own look (site/style.css, brand/README.md): black ink on white paper,
+ * boxes drawn a little off, handwriting for titles, a monospace for anything a computer would say.
+ * No colour: where Starlight reaches for a hue, this gives it ink, or the grey of a pencil line.
+ *
+ * Sav Hand is Sav DeVarney's handwriting and isn't in the repo. The site gets it at deploy
+ * (site/README.md: `npm run site:fonts` copies it into site/fonts/), and the docs, served from the
+ * same place, load it from there. Without it, titles fall back to a system handwriting font.
+ */
+
+@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Black.woff2') format('woff2'); font-weight: 900; font-display: swap; }
+
+:root,
+:root[data-theme] {
+  --ink: #0a0a0a;
+  --ink-2: #4a4a48;
+  --paper: #ffffff;
+  --rule: #d8d8d4;
+  --wash: #f0f0ec;
+  --hand: 'Sav Hand', 'Bradley Hand', 'Segoe Print', cursive;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  /* Corners a little off, like a box drawn by hand. */
+  --drawn: 14px 6px 16px 5px / 6px 15px 5px 14px;
+
+  /* Starlight's palette, in ink. Its names run from the text colour ("white") to the page ("black"). */
+  --sl-color-white: var(--ink);
+  --sl-color-gray-1: var(--ink);
+  --sl-color-gray-2: #262625;
+  --sl-color-gray-3: var(--ink-2);
+  --sl-color-gray-4: #6a6a66;
+  --sl-color-gray-5: var(--rule);
+  --sl-color-gray-6: var(--wash);
+  --sl-color-gray-7: #f7f7f4;
+  --sl-color-black: var(--paper);
+  --sl-color-accent-low: var(--wash);
+  --sl-color-accent: var(--ink);
+  --sl-color-accent-high: var(--ink);
+  --sl-color-text: var(--ink);
+  --sl-color-text-accent: var(--ink);
+  --sl-color-text-invert: var(--paper);
+  --sl-color-bg: var(--paper);
+  --sl-color-bg-nav: var(--paper);
+  --sl-color-bg-sidebar: var(--paper);
+  --sl-color-bg-inline-code: var(--wash);
+  --sl-color-hairline: var(--rule);
+  --sl-color-hairline-light: var(--rule);
+  --sl-color-hairline-shade: var(--rule);
+  --sl-color-bg-accent: var(--ink);
+  --sl-color-backdrop-overlay: rgb(10 10 10 / 0.5);
+  /* Asides keep to ink and pencil: what kind of note it is comes from its label. */
+  --sl-color-blue-low: var(--wash);   --sl-color-blue: var(--ink);   --sl-color-blue-high: var(--ink);
+  --sl-color-green-low: var(--wash);  --sl-color-green: var(--ink);  --sl-color-green-high: var(--ink);
+  --sl-color-orange-low: var(--wash); --sl-color-orange: var(--ink); --sl-color-orange-high: var(--ink);
+  --sl-color-red-low: var(--wash);    --sl-color-red: var(--ink);    --sl-color-red-high: var(--ink);
+  --sl-color-purple-low: var(--wash); --sl-color-purple: var(--ink); --sl-color-purple-high: var(--ink);
+
+  /* Reading text is a plain sans: a page of handwriting is hard to read for long. Handwriting is for titles. */
+  --sl-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sl-font-mono: var(--mono);
+  --sl-text-body: 1.0625rem;
+  color-scheme: light;
+}
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+
+/* ---- links ---- */
+.sl-markdown-content a:not(.sl-link-button):not(:where(.not-content *)) {
+  color: var(--ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+.sl-markdown-content a:not(.sl-link-button):not(:where(.not-content *)):hover { color: var(--ink-2); }
+
+/* ---- title bar ---- */
+header.header { border-bottom: 2px solid var(--ink); }
+
+/* ---- titles ---- */
+h1, h2, h3, h4,
+.sl-markdown-content :is(h1, h2, h3, h4) {
+  font-family: var(--hand);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0;
+}
+.content-panel h1, #_top { font-size: clamp(2.4rem, 5vw, 3.6rem); }
+.sl-markdown-content h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); padding-top: 0.25em; }
+.sl-markdown-content h3 { font-size: 1.5rem; }
+.sl-markdown-content h4 { font-size: 1.25rem; }
+/* Starlight's heading links ("#" marks) stay out of the way until asked for. */
+.sl-markdown-content .sl-anchor-link { color: var(--ink-2); }
+
+/* ---- the sidebar and the page's contents: labels are a computer's words ---- */
+.sidebar-content details > summary .large,
+.right-sidebar h2,
+starlight-toc h2,
+mobile-starlight-toc h2 {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.sidebar-content a { font-size: 0.97rem; }
+.sidebar-content a[aria-current='page'] { font-weight: 700; border-radius: var(--drawn); }
+.sidebar-content a:hover { background: var(--wash); border-radius: var(--drawn); }
+.sidebar-content a[aria-current='page']:hover { background: var(--ink); }
+
+/* ---- buttons, search, cards: boxes drawn by hand ---- */
+.sl-link-button {
+  border: 2px solid var(--ink);
+  border-radius: var(--drawn);
+  font-family: var(--hand);
+  font-size: 1.35rem;
+  font-weight: 700;
+  padding: 0.55rem 1.3rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.sl-link-button:hover { background: var(--wash); color: var(--ink); }
+.sl-link-button.primary { background: var(--ink); color: var(--paper); }
+.sl-link-button.primary:hover { background: var(--ink-2); color: var(--paper); }
+
+site-search button[data-open-modal] { border: 2px solid var(--ink); border-radius: var(--drawn); background: var(--paper); }
+site-search button[data-open-modal]:hover { background: var(--wash); }
+site-search kbd { font-family: var(--mono); }
+
+.card { border: 2px solid var(--ink); border-radius: var(--drawn); background: var(--paper); box-shadow: none; }
+.card .title { font-family: var(--hand); font-weight: 900; font-size: 1.5rem; }
+.sl-badge { font-family: var(--mono); }
+
+/* ---- asides: a rule down the side, a monospace label ---- */
+.starlight-aside {
+  background: var(--wash);
+  border: 0;
+  border-inline-start: 4px solid var(--ink);
+  border-radius: 0 var(--drawn) var(--drawn) 0;
+}
+.starlight-aside__title { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+.starlight-aside__title svg { display: none; }
+
+/* ---- code ---- */
+.sl-markdown-content code:not(:where(.not-content *)) { font-family: var(--mono); font-size: 0.88em; }
+.expressive-code .frame { border-radius: var(--drawn); }
+.expressive-code .frame pre { background: var(--paper); }
+.expressive-code .frame .header { font-family: var(--mono); }
+
+/* ---- tables: ruled with a pencil, headed in a monospace ---- */
+.sl-markdown-content table:not(:where(.not-content *)) { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+.sl-markdown-content :is(th, td):not(:where(.not-content *)) { border: 0; border-bottom: 1px solid var(--rule); padding: 0.55rem 0.9rem; vertical-align: top; }
+.sl-markdown-content th:not(:where(.not-content *)) {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--ink);
+  background: none;
+}
+.sl-markdown-content :is(td, th) code { overflow-wrap: anywhere; }
+.sl-markdown-content td:first-child code { overflow-wrap: normal; white-space: nowrap; }
+
+/* ---- diagrams: the loop and the seams are drawn on white, so they sit in a box of their own ---- */
+.sl-markdown-content img { max-width: 100%; height: auto; }
+
+/* ---- the front page ---- */
+.hero h1 { font-size: clamp(2.8rem, 8vw, 5.5rem); line-height: 0.95; }
+.hero .tagline { font-size: clamp(1.1rem, 2vw, 1.4rem); color: var(--ink-2); max-width: 36ch; }
+
+/* ---- pagination, footer ---- */
+.pagination-links a { border: 2px solid var(--ink); border-radius: var(--drawn); }
+.pagination-links a:hover { background: var(--wash); }
+.pagination-links .link-title { font-family: var(--hand); font-weight: 900; }
+footer .meta, footer .kudos { font-family: var(--mono); font-size: 0.8rem; color: var(--ink-2); }
+
+@media print { :root, :root[data-theme] { --sl-color-bg: #fff; } }
