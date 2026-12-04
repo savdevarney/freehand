@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Its dependencies, for `uv run` (and `freehand`), which installs them on first use. The same as
+# its requirements file, for pip.
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["supernotelib==0.7.3", "pymupdf>=1.24", "pillow>=10"]
+# ///
 """Read the marks on a PDF from a Supernote: each marked page, with the ink drawn over the PDF's own page.
 
 A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds

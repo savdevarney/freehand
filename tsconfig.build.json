@@ -1,0 +1,14 @@
+{
+  // The build for installing from npm: Node runs .ts files directly, but not inside node_modules,
+  // so an installed copy runs dist/ instead (npm run build:cli; also run by prepare). Imports are
+  // rewritten from .ts to .js; the code is the same.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": ".",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src", "cli", "skills"],
+  "exclude": ["**/*.test.ts", "skills/google-doc-images"]
+}
