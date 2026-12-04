@@ -6,7 +6,8 @@
 # what pages say) and, given an ANTHROPIC_API_KEY secret, has Claude read the waiting pages with the
 # freehand-read skill. Then it commits the state and the notes to the calling repo.
 #
-# Called with `secrets: inherit`, it uses the caller's GOOGLE_SERVICE_ACCOUNT_JSON (unless keyless
+# The caller passes its secrets by name (`secrets: inherit` doesn't cross to another account): its
+# GOOGLE_SERVICE_ACCOUNT_JSON (unless keyless
 # sign-in is set), ANTHROPIC_API_KEY (optional) and FREEHAND_TOKEN (only while Freehand, or your
 # fork of it, is private). The caller grants `contents: write` and `id-token: write`.
 name: read notebooks

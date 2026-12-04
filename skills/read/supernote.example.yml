@@ -63,4 +63,9 @@ jobs:
       all: ${{ inputs.all == true }}
       gcp-workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER || '' }}
       gcp-service-account: ${{ vars.GCP_SERVICE_ACCOUNT || '' }}
-    secrets: inherit
+    # Named one by one: `secrets: inherit` only reaches a workflow in the same account or
+    # organization, and Freehand's lives in another.
+    secrets:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      FREEHAND_TOKEN: ${{ secrets.FREEHAND_TOKEN }}
