@@ -358,6 +358,15 @@ def shell() -> str:
             f'<defs>{HATCH}</defs>{frame}{edge}</svg>\n')
 
 
+def underline() -> str:
+    """The site's link underline: one pen stroke, a little bowed, rising at the end. CSS stretches
+    it to each link's width; non-scaling-stroke keeps the line the same weight however long."""
+    stroke = line([(2, 6.5), (60, 5), (130, 5.8), (198, 3.2)], 350, stroke=1.6)
+    stroke = stroke.replace('<path ', '<path vector-effect="non-scaling-stroke" ', 1)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 10" preserveAspectRatio="none" '
+            f'aria-hidden="true">{stroke}</svg>\n')
+
+
 def spark(cx: float, cy: float, r: float, solid: bool = True, stroke: float = 3) -> str:
     """Ask Agent's ✦: the plain one, four even points, no nib. It answers; Freehand's nib writes."""
     tips = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
@@ -428,6 +437,7 @@ if __name__ == '__main__':
         ROOT / 'site' / 'images' / 'device.svg': device(),
         ROOT / 'site' / 'images' / 'ask.svg': ask_device(),
         ROOT / 'site' / 'images' / 'shell.svg': shell(),
+        ROOT / 'site' / 'images' / 'underline.svg': underline(),
         ROOT / 'site' / 'favicon.svg': favicon(),
         ROOT / 'site' / 'images' / 'og.svg': og(),
     }
