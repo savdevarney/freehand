@@ -1,6 +1,7 @@
-# Proposal: start local, with `freehand watch` running the whole loop
+# Start local: `freehand watch` running the whole loop
 
-Status: agreed (2026-12-04), not built yet.
+A proposal. Status: agreed (2026-12-04). Steps 1 to 3 and `freehand watch --status` are built;
+`freehand init`, `freehand render --place` and the README's install path are next.
 
 ## The idea
 
@@ -129,19 +130,19 @@ Apps Script or GitHub settings.**
 ## Build order (each its own PR)
 
 1. **The config file and event kinds.** `freehand watch` reads `config.yml` and runs pages and marks
-   as separate steps with `then:`. Repos are watched, but nothing is sent yet.
+   as separate steps with `then:`. Built (`cli/config.ts`, `cli/steps.ts`).
 2. **Placing from the CLI.** The placement rules move into `src/`, and Drive and disk each get a
    store behind one interface. Then `freehand paper --place`, `placed_by: local`, and
-   `freehand render --place`.
-3. **Sending from watch.** Repos in the config are sent on every commit.
-4. **`freehand init`** and **`freehand watch --status`**.
+   `freehand render --place`. Built, except `render --place` (`src/place.ts`, `cli/place.ts`).
+3. **Sending from watch.** Repos in the config are sent on every commit. Built.
+4. **`freehand init`** and **`freehand watch --status`**. `--status` is built.
 5. **The docs.** "Start local in ten minutes" becomes the README's first install path. The hosted
    pieces become "keep it running with the laptop off".
 
 ## Open questions
 
 - **Should watch commit the send record?** With `commit: true` it would commit `freehand/paper.json`
-  and the shorter proof queue, as CI does. The default could be to leave them for you to commit.
-- **Repos on other branches.** Watch only the branch `paper.yml` names, or the current checkout?
+  and the shorter proof queue, as CI does. For now it leaves them for you to commit.
+- **Repos on other branches.** Decided: the current checkout. Watch sends whenever `HEAD` moves.
 - **One config or several?** One config per person seems right, with each repo keeping its own `paper.yml`.
 - **Windows.** Is it worth supporting before someone asks?

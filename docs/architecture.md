@@ -71,11 +71,27 @@ still uploading isn't read half-done. What notices and what acts differ:
 | | The freehand script | `freehand watch` on your computer |
 |---|---|---|
 | **Notices** | asks Drive what changed since `LAST_SEEN` | lists the synced folders on disk every 30 seconds (polling, because a sync app's file events are unreliable and are lost while a laptop sleeps) |
-| **Acts** | starts a GitHub workflow (`TARGET` github), or POSTs to any URL (`TARGET` url, `WATCH_URL`) | runs your command, with `FREEHAND_CHANGED` (the paths) in its environment |
+| **Acts** | starts a GitHub workflow (`TARGET` github), or POSTs to any URL (`TARGET` url, `WATCH_URL`) | from a config: records new pages and draws marks, then runs your `then:`; sends a repo's paper when its commit moves on. Or one `--run` command for any change. |
 | **Needs** | a GitHub token, or a URL | nothing: no token, and your notebooks never leave your computer |
 | **Runs when** | always | while the computer is on (`--install` adds a macOS launch agent that checks every minute) |
 
-**Next for the watcher:** [proposals/start-local.md](proposals/start-local.md). `freehand watch` reads a config file and runs both directions on one computer, so a first install needs no Apps Script, GitHub or tokens.
+**Both directions on one computer** ([proposals/start-local.md](proposals/start-local.md)).
+`freehand watch` reads `~/.freehand/config.yml` (`cli/config.ts` lists what goes in it), so a
+first install needs no Apps Script, GitHub or tokens:
+
+```yaml
+drive: ~/Library/CloudStorage/GoogleDrive-<account>/My Drive
+notebooks: [Supernote/Note]                 # new pages: freehand pages scan, then `then:`
+marks: [Supernote/Document/study]           # new marks: freehand marks, then `then:`
+repos: [~/notes]                            # a new commit: freehand paper --place
+on:
+  pages: {state: ~/notes/freehand/pages, then: claude -p "read my new pages in $FREEHAND_PAGES"}
+```
+
+A repo is sent from the laptop only if its `paper.yml` says `placed_by: local`. Then the PDFs go
+straight into the device's folders on disk, by the same rules the script uses in Drive
+(`src/place.ts`), and Send to paper in CI steps aside. `freehand watch --status` shows what a config
+watches and what it has handled; `--once` checks once; `--install` checks every minute in the background.
 
 **Both at once, without reading anything twice.** Give `freehand watch` your inbox folder with
 `--alive`, and it keeps a small `freehand-watcher.json` there. While that file is fresh (written in
@@ -90,11 +106,11 @@ freehand watch ~/Google\ Drive/My\ Drive/Supernote/Note --alive ~/Google\ Drive/
 ## Ports, not a framework
 
 Each part is a small interface: `Source` (notice), `Action` (act), `StateStore` and `Heartbeat` in
-`cli/watch.ts`, wired together in one place (`main()`). Tests and other setups pass their own. There's
+`cli/watcher.ts`, wired together in one place (`fromConfig` and `fromArgs` in `cli/watch.ts`). Tests and other setups pass their own. There's
 no dependency-injection container: Freehand's TypeScript runs by Node stripping its types, which
 rules out decorators and constructor parameter properties, and a handful of interfaces wired by hand
 doesn't need one. If the pieces grow past that, a container can wire them without changing them.
 
-The same ports come next for sending: a **Store** (a Drive folder in the script, a folder on disk
-in the CLI) with the placement rules shared in `src/`, and a **device profile** (page size, file
-formats) as data instead of the Supernote-shaped `PAGE`.
+Sending has the same shape: a **Store** (a Drive folder in the script, a folder on disk in the CLI)
+behind the placement rules in `src/place.ts`. Next: a **device profile** (page size, file formats)
+as data instead of the Supernote-shaped `PAGE`.
