@@ -7,9 +7,12 @@
   "engines": {
     "node": ">=22.18"
   },
+  "bin": {
+    "freehand": "cli/freehand.ts"
+  },
   "scripts": {
     "build": "node script/build.ts",
-    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts'",
+    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts' 'cli/*.test.ts'",
     "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm test",
     "render": "node skills/send/render.ts",
     "clip": "node skills/send/clip.ts",

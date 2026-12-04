@@ -35,6 +35,7 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
 | [`ask-agent/`](ask-agent/) **Ask Agent** | A Supernote plugin: lasso your writing or select text in a PDF, tap ✦ Ask, and talk it through with Claude in a panel beside the page, through the Claude API or your own Claude agent. Has its own README and build. | built, in daily use |
 | [`skills/google-doc-images/`](skills/google-doc-images/) (glue) | Places, replaces and tags images in Google Docs as you, because images inserted through Google's APIs show broken. Optional; useful on its own. | built |
 | [`docs/connectors.md`](docs/connectors.md) | What Google's connectors, Apps Script and the e-ink device can and can't do, each with the date it was last tested. The skills link here instead of repeating it. | kept current |
+| [`cli/`](cli/) **freehand** (command) | One command for everything that runs on your computer or in CI: `freehand render`, `clip`, `paper`, `marks`, `pages`, `fetch`, `add-repo`, `check-settings`, and `freehand watch`, the watcher for a laptop, which reads the folders Google Drive for desktop syncs and needs no GitHub at all. `npm link` puts it on your path. How the pieces fit and what's next: [`docs/architecture.md`](docs/architecture.md). | built |
 | [`src/core.ts`](src/core.ts) | The rules every part shares (names and rounds, the footer, the page, the Done page, the record, the tag line), as pure functions that run unchanged in Apps Script and in Node. | built |
 | [`skills/setup/`](skills/setup/) **freehand-setup** (skill) | Asks a few questions, finds or makes the Drive folders, writes and checks your settings (`check-settings.ts`), links the skills, gives you a short timed list of the steps only you can do, and proves the install works end to end. Also checks an existing install. | built |
 | [`skills/adapt/`](skills/adapt/) **freehand-adapt** (skill) | For your fork: where each choice lives (the page, the e-ink device's files, your notes system, your marks, your sources), what every part relies on and must not break, and how to test a change on your real device. | built |
@@ -96,7 +97,8 @@ TypeScript throughout, run directly by Node 22.18+. `npm run check` type-checks 
 ```
 README.md               this guide
 settings.example.json   the settings your freehand folder needs
-src/core.ts             the shared rules, with tests
+src/core.ts, watch.ts   the shared rules (sending, and the watcher's), with tests
+cli/                    the freehand command (freehand.ts) and freehand watch (watch.ts)
 script/                 the freehand Apps Script: main.ts, watch.ts, panel.ts; dist/ is what gets installed
 skills/                 the skills your AI uses, one folder each:
   send/                 freehand-send: SKILL.md, render.ts, clip.ts
@@ -107,6 +109,7 @@ skills/                 the skills your AI uses, one folder each:
   adapt/                freehand-adapt: SKILL.md (changing a fork for your own setup)
   google-doc-images/    optional glue for images in Docs: SKILL.md, README.md, apps-script/
 docs/connectors.md      what the tools can and can't do, with test dates
+docs/architecture.md    how the pieces fit, where each can run, and what's next
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
 .github/workflows/      check on every push; deploy the scripts on main (optional)
 ```

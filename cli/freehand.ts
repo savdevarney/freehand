@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+/**
+ * freehand: one command for every piece that runs on your computer or in CI. Each subcommand is
+ * one of Freehand's existing scripts, run as it is, with your arguments passed straight through,
+ * so `freehand marks proof.pdf --out x` is exactly `python3 skills/apply/read-marks.py proof.pdf --out x`.
+ * The scripts keep their own usage notes; `freehand <command> --help` shows them, or run it bare.
+ *
+ *   freehand                     list the commands
+ *   freehand <command> [args]    run one
+ *
+ * Python commands use python3, or FREEHAND_PYTHON (for example a virtualenv's python).
+ */
+import { spawnSync } from 'node:child_process'
+import { readFileSync, realpathSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+interface Command { runtime: 'node' | 'python'; script: string; about: string }
+
+/** Every command, in the order a person meets them: send, read back, then setup. */
+export const COMMANDS: Record<string, Command> = {
+  render: { runtime: 'node', script: 'skills/send/render.ts', about: 'a markdown file to a PDF for the e-ink device, with its record' },
+  clip: { runtime: 'node', script: 'skills/send/clip.ts', about: 'a web article to clean markdown, ready for render' },
+  paper: { runtime: 'node', script: 'skills/send/send-to-paper.ts', about: "this repo's paper.yml: what is due (--plan), or render it (--out)" },
+  watch: { runtime: 'node', script: 'cli/watch.ts', about: 'watch the synced folders on this computer, and run a command when pages arrive' },
+  fetch: { runtime: 'python', script: 'skills/read/fetch-notebooks.py', about: 'download the notebooks that changed in Google Drive' },
+  pages: { runtime: 'python', script: 'skills/read/read-pages.py', about: "notebook pages: what's new, changed and left to read, drawn for your AI" },
+  marks: { runtime: 'python', script: 'skills/apply/read-marks.py', about: 'the marks on a PDF, each marked page drawn with its ink' },
+  'add-repo': { runtime: 'node', script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
+  'check-settings': { runtime: 'node', script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },
+}
+
+export function usage(): string {
+  const width = Math.max(...Object.keys(COMMANDS).map((c) => c.length))
+  return ['usage: freehand <command> [args]', '', ...Object.entries(COMMANDS).map(([name, c]) => `  ${name.padEnd(width)}  ${c.about}`)].join('\n')
+}
+
+/** The program and arguments a command runs as. */
+export function invocation(name: string, args: readonly string[]): [string, string[]] {
+  const c = COMMANDS[name]
+  const script = join(root, c.script)
+  return c.runtime === 'node' ? [process.execPath, [script, ...args]] : [process.env.FREEHAND_PYTHON || 'python3', [script, ...args]]
+}
+
+function main(): void {
+  const [name, ...args] = process.argv.slice(2)
+  if (name === '--version') { console.log((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version); return }
+  if (!name || name === 'help' || name === '--help' || name === '-h') { console.log(usage()); return }
+  if (!(name in COMMANDS)) { console.error(`freehand: no command "${name}"\n\n${usage()}`); process.exit(2) }
+  const [program, argv] = invocation(name, args)
+  const r = spawnSync(program, argv, { stdio: 'inherit' })
+  if (r.error) { console.error(`freehand ${name}: ${r.error.message}`); process.exit(1) }
+  process.exit(r.status ?? 1)
+}
+
+// Through `npm link` this file is reached by a symlink, so compare real paths.
+if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) main()
