@@ -1,6 +1,6 @@
 # Proposal: start local, with `freehand watch` running the whole loop
 
-Status: proposal, not built. For review before any of it is.
+Status: agreed (2026-12-04), not built yet.
 
 ## The idea
 
