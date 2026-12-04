@@ -24,7 +24,7 @@ The mark, the wordmark and the diagrams are under the repo's MIT license like ev
 - **Dashed means optional or later.** Ask Agent, "and round again", anything you don't need to start.
 - **Drawn, never ruled.** Boxes have corners a little off and edges a little bowed; an arrow is one pen stroke with an open head.
 - **Two kinds of words.** Sav Hand for anything a person would write; a monospace for anything a computer would (file names, commands).
-- **Wireframes, never screenshots.** Show a device, a page or a screen as a sketch. It never goes out of date and never shows anyone's real pages. The one exception is freehand.sh's Ask section, which shows Sav's own Supernote screens, chosen by her, inside a drawn device (`shell()` in `draw.py`).
+- **Wireframes, never screenshots.** Show a device, a page or a screen as a sketch. It never goes out of date and never shows anyone's real pages. The one exception is Ask Agent, shown on freehand.sh and in the README with Sav's own Supernote, chosen by her: screens inside a drawn device (`shell()` in `draw.py`), and one photo of the real device, in grey.
 
 ## Making a diagram
 

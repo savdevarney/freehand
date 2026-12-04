@@ -11,6 +11,12 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
 - **Everything runs on your own things:** start with the `freehand` command on your computer and your sync app ([Start local](#start-local-about-10-minutes)). Add one Apps Script in your Google account when you want it running with the laptop shut. A few skills give your AI agent the rest.
 
+<p align="center">
+  <img src="docs/images/ask-photo.jpg" width="360" alt="A Supernote showing Ask Agent: a drawing of a cat was lassoed with the note, what should I name him?, and Claude answers, I'd call him Nib, with a box below to ask a follow-up.">
+  <br>
+  <sub>Ask Agent on a Supernote: lasso a drawing, ask "what should I name him?", and Claude answers beside the page.</sub>
+</p>
+
 **Right now it works only with a Supernote.** That's the device it's built and used daily with, syncing through Google Drive, and the only one tested. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices, sync apps and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
