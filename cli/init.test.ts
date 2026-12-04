@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { configText, findDrives, folderSettings, placedLocally } from './init.ts'
-import { readConfig } from './config.ts'
+import { readConfigAsync } from './config.ts'
 
 test('init finds Google Drive for desktop drives', () => {
   const home = mkdtempSync(join(tmpdir(), 'freehand-home-'))
@@ -15,13 +15,13 @@ test('init finds Google Drive for desktop drives', () => {
   assert.deepEqual(findDrives(home), [join(home, 'Library/CloudStorage/GoogleDrive-a@b.c/My Drive')])
 })
 
-test('the config init writes is one watch can read; the settings need no Drive IDs', () => {
+test('the config init writes is one watch can read; the settings need no Drive IDs', async () => {
   const drive = mkdtempSync(join(tmpdir(), 'freehand-drive-'))
   mkdirSync(join(drive, 'Supernote/Note'), { recursive: true })
   const repo = mkdtempSync(join(tmpdir(), 'freehand-repo-'))
   const file = join(drive, 'config.yml')
   writeFileSync(file, configText({ drive, device: 'supernote', repos: [repo] }))
-  const c = readConfig(file)
+  const c = await readConfigAsync(file)
   assert.deepEqual([c.notebooks, c.repos], [[join(drive, 'Supernote/Note')], [repo]])
   const s = JSON.parse(folderSettings('supernote'))
   assert.deepEqual([s.proofs.folder, s.copies.folder, s.sent.folder, s.proofs.folderId], ['Supernote/Document/proofs', 'Supernote/Document/study', 'freehand/sent', undefined])

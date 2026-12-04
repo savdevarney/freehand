@@ -33,15 +33,32 @@
  * It polls instead of waiting for file-system events: a sync app's events are unreliable (Drive
  * for desktop's streaming mode shows files before their contents arrive), events are lost while a
  * laptop sleeps, and listing a few folders every 30 seconds costs nothing.
+ *
+ * Written with Effect (a spike: docs/proposals/effect-watch-spike.md). Stopping it with Ctrl-C or
+ * SIGTERM interrupts the loop cleanly: scratch folders are removed and a check that was cut short
+ * saves nothing, so it runs again next time.
  */
-import { existsSync, mkdirSync, statSync, writeFileSync, rmSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
+import * as Cause from 'effect/Cause'
+import * as Console from 'effect/Console'
+import * as Data from 'effect/Data'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as Layer from 'effect/Layer'
+import * as Option from 'effect/Option'
+import * as Schedule from 'effect/Schedule'
+import * as Command from '@effect/platform/Command'
+import * as FileSystem from '@effect/platform/FileSystem'
+import * as NodeContext from '@effect/platform-node/NodeContext'
+import * as NodeRuntime from '@effect/platform-node/NodeRuntime'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Watcher, type State } from './watcher.ts'
-import { DEFAULT_CONFIG, readConfig } from './config.ts'
-import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
+import {
+  aliveFile, check, commandAction, folderSource, jsonStateStore, keyedStateStore, noHeartbeat, stateLayer, Heartbeat, run,
+  type CheckError, type Platform, type State, type StateError,
+} from './watcher.ts'
+import { DEFAULT_CONFIG, readConfig, type ConfigError } from './config.ts'
+import { marksStep, pagesStep, repoSender, type RepoState } from './steps.ts'
 import { expand } from './place.ts'
 
 // ---------------------------------------------------------------------------------------------
@@ -77,116 +94,173 @@ ${program.map((a) => `    <string>${esc(a)}</string>`).join('\n')}
 `
 }
 
-function launchctl(...args: string[]): void {
-  try { execFileSync('launchctl', args, { stdio: 'ignore' }) } catch { /* not loaded yet, or already gone */ }
-}
+/** launchctl, when a failure is fine to ignore (not loaded yet, or already gone). */
+const launchctlQuietly = (...args: string[]): Effect.Effect<void, never, Platform> =>
+  Command.exitCode(Command.make('launchctl', ...args)).pipe(Effect.ignore)
 
 // ---------------------------------------------------------------------------------------------
+
+/** The command line is wrong. `detail` says what; the usage line follows unless `showUsage` is false. */
+export class UsageError extends Data.TaggedError('UsageError')<{ detail?: string; showUsage?: boolean }> {
+  get message(): string { return this.detail ?? 'usage' }
+}
 
 const USAGE = 'usage: freehand watch [--config <file>] [--once | --install | --status] | <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>] [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install] | --uninstall'
 const VALUED = new Set(['--run', '--state', '--quiet', '--every', '--exclude', '--alive', '--config'])
 
-/** A watch, put together: one check, how often, and the command line launchd would run. */
-interface Setup { check(): Promise<void>; everyMs: number; program: string[]; describe: string; status?(): unknown }
+/**
+ * A watch, put together: one check, how often, and the command line launchd would run. `check` is a
+ * recipe: building a Setup runs nothing, and the loop, `--once` and the tests all run it their own way.
+ */
+export interface Setup {
+  check: Effect.Effect<void, CheckError, Platform>
+  everyMs: number
+  program: string[]
+  describe: string
+  status?: Effect.Effect<unknown, StateError, Platform>
+}
 
 const self = (): string => fileURLToPath(import.meta.url)
 
 /** From a config: a watcher each for notebooks and marks, and a sender for repos. */
-export function fromConfig(file: string, log: (line: string) => void = (l) => console.log(l)): Setup {
-  const c = readConfig(file)
-  const quietMs = c.quietMinutes * 60000
-  const pagesState = new KeyedStateStore<State>(c.state, 'pages', { lastSeen: null })
-  const marksState = new KeyedStateStore<State>(c.state, 'marks', { lastSeen: null })
-  const watchers: [string, Watcher][] = []
-  if (c.notebooks.length) {
-    watchers.push(['pages', new Watcher(new FolderSource(c.notebooks, c.exclude, '.note'), new PagesStep(c.pages.state, c.pages.then),
-      pagesState, quietMs, undefined, log)])
-  }
-  if (c.marks.length) {
-    watchers.push(['marks', new Watcher(new FolderSource(c.marks, c.exclude, '.mark'), new MarksStep(c.marksThen, log),
-      marksState, quietMs, undefined, log)])
-  }
-  const repoState = new KeyedStateStore<RepoState>(c.state, 'repos', {})
-  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState) : null
-  const alive = c.alive ? new AliveFile(c.alive) : null
-  return {
+export function fromConfig(file: string): Effect.Effect<Setup, ConfigError, FileSystem.FileSystem> {
+  return Effect.gen(function* () {
+    const c = yield* readConfig(file)
+    const quietMs = c.quietMinutes * 60000
+    const pagesState = keyedStateStore<State>(c.state, 'pages', { lastSeen: null })
+    const marksState = keyedStateStore<State>(c.state, 'marks', { lastSeen: null })
+    const repoState = keyedStateStore<RepoState>(c.state, 'repos', {})
+    // Each watcher gets its own source, action and state, by providing them to the same `check`.
+    const watchers: [string, Effect.Effect<unknown, CheckError, Platform>][] = []
+    if (c.notebooks.length) {
+      watchers.push(['pages', check(quietMs).pipe(Effect.provide(Layer.mergeAll(
+        folderSource(c.notebooks, c.exclude, '.note'), pagesStep(c.pages.state, c.pages.then), stateLayer(pagesState), noHeartbeat)))])
+    }
+    if (c.marks.length) {
+      watchers.push(['marks', check(quietMs).pipe(Effect.provide(Layer.mergeAll(
+        folderSource(c.marks, c.exclude, '.mark'), marksStep(c.marksThen), stateLayer(marksState), noHeartbeat)))])
+    }
+    const repos = Effect.gen(function* () {
+      const sender = repoSender(c.repos, c.drive!, c.settings, yield* repoState)
+      for (const r of yield* sender.check(yield* Effect.clockWith((clock) => clock.currentTimeMillis))) yield* Console.log(`watch: sent what was due in ${r}`)
+    })
     // Each part on its own: one failing never holds back the others, and is tried again next time.
-    async check() {
-      alive?.beat(Date.now())
-      for (const [kind, w] of watchers) {
-        try { await w.check() } catch (e) { log(`watch ${kind}: ${(e as Error).message}`) }
-      }
-      try { for (const r of repos?.check() ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { log(`watch repos: ${(e as Error).message}`) }
-    },
-    everyMs: c.everySeconds * 1000,
-    program: [process.execPath, self(), '--config', file, '--once'],
-    describe: [c.notebooks.length && `notebooks in ${c.notebooks.join(', ')}`, c.marks.length && `marks in ${c.marks.join(', ')}`,
-      c.repos.length && `repos ${c.repos.join(', ')}`].filter(Boolean).join('; '),
-    status: () => ({ config: file, ...c, handled: { pages: pagesState.load(), marks: marksState.load(), repos: repoState.load() } }),
-  }
+    const alone = (kind: string, part: Effect.Effect<unknown, { message: string }, Platform>): Effect.Effect<void, never, Platform> =>
+      part.pipe(Effect.asVoid, Effect.catchAllCause((cause) => Console.log(`watch ${kind}: ${explain(cause)}`)))
+    const beat = c.alive
+      ? Effect.flatMap(Heartbeat, (h) => Effect.flatMap(Effect.clockWith((clock) => clock.currentTimeMillis), (now) => h.beat(now))).pipe(Effect.provide(aliveFile(c.alive)))
+      : Effect.void
+    return {
+      check: Effect.gen(function* () {
+        yield* beat
+        for (const [kind, w] of watchers) yield* alone(kind, w)
+        if (c.repos.length) yield* alone('repos', repos)
+      }),
+      everyMs: c.everySeconds * 1000,
+      program: [process.execPath, self(), '--config', file, '--once'],
+      describe: [c.notebooks.length && `notebooks in ${c.notebooks.join(', ')}`, c.marks.length && `marks in ${c.marks.join(', ')}`,
+        c.repos.length && `repos ${c.repos.join(', ')}`].filter(Boolean).join('; '),
+      status: Effect.gen(function* () {
+        return { config: file, ...c, handled: { pages: yield* (yield* pagesState).load, marks: yield* (yield* marksState).load, repos: yield* (yield* repoState).load } }
+      }),
+    }
+  })
+}
+
+/** What a failure says, short: a typed failure by its message, a bug by what it threw. */
+const explain = (cause: Cause.Cause<unknown>): string => {
+  const failure = Cause.failureOption(cause)
+  if (Option.isSome(failure)) return (failure.value as { message?: string }).message ?? String(failure.value)
+  return Cause.pretty(cause)
 }
 
 /** From the command line: folders and one command for any change. */
-function fromArgs(args: string[], folders: string[]): Setup {
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-  const command = opt('--run')
-  const missing = folders.filter((f) => !existsSync(f) || !statSync(f).isDirectory())
-  if (!folders.length || !command || missing.length) {
-    if (missing.length) console.error(`not a folder: ${missing.join(', ')}`)
-    console.error(USAGE)
-    process.exit(2)
-  }
-  const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch.json'))
-  const alive = opt('--alive')
-  if (alive && !existsSync(alive)) { console.error(`not a folder: ${alive}`); process.exit(2) }
-  const quiet = opt('--quiet') ?? '3'
-  const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
-  const watcher = new Watcher(new FolderSource(folders, exclude), new CommandAction(command), new JsonStateStore(stateFile), Number(quiet) * 60000, alive ? new AliveFile(alive) : undefined)
-  return {
-    async check() { await watcher.check() },
-    everyMs: Number(opt('--every') ?? '30') * 1000,
-    // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
-    program: [process.execPath, self(), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
-      ...(exclude.length ? ['--exclude', exclude.join(',')] : []), ...(alive ? ['--alive', resolve(alive)] : []), '--once'],
-    describe: folders.join(', '),
-  }
+export function fromArgs(args: string[], folders: string[]): Effect.Effect<Setup, UsageError, FileSystem.FileSystem> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
+    const isFolder = (f: string): Effect.Effect<boolean> => fs.stat(f).pipe(Effect.map((s) => s.type === 'Directory'), Effect.orElseSucceed(() => false))
+    const command = opt('--run')
+    const missing = yield* Effect.filter(folders, (f) => Effect.map(isFolder(f), (ok) => !ok))
+    if (!folders.length || !command || missing.length) {
+      return yield* new UsageError({ detail: missing.length ? `not a folder: ${missing.join(', ')}` : undefined, showUsage: true })
+    }
+    const stateFile = resolve(opt('--state') ?? join(homedir(), '.freehand', 'watch.json'))
+    const alive = opt('--alive')
+    if (alive && !(yield* fs.exists(alive).pipe(Effect.orElseSucceed(() => false)))) return yield* new UsageError({ detail: `not a folder: ${alive}`, showUsage: false })
+    const quiet = opt('--quiet') ?? '3'
+    const exclude = (opt('--exclude') ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)
+    const parts = Layer.mergeAll(folderSource(folders, exclude), commandAction(command), stateLayer(jsonStateStore(stateFile)), alive ? aliveFile(alive) : noHeartbeat)
+    return {
+      check: check(Number(quiet) * 60000).pipe(Effect.provide(parts), Effect.asVoid),
+      everyMs: Number(opt('--every') ?? '30') * 1000,
+      // The same watch, spelled out in full paths, with --once: launchd starts it every minute.
+      program: [process.execPath, self(), ...folders, '--run', command, '--state', stateFile, '--quiet', quiet,
+        ...(exclude.length ? ['--exclude', exclude.join(',')] : []), ...(alive ? ['--alive', resolve(alive)] : []), '--once'],
+      describe: folders.join(', '),
+    }
+  })
 }
 
-function install(program: string[]): void {
-  if (process.platform !== 'darwin') { console.error('--install is for macOS; elsewhere, run this with --once from cron.'); process.exit(2) }
+/**
+ * The loop: check, wait `everyMs`, check again, until stopped. `Schedule.spaced` is the wait, written
+ * as data. A check that fails is reported and the loop goes on. When the process is told to stop
+ * (Ctrl-C, or launchd's SIGTERM), the fiber running this is interrupted: if it is waiting, it stops
+ * at once; if a check is running, that is interrupted too, and its scratch folders are removed
+ * before the program ends. Nothing is saved for an unfinished check, so it is found again next time.
+ */
+export function loop<R>(setup: { check: Effect.Effect<void, CheckError, R>; everyMs: number }): Effect.Effect<void, never, R> {
+  return setup.check.pipe(
+    Effect.catchAllCause((cause) => Console.error(`watch: ${explain(cause)}`)),
+    Effect.repeat(Schedule.spaced(Duration.millis(setup.everyMs))),
+    Effect.asVoid,
+  )
+}
+
+/** macOS: write the launch agent and load it. */
+const install = (program: string[]): Effect.Effect<void, unknown, Platform> => Effect.gen(function* () {
+  if (process.platform !== 'darwin') return yield* new UsageError({ detail: '--install is for macOS; elsewhere, run this with --once from cron.', showUsage: false })
+  const fs = yield* FileSystem.FileSystem
   const log = join(homedir(), '.freehand', 'watch.log')
-  mkdirSync(dirname(log), { recursive: true })
-  mkdirSync(dirname(agentPath()), { recursive: true })
-  writeFileSync(agentPath(), launchAgent(program, log))
-  launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
-  execFileSync('launchctl', ['bootstrap', `gui/${process.getuid?.()}`, agentPath()])
-  console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
-}
+  yield* fs.makeDirectory(dirname(log), { recursive: true })
+  yield* fs.makeDirectory(dirname(agentPath()), { recursive: true })
+  yield* fs.writeFileString(agentPath(), launchAgent(program, log))
+  yield* launchctlQuietly('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
+  yield* run('launchctl', Command.make('launchctl', 'bootstrap', `gui/${process.getuid?.()}`, agentPath()))
+  yield* Console.log(`watch: checking every minute in the background (${agentPath()}); log: ${log}. Stop with: freehand watch --uninstall`)
+}) as Effect.Effect<void, unknown, Platform>
 
-async function main(): Promise<void> {
-  const args = process.argv.slice(2)
+const uninstall: Effect.Effect<void, unknown, Platform> = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  yield* launchctlQuietly('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
+  yield* fs.remove(agentPath(), { force: true })
+  yield* Console.log(`watch: removed ${agentPath()}`)
+})
+
+/** The whole command, as one recipe. Failures end here, as a message and an exit code. */
+export const main = (args: string[]): Effect.Effect<void, never, Platform> => Effect.gen(function* () {
   const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-  if (args.includes('--uninstall')) {
-    launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
-    rmSync(agentPath(), { force: true })
-    console.log(`watch: removed ${agentPath()}`)
-    return
-  }
+  if (args.includes('--uninstall')) return yield* uninstall
   const folders = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.has(args[i - 1]))).map((f) => resolve(f))
-  let setup: Setup
-  if (!folders.length && !opt('--run')) {
-    try { setup = fromConfig(expand(opt('--config') ?? DEFAULT_CONFIG)) } catch (e) { console.error((e as Error).message); console.error(USAGE); process.exit(2) }
-  } else {
-    setup = fromArgs(args, folders)
-  }
-  if (args.includes('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
-  if (args.includes('--install')) return install(setup.program)
-  if (args.includes('--once')) return setup.check()
-  console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
-  for (;;) {
-    try { await setup.check() } catch (e) { console.error(`watch: ${(e as Error).message}`) }
-    await new Promise((r) => setTimeout(r, setup.everyMs))
-  }
-}
+  const setup = yield* (!folders.length && !opt('--run')
+    ? fromConfig(expand(opt('--config') ?? DEFAULT_CONFIG)).pipe(Effect.mapError((e) => new UsageError({ detail: e.message, showUsage: true })))
+    : fromArgs(args, folders))
+  if (args.includes('--status')) return yield* Effect.flatMap(setup.status ?? Effect.succeed({ watching: setup.describe }), (s) => Console.log(JSON.stringify(s, null, 2)))
+  if (args.includes('--install')) return yield* install(setup.program)
+  if (args.includes('--once')) return yield* setup.check
+  yield* Console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
+  yield* loop(setup).pipe(Effect.onInterrupt(() => Console.log('watch: stopped.')))
+}).pipe(
+  // Every way to fail ends here: a usage problem exits 2, anything else exits 1.
+  Effect.catchAll((e) => Effect.suspend(() => {
+    const usage = e instanceof UsageError
+    process.exitCode = usage ? 2 : 1
+    const lines = usage ? [e.detail, ...(e.showUsage === false ? [] : [USAGE])] : [`watch: ${(e as { message: string }).message}`]
+    return Effect.forEach(lines.filter((l) => l !== undefined), (l) => Console.error(l))
+  })),
+)
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main()
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  // runMain turns SIGINT and SIGTERM into an interrupt of the program, then waits for it to wind down.
+  NodeRuntime.runMain(main(process.argv.slice(2)).pipe(Effect.provide(NodeContext.layer)), { disableErrorReporting: true })
+}

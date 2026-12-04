@@ -8,98 +8,114 @@
  *   repos  a repo's commit moved on: `freehand paper --place` sends what's due straight into the
  *          device's folders (only for a paper.yml that says placed_by: local)
  *
- * The scratch folders are deleted once `then:` finishes: the drawn pages are someone's handwriting.
- * Without `then:`, pages and marks are still recorded, to read later with the skills.
+ * The scratch folders are deleted once `then:` finishes, and also if the watch is stopped halfway:
+ * the drawn pages are someone's handwriting. Without `then:`, pages and marks are still recorded,
+ * to read later with the skills.
  */
-import { mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { tmpdir } from 'node:os'
+import * as Console from 'effect/Console'
+import * as Effect from 'effect/Effect'
+import * as Either from 'effect/Either'
+import * as Layer from 'effect/Layer'
+import * as Scope from 'effect/Scope'
+import * as Stream from 'effect/Stream'
+import * as Command from '@effect/platform/Command'
+import * as CommandExecutor from '@effect/platform/CommandExecutor'
+import * as FileSystem from '@effect/platform/FileSystem'
 import { basename, join } from 'node:path'
 import { changedText, type Change } from '../src/watch.ts'
 import { invocation } from './freehand.ts'
-import { RETRY_MS, type Action, type KeyedStateStore } from './watcher.ts'
+import { Action, GitError, RETRY_MS, StepFailed, run, shell, type Platform, type StateError, type Store } from './watcher.ts'
 
-/** Runs one freehand command, its output shown as it goes; true if it exited 0. */
-export function freehand(name: string, args: readonly string[], cwd?: string): boolean {
+/** Runs one freehand command, its output shown as it goes. */
+export function freehand(name: string, args: readonly string[], cwd?: string): Effect.Effect<void, StepFailed, CommandExecutor.CommandExecutor> {
   const [program, argv] = invocation(name, args)
-  return spawnSync(program, argv, { stdio: 'inherit', cwd }).status === 0
+  const command = Command.make(program, ...argv)
+  return run(`freehand ${name}`, cwd ? Command.workingDirectory(command, cwd) : command)
 }
 
-/** Runs a `then:` command with what it needs in its environment; true if it exited 0. */
-export function runThen(command: string, env: Record<string, string>): boolean {
-  return spawnSync('/bin/sh', ['-c', command], { stdio: 'inherit', env: { ...process.env, ...env } }).status === 0
+/** Runs a `then:` command with what it needs in its environment. */
+export const runThen = (command: string, env: Record<string, string>): Effect.Effect<void, StepFailed, CommandExecutor.CommandExecutor> => run('then:', shell(command, env))
+
+/**
+ * A scratch folder that is gone when the surrounding scope closes: when the work finishes, when it
+ * fails, and when the watch is stopped partway. `acquireRelease` pairs "make it" with "remove it",
+ * and Effect promises to run the second whatever happens to the first's user.
+ */
+export function scratch(prefix: string): Effect.Effect<string, StepFailed, FileSystem.FileSystem | Scope.Scope> {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    return yield* Effect.acquireRelease(
+      fs.makeTempDirectory({ prefix }),
+      (dir) => fs.remove(dir, { recursive: true, force: true }).pipe(Effect.orDie),
+    )
+  }).pipe(Effect.mapError((e) => new StepFailed({ step: 'scratch folder', reason: e.message })))
 }
 
-export class PagesStep implements Action {
-  private readonly state: string
-  private readonly then: string | null
-  constructor(state: string, then: string | null) {
-    this.state = state
-    this.then = then
-  }
-  async run(changed: readonly Change[]): Promise<boolean> {
-    const notes = changed.map((c) => c.name)
-    const out = mkdtempSync(join(tmpdir(), 'freehand-pages-'))
-    try {
-      mkdirSync(this.state, { recursive: true })
-      if (!freehand('pages', ['--state', this.state, 'scan', ...notes, '--out', out])) return false
-      return !this.then || runThen(this.then, { FREEHAND_PAGES: out, FREEHAND_CHANGED: JSON.stringify(notes), FREEHAND_TEXT: changedText(changed) })
-    } finally {
-      rmSync(out, { recursive: true, force: true })
-    }
-  }
+/** An Action layer from a body of work. Each run gets its own scope, closed when the run ends. */
+function action(body: (changed: readonly Change[]) => Effect.Effect<void, StepFailed, Platform | Scope.Scope>): Layer.Layer<Action, never, Platform> {
+  return Layer.effect(Action, Effect.gen(function* () {
+    const platform = yield* Effect.context<Platform>()
+    return { run: (changed) => body(changed).pipe(Effect.scoped, Effect.provide(platform)) }
+  }))
 }
 
-export class MarksStep implements Action {
-  private readonly then: string | null
-  private readonly log: (line: string) => void
-  constructor(then: string | null, log: (line: string) => void = (l) => console.log(l)) {
-    this.then = then
-    this.log = log
+export const pagesStep = (state: string, then: string | null): Layer.Layer<Action, never, Platform> => action((changed) => Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const notes = changed.map((c) => c.name)
+  const out = yield* scratch('freehand-pages-')
+  yield* fs.makeDirectory(state, { recursive: true }).pipe(Effect.mapError((e) => new StepFailed({ step: 'state folder', reason: e.message })))
+  yield* freehand('pages', ['--state', state, 'scan', ...notes, '--out', out])
+  if (then) yield* runThen(then, { FREEHAND_PAGES: out, FREEHAND_CHANGED: JSON.stringify(notes), FREEHAND_TEXT: changedText(changed) })
+}))
+
+export const marksStep = (then: string | null): Layer.Layer<Action, never, Platform> => action((changed) => Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem
+  const out = yield* scratch('freehand-marks-')
+  for (const { name: mark } of changed) {
+    const pdf = mark.replace(/\.mark$/i, '')
+    if (!(yield* fs.exists(pdf).pipe(Effect.orElseSucceed(() => false)))) { yield* Console.log(`watch: ${basename(mark)} has no PDF beside it yet; skipped`); continue }
+    yield* freehand('marks', [pdf, '--mark', mark, '--out', join(out, basename(pdf, '.pdf'))])
   }
-  async run(changed: readonly Change[]): Promise<boolean> {
-    const out = mkdtempSync(join(tmpdir(), 'freehand-marks-'))
-    try {
-      for (const { name: mark } of changed) {
-        const pdf = mark.replace(/\.mark$/i, '')
-        if (!existsSync(pdf)) { this.log(`watch: ${basename(mark)} has no PDF beside it yet; skipped`); continue }
-        if (!freehand('marks', [pdf, '--mark', mark, '--out', join(out, basename(pdf, '.pdf'))])) return false
-      }
-      return !this.then || runThen(this.then, { FREEHAND_MARKS: out, FREEHAND_CHANGED: JSON.stringify(changed.map((c) => c.name)), FREEHAND_TEXT: changedText(changed) })
-    } finally {
-      rmSync(out, { recursive: true, force: true })
-    }
-  }
-}
+  if (then) yield* runThen(then, { FREEHAND_MARKS: out, FREEHAND_CHANGED: JSON.stringify(changed.map((c) => c.name)), FREEHAND_TEXT: changedText(changed) })
+}))
 
 /** Each repo's last commit sent, and when sending last failed. */
 export type RepoState = Record<string, { commit: string | null; failedAt?: string }>
 
+/** The commit a repo has checked out. */
+const head = (repo: string): Effect.Effect<string, GitError, CommandExecutor.CommandExecutor> =>
+  Effect.scoped(Effect.gen(function* () {
+    const proc = yield* Command.start(Command.make('git', 'rev-parse', 'HEAD').pipe(Command.workingDirectory(repo), Command.stderr('inherit')))
+    const [out, code] = yield* Effect.all([Stream.mkString(Stream.decodeText(proc.stdout)), proc.exitCode], { concurrency: 2 })
+    if (code !== 0) return yield* new GitError({ repo, reason: `exited ${code}` })
+    return out.trim()
+  })).pipe(Effect.mapError((e) => (e._tag === 'GitError' ? e : new GitError({ repo, reason: e.message }))))
+
 /** Sends a repo's paper.yml on disk whenever its checked-out commit moves on. */
-export class RepoSender {
-  private readonly repos: readonly string[]
-  private readonly placeArgs: readonly string[]
-  private readonly store: KeyedStateStore<RepoState>
-  private readonly send: (repo: string) => boolean
-  constructor(repos: readonly string[], drive: string, settings: string | null, store: KeyedStateStore<RepoState>, send?: (repo: string) => boolean) {
-    this.repos = repos
-    this.placeArgs = ['--place', drive, ...(settings ? ['--settings', settings] : [])]
-    this.store = store
-    this.send = send ?? ((repo) => freehand('paper', this.placeArgs, repo))
-  }
-  /** One look at every repo; returns the ones it sent (or tried to). */
-  check(now = Date.now()): string[] {
-    const state = this.store.load()
-    const tried: string[] = []
-    for (const repo of this.repos) {
-      const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
-      const was = state[repo]
-      if (was?.commit === commit) continue
-      if (was?.failedAt && now - Date.parse(was.failedAt) < RETRY_MS) continue
-      tried.push(repo)
-      state[repo] = this.send(repo) ? { commit } : { commit: was?.commit ?? null, failedAt: new Date(now).toISOString() }
-      this.store.save(state)
-    }
-    return tried
+export function repoSender(
+  repos: readonly string[],
+  drive: string,
+  settings: string | null,
+  store: Store<RepoState>,
+  send?: (repo: string) => Effect.Effect<void, StepFailed, CommandExecutor.CommandExecutor>,
+): { check(now: number): Effect.Effect<string[], GitError | StateError, CommandExecutor.CommandExecutor> } {
+  const placeArgs = ['--place', drive, ...(settings ? ['--settings', settings] : [])]
+  const sendOne = send ?? ((repo: string) => freehand('paper', placeArgs, repo))
+  return {
+    /** One look at every repo; returns the ones it sent (or tried to). */
+    check: (now) => Effect.gen(function* () {
+      const state = yield* store.load
+      const tried: string[] = []
+      for (const repo of repos) {
+        const commit = yield* head(repo)
+        const was = state[repo]
+        if (was?.commit === commit) continue
+        if (was?.failedAt && now - Date.parse(was.failedAt) < RETRY_MS) continue
+        tried.push(repo)
+        state[repo] = Either.isRight(yield* Effect.either(sendOne(repo))) ? { commit } : { commit: was?.commit ?? null, failedAt: new Date(now).toISOString() }
+        yield* store.save(state)
+      }
+      return tried
+    }),
   }
 }

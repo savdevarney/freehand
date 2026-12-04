@@ -21,7 +21,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
-import { DEFAULT_CONFIG, readConfig } from './config.ts'
+import { DEFAULT_CONFIG, readConfigAsync } from './config.ts'
 import { expand } from './place.ts'
 import { freehand } from './steps.ts'
 
@@ -126,7 +126,7 @@ async function main(): Promise<void> {
 
     mkdirSync(dirname(configFile), { recursive: true })
     writeFileSync(configFile, configText({ drive, device, repos }))
-    readConfig(configFile) // throws, listing every problem
+    await readConfigAsync(configFile) // throws, listing every problem
     console.log(`Wrote ${configFile}.`)
     for (const r of repos.filter((r) => !placedLocally(r))) console.log(`  ${r}: add \`placed_by: local\` to its paper.yml, or it stays with Send to paper in CI.`)
 
