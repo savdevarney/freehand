@@ -191,6 +191,7 @@ function driveStore(): Store<DriveFolder, DriveFile, Blob> {
     folder: (id) => DriveApp.getFolderById(id),
     child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
     file: (folder, name) => first(folder.getFilesByName(name)),
+    idOf: (file) => file.getId(),
     create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
     replace: (file, pdf) => {
       if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')

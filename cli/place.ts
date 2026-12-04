@@ -20,6 +20,7 @@ export const diskStore: Store<string, string, Buffer> = {
   },
   child: (folder, name) => { mkdirSync(join(folder, name), { recursive: true }); return join(folder, name) },
   file: (folder, name) => (existsSync(join(folder, name)) ? join(folder, name) : null),
+  idOf: (file) => file,
   // 'wx': never over an existing file. A proof is always new, so one already there (marked, maybe) stays.
   create: (folder, name, pdf) => { writeFileSync(join(folder, name), pdf, { flag: 'wx' }); return join(folder, name) },
   replace: (file, pdf) => { writeFileSync(file, pdf); return file }, // same name, so the device keeps the .mark beside it
@@ -73,7 +74,8 @@ function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: 
     writeFileSync(join(folders.sent, `${e.record_name}.json`), JSON.stringify(record, null, 2) + '\n')
     copyFileSync(join(dir, e.snapshot), join(folders.sent, `${e.record_name}.md`))
   }
-  log(`placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
+  log(placed.already ? `already there: ${e.path} (sent by a run that stopped before recording it)`
+    : `placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
   return placed
 }
 
