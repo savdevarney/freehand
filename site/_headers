@@ -6,8 +6,19 @@
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The page and its stylesheet keep their names from deploy to deploy, so a browser checks them every
+# time (a cheap 304 when nothing changed). Otherwise it can pair a new page with yesterday's CSS.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/style.css
+  Cache-Control: public, max-age=0, must-revalidate
+
 /images/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=3600
 
 # BEGIN docs policy (docs-site/scripts/csp.ts writes this block)
 # The landing page keeps the strict policy under /*. Here it is replaced, not added to: two policies
