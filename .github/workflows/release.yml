@@ -10,8 +10,12 @@
 # The shared workflows (send-to-paper.yml, read-notebooks.yml, deploy-script.yml) are used at the
 # same tag: uses: savdevarney/freehand/.github/workflows/<file>@v<version>.
 #
+# It also publishes the same tarball to npm as @savdevarney/freehand, through npm's trusted
+# publishing: npm trusts this workflow in this repo (set on npmjs.com, the package's Settings,
+# Trusted Publisher), so there is no npm token anywhere. A version npm already has is skipped.
+#
 # Release by pushing a tag that matches "version" in package.json:
-#   git tag v0.2.0 && git push origin v0.2.0
+#   git tag v0.2.3 && git push origin v0.2.3
 # (Ask Agent has its own releases: ask-agent-release.yml.)
 name: release
 on:
@@ -19,6 +23,7 @@ on:
     tags: ['v[0-9]*']
 permissions:
   contents: write
+  id-token: write   # lets npm check this run is this repo's release workflow
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -28,6 +33,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          registry-url: https://registry.npmjs.org
       - name: The tag matches package.json
         run: |
           version="$(jq -r .version package.json)"
@@ -48,3 +54,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/* --title "Freehand $GITHUB_REF_NAME" --generate-notes
+      - name: Publish to npm
+        run: |
+          name="$(jq -r .name package.json)"
+          version="$(jq -r .version package.json)"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "npm already has $name@$version; skipping."
+            exit 0
+          fi
+          # Trusted publishing needs npm 11.5.1 or later; Node 22 comes with npm 10.
+          npm install -g npm@11
+          npm publish "$RUNNER_TEMP/release/savdevarney-freehand-$version.tgz" --access public

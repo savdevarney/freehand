@@ -46,7 +46,7 @@ node cli/freehand.ts              # the command, run from source
 ## Releases
 
 A tag `v<version>` that matches `package.json` publishes every piece (`.github/workflows/release.yml`).
-The same version goes to npm as `@savdevarney/freehand`: `npm publish` from the tag, by a maintainer.
+The same workflow publishes that version to npm as `@savdevarney/freehand`, through npm's trusted publishing (no token).
 Ask Agent has its own tags (`ask-agent-v<version>`); see [ask-agent/README.md](ask-agent/README.md).
 
 ## Privacy
