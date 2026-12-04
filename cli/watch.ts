@@ -50,8 +50,12 @@ import { expand } from './place.ts'
 export const AGENT_LABEL = 'dev.freehand.watch'
 const agentPath = (): string => join(homedir(), 'Library', 'LaunchAgents', `${AGENT_LABEL}.plist`)
 
-/** The launch agent: this same command with --once, every minute, logging to ~/.freehand/watch.log. */
-export function launchAgent(program: readonly string[], logFile: string): string {
+/**
+ * The launch agent: this same command with --once, every minute, logging to ~/.freehand/watch.log.
+ * launchd starts programs with a bare PATH (/usr/bin:/bin:...), which would miss uv and whatever a
+ * `then:` runs (claude, say), so the agent keeps the PATH it was installed from.
+ */
+export function launchAgent(program: readonly string[], logFile: string, path = process.env.PATH ?? ''): string {
   const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -62,6 +66,8 @@ export function launchAgent(program: readonly string[], logFile: string): string
   <array>
 ${program.map((a) => `    <string>${esc(a)}</string>`).join('\n')}
   </array>
+  <key>EnvironmentVariables</key>
+  <dict><key>PATH</key><string>${esc(path)}</string></dict>
   <key>StartInterval</key><integer>60</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>${esc(logFile)}</string>

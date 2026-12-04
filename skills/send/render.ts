@@ -4,6 +4,7 @@
  *
  *   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
  *                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
+ *                       [--place <drive> [--settings <file>] [--folder <path>]]
  *
  * For markdown (in git or anywhere), and as an agent's fallback for a Google Doc when the person
  * hasn't installed the freehand script (export the Doc as markdown first). With the script, a
@@ -15,6 +16,11 @@
  *   <name>.json    the record (src/core.ts, SentRecord)
  *   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
  * Same input and date, same PDF bytes. Exits 1 if an image didn't load.
+ *
+ * --place puts the PDF straight on the device, through the folders a sync app keeps on disk (where
+ * the top of the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account>/My Drive): a proof
+ * in the proofs folder, a copy in the copies folder or in --folder under the documents folder, and
+ * the record and snapshot in sent/. The rules are the freehand script's own (cli/place.ts).
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,6 +34,7 @@ import {
   DONE_PAGE, PAGE, buildRecord, cleanMarkdown, footerLabel, pdfName, recordName, snapshot,
   type Mode, type SourceRef,
 } from '../../src/core.ts'
+import { expand, localFolders, placeRendered } from '../../cli/place.ts'
 
 // Playwright's Chromium is installed with the machine, not this package; only what's used is typed.
 interface Tab { goto(url: string, o: { waitUntil: 'load' }): Promise<unknown>; evaluate<T>(fn: () => T): Promise<T>; pdf(o: object): Promise<Uint8Array> }
@@ -43,10 +50,11 @@ const sourceLabel = opt('--source')
 const version = opt('--version') ?? 'unversioned'
 const round = Number(opt('--round') ?? '1')
 const date = opt('--date') ?? new Date().toISOString().slice(0, 10)
-const outDir = resolve(opt('--out') ?? '.')
+const place = opt('--place')
+const outDir = resolve(opt('--out') ?? (place ? mkdtempSync(join(tmpdir(), 'freehand-render-')) : '.'))
 const tags = (opt('--images') ?? '').split(',').map((t) => t.trim()).filter(Boolean)
 if (!file || !existsSync(file) || !title || !sourceLabel || (mode !== 'proof' && mode !== 'copy') || !(round >= 1)) {
-  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]')
+  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>] [--place <drive> [--settings <file>] [--folder <path>]]')
   process.exit(2)
 }
 const m: Mode = mode
@@ -130,3 +138,8 @@ writeFileSync(join(outDir, pdfName(title, m, round, date)), bytes)
 writeFileSync(join(outDir, `${name}.md`), snapshot(md, tags))
 writeFileSync(join(outDir, `${name}.json`), JSON.stringify(record, null, 2) + '\n')
 console.log(JSON.stringify(record))
+if (place) {
+  const folders = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
+  placeRendered(join(outDir, pdfName(title, m, round, date)), name, m, folders, opt('--folder') ?? null, (l) => console.error(l))
+  if (!opt('--out')) rmSync(outDir, { recursive: true, force: true })
+}

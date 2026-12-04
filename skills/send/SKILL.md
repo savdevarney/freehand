@@ -127,8 +127,9 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
    - `--version`: short: `commit 38a4c40`, `rev AbC12dEf34`.
    - `--source-ref`: `{"kind":"git","repo":"owner/name","path":"<path>","commit":"<sha>","edits":"pull-request"}`, `{"kind":"google-doc","id":"<doc id>","revision":"<revision id>"}` or `{"kind":"file","path":"<path>"}`.
 5. **Look at two or three pages** (`pdftoppm -r 60 -png`): images present, nothing cut off, tables whole.
-6. **Upload** with the Drive connector (`create_file`, `application/pdf`, no conversion): the PDF to the proofs folder (a proof) or its copies folder (a copy); then the `.json` record and `.md` snapshot to `sent/`. A copy already on the e-ink device is rewritten in place, not replaced: upload the new PDF anywhere and ask google-doc-images for `update-file` (the old copy's ID, the upload's ID), so the e-ink device keeps the marks.
-7. **Tell the person:** the name, the page count, "sync your e-ink device". If an older round is still open, say so: both stay, applied oldest first.
+6. **On a computer with the drive synced to disk** (Google Drive for desktop, say): add `--place <the drive's folder on disk>` to step 4 (and `--folder <path>` for a copy outside the copies folder). It saves the PDF into the device's folder and the record and snapshot into `sent/`, by the script's rules, and step 7 is done. Otherwise:
+7. **Upload** with the Drive connector (`create_file`, `application/pdf`, no conversion): the PDF to the proofs folder (a proof) or its copies folder (a copy); then the `.json` record and `.md` snapshot to `sent/`. A copy already on the e-ink device is rewritten in place, not replaced: upload the new PDF anywhere and ask google-doc-images for `update-file` (the old copy's ID, the upload's ID), so the e-ink device keeps the marks.
+8. **Tell the person:** the name, the page count, "sync your e-ink device". If an older round is still open, say so: both stay, applied oldest first.
 
 ## Send a web article
 

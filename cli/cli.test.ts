@@ -87,7 +87,8 @@ test('watch: the alive file is written for the freehand script, but not on every
 })
 
 test('watch: the launch agent runs the same check every minute, with its arguments escaped', () => {
-  const plist = launchAgent(['/node', '/freehand/cli/watch.ts', '/a b', '--run', 'x && y'], '/log')
+  const plist = launchAgent(['/node', '/freehand/cli/watch.ts', '/a b', '--run', 'x && y'], '/log', '/opt/homebrew/bin:/usr/bin')
+  assert.match(plist, /<key>PATH<\/key><string>\/opt\/homebrew\/bin:\/usr\/bin<\/string>/)
   assert.match(plist, /<string>x &amp;&amp; y<\/string>/)
   assert.match(plist, /<key>StartInterval<\/key><integer>60<\/integer>/)
 })

@@ -9,8 +9,8 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { placeEntry, type Batch, type Placed, type Roots, type Store } from '../src/place.ts'
+import { basename, dirname, join, resolve } from 'node:path'
+import { placeEntry, type Batch, type PaperEntry, type Placed, type Roots, type Store } from '../src/place.ts'
 
 /** A folder on disk, as src/place.ts's Store: folders and files are paths. */
 export const diskStore: Store<string, string, Buffer> = {
@@ -20,7 +20,8 @@ export const diskStore: Store<string, string, Buffer> = {
   },
   child: (folder, name) => { mkdirSync(join(folder, name), { recursive: true }); return join(folder, name) },
   file: (folder, name) => (existsSync(join(folder, name)) ? join(folder, name) : null),
-  create: (folder, name, pdf) => { writeFileSync(join(folder, name), pdf); return join(folder, name) },
+  // 'wx': never over an existing file. A proof is always new, so one already there (marked, maybe) stays.
+  create: (folder, name, pdf) => { writeFileSync(join(folder, name), pdf, { flag: 'wx' }); return join(folder, name) },
   replace: (file, pdf) => { writeFileSync(file, pdf); return file }, // same name, so the device keeps the .mark beside it
   copy: (file, to, name) => { copyFileSync(file, join(to, name)) },
 }
@@ -59,29 +60,52 @@ export function stamp(timeZone = 'UTC', d = new Date()): string {
   return `${p.year}-${p.month}-${p.day}T${p.hour}${p.minute}`
 }
 
+/** The kept folder is made only when a marked copy needs it, as in the script. */
+const lazyRoots = (folders: LocalFolders): Roots => ({ ...folders, get kept(): string { mkdirSync(folders.kept, { recursive: true }); return folders.kept } })
+
+/** Places one entry's PDF from `dir`, and files its record (with where the PDF went) and snapshot in sent. */
+function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: Roots, log: (s: string) => void): Placed {
+  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone))
+  if (e.record && e.snapshot && e.record_name) {
+    if (e.record_name.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
+    mkdirSync(folders.sent, { recursive: true })
+    const record = { ...(JSON.parse(readFileSync(join(dir, e.record), 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId }
+    writeFileSync(join(folders.sent, `${e.record_name}.json`), JSON.stringify(record, null, 2) + '\n')
+    copyFileSync(join(dir, e.snapshot), join(folders.sent, `${e.record_name}.md`))
+  }
+  log(`placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
+  return placed
+}
+
 /**
  * Places every PDF in the batches Send to paper rendered into `out` (out/1/paper-batch.json, ...),
  * and files each record and snapshot in the sent folder, as the script does after a download.
  */
 export function placeBatches(out: string, folders: LocalFolders, log: (s: string) => void = console.log): { path: string; placed: Placed }[] {
   const done: { path: string; placed: Placed }[] = []
-  // The kept folder is made only when a marked copy needs it, as in the script.
-  const roots = { ...folders, get kept(): string { mkdirSync(folders.kept, { recursive: true }); return folders.kept } }
+  const roots = lazyRoots(folders)
   for (let n = 1; existsSync(join(out, String(n), 'paper-batch.json')); n++) {
     const dir = join(out, String(n))
     const batch = JSON.parse(readFileSync(join(dir, 'paper-batch.json'), 'utf8')) as Batch
-    for (const e of batch.entries) {
-      const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone))
-      if (e.record && e.snapshot && e.record_name) {
-        if (e.record_name.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
-        mkdirSync(folders.sent, { recursive: true })
-        const record = { ...(JSON.parse(readFileSync(join(dir, e.record), 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId }
-        writeFileSync(join(folders.sent, `${e.record_name}.json`), JSON.stringify(record, null, 2) + '\n')
-        copyFileSync(join(dir, e.snapshot), join(folders.sent, `${e.record_name}.md`))
-      }
-      log(`placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
-      done.push({ path: e.path, placed })
-    }
+    for (const e of batch.entries) done.push({ path: e.path, placed: placeAndFile(dir, e, folders, roots, log) })
   }
   return done
+}
+
+/**
+ * Places one PDF that `freehand render` made, with its record and snapshot beside it (<name>.json,
+ * <name>.md): a proof in the proofs folder; a copy in the copies folder, or in `folder` under the
+ * documents folder.
+ */
+export function placeRendered(pdf: string, recordName: string, mode: 'copy' | 'proof', folders: LocalFolders, folder: string | null = null,
+  log: (s: string) => void = console.log): Placed {
+  const under = mode === 'copy' && folder ? folder.split('/').filter(Boolean) : []
+  const setting = mode === 'proof' ? 'proofs' : folder ? 'documents' : 'copies'
+  const name = basename(pdf)
+  const e: PaperEntry = {
+    file: name, source: name, mode, name, under, folder: { path: '', id: '', setting },
+    path: [setting === 'documents' ? '' : setting, ...under, name].filter(Boolean).join('/'),
+    record: `${recordName}.json`, snapshot: `${recordName}.md`, record_name: recordName,
+  }
+  return placeAndFile(dirname(pdf), e, folders, lazyRoots(folders), log)
 }

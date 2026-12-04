@@ -30,6 +30,7 @@ export const COMMANDS: Record<string, Command> = {
   fetch: { runtime: 'python', script: 'skills/read/fetch-notebooks.py', about: 'download the notebooks that changed in Google Drive' },
   pages: { runtime: 'python', script: 'skills/read/read-pages.py', about: "notebook pages: what's new, changed and left to read, drawn for your AI" },
   marks: { runtime: 'python', script: 'skills/apply/read-marks.py', about: 'the marks on a PDF, each marked page drawn with its ink' },
+  init: { runtime: 'node', script: 'cli/init.ts', about: 'start local: write the config for watch, and send a test page' },
   'add-repo': { runtime: 'node', script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
   'check-settings': { runtime: 'node', script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },
 }
