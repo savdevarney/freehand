@@ -22,7 +22,7 @@ Sync your Supernote once before you begin, so its `Supernote` folder is in Drive
 ## 1. Install the command
 
 ```sh
-npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz
+npm install -g @savdevarney/freehand
 ```
 
 Now run:
@@ -31,12 +31,12 @@ Now run:
 freehand --version
 ```
 
-It prints `0.2.0`. Run `freehand` on its own and it lists every command it has. You will use four of them today.
+It prints `0.2.2`. Run `freehand` on its own and it lists every command it has. You will use four of them today.
 
 Freehand makes its PDFs with a browser, so install the one it uses, from the folder the command was installed into:
 
 ```sh
-cd "$(npm root -g)/freehand" && npx playwright install chromium && cd -
+cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -
 ```
 
 You do this once. It downloads a copy of Chromium for Freehand's own use, which takes a minute.

@@ -31,7 +31,7 @@ Sync your device. Proofs are in your proofs folder, copies in your copies folder
 
 ## Send a markdown file
 
-Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.
+Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.
 
 ```sh
 freehand render notes.md --mode proof --title "My notes" --source "notes.md" --version "v1" \

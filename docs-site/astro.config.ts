@@ -26,7 +26,14 @@ export default defineConfig({
       description: 'Docs for Freehand: send documents to an e-ink device as PDFs to mark up by hand, and bring the marks back.',
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/savdevarney/freehand' }],
-      head: [{ tag: 'meta', attrs: { name: 'color-scheme', content: 'light' } }],
+      head: [
+        { tag: 'meta', attrs: { name: 'color-scheme', content: 'light' } },
+        // The same card freehand.sh shows when a link is shared.
+        { tag: 'meta', attrs: { property: 'og:image', content: 'https://freehand.sh/images/og.png' } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A drawn e-ink device with a proof marked by pen, beside the freehand wordmark and the words keep your pen in the loop. freehand.sh, for Supernote, Google Docs and Claude.' } },
+      ],
       customCss: ['./src/styles/freehand.css'],
       // Black ink on white paper, like the site: no theme switch, and no script to apply one.
       components: {

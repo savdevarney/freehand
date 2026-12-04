@@ -71,6 +71,8 @@ h1 span { display: inline-block; white-space: nowrap; }   /* two lines, each kep
 .lede { font-size: clamp(22px, 2vw, 27px); max-width: 32ch; }
 .device { flex: 0 1 380px; width: 100%; max-width: 380px; height: auto; margin-inline: auto; }
 
+.today { font: 14px/1.6 var(--mono); color: var(--ink-2); max-width: 46ch; }
+.today b { color: var(--ink); font-weight: 600; }
 .doors { display: flex; flex-wrap: wrap; gap: 14px; }
 .button { display: inline-block; padding: 12px 22px; font-size: clamp(20px, 5vw, 24px); text-decoration: none; }
 .button:hover { background: #f0f0ec; color: var(--ink); }
