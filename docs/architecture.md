@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/freehand-mark-dark.svg"><img src="../brand/freehand-mark.svg" alt="Freehand" width="48"></picture>
+
 # How Freehand's pieces fit, and where it's going
 
 Freehand started as one setup: a Supernote, one Google account, one git repo of notes. This page

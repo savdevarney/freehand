@@ -1,6 +1,6 @@
 # Ask Agent
 
-Part of [Freehand](../README.md).
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/freehand-mark-small-dark.svg"><img src="../brand/freehand-mark-small.svg" alt="" width="20"></picture> Part of [Freehand](../README.md).
 
 A Supernote plugin for asking Claude from the page. Lasso a question you wrote in a
 notebook, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the

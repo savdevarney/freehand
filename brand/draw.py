@@ -1,0 +1,258 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["fonttools[woff]==4.55.3"]
+# ///
+"""
+Draws Freehand's brand files: the mark, the wordmark and the diagrams the docs show.
+
+    uv run --script brand/draw.py
+
+Everything is drawn the way the brand board says (brand/README.md): black ink on white paper,
+boxes and arrows that look drawn by hand, tone from hatching, and words in Sav Hand. GitHub shows
+an SVG as an image, which can't load a web font, so every handwritten word is turned into outlines
+here. Labels in machine type (file names, commands) stay text, in the system's monospace.
+
+The wobble is seeded, so running this again draws the same files.
+"""
+from __future__ import annotations
+
+import random
+from pathlib import Path
+
+from fontTools.pens.svgPathPen import SVGPathPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.ttLib import TTFont
+
+HERE = Path(__file__).parent
+ROOT = HERE.parent
+INK, INK2, PAPER = '#0a0a0a', '#4a4a48', '#ffffff'
+DARK_INK = '#f0f0ec'
+MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+FONTS = {w: TTFont(HERE / 'fonts' / f'SavHand-{n}.woff2') for w, n in ((400, 'Regular'), (700, 'Bold'), (900, 'Black'))}
+
+
+# ---------------------------------------------------------------------------------------------
+# Handwriting as outlines
+
+def text_width(s: str, size: float, weight: int = 400) -> float:
+    f = FONTS[weight]
+    cmap, hmtx, upm = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
+    return sum(hmtx[cmap.get(ord(c), '.notdef')][0] for c in s) * size / upm
+
+
+def fit(s: str, size: float, weight: int, room: float) -> float:
+    """The size, made smaller if the words would run past the room they have."""
+    return min(size, size * room / text_width(s, size, weight))
+
+
+def hand(s: str, x: float, y: float, size: float, weight: int = 400, anchor: str = 'start') -> str:
+    """Words in Sav Hand at baseline y, as one path."""
+    f = FONTS[weight]
+    cmap, glyphs, hmtx, upm = f.getBestCmap(), f.getGlyphSet(), f['hmtx'], f['head'].unitsPerEm
+    k = size / upm
+    if anchor == 'middle':
+        x -= text_width(s, size, weight) / 2
+    pen = SVGPathPen(glyphs, ntos=lambda v: f'{v:.1f}'.rstrip('0').rstrip('.'))  # a tenth of a pixel is plenty, and keeps the files small
+    for c in s:
+        name = cmap.get(ord(c), '.notdef')
+        glyphs[name].draw(TransformPen(pen, (k, 0, 0, -k, x, y)))
+        x += hmtx[name][0] * k
+    return f'<path d="{pen.getCommands()}" fill="{INK}"/>'
+
+
+def mono(s: str, x: float, y: float, size: float = 13, color: str = INK2, anchor: str = 'start', weight: int = 400) -> str:
+    s = s.replace('&', '&amp;').replace('<', '&lt;')
+    return f'<text x="{x}" y="{y}" font-family="{MONO}" font-size="{size}" font-weight="{weight}" fill="{color}" text-anchor="{anchor}">{s}</text>'
+
+
+# ---------------------------------------------------------------------------------------------
+# Drawn shapes
+
+def wobble(rng: random.Random, n: float = 1.4) -> float:
+    return rng.uniform(-n, n)
+
+
+def box(x: float, y: float, w: float, h: float, seed: int, stroke: float = 2.2, dashed: bool = False, fill: str = PAPER) -> str:
+    """A box drawn by hand: corners a little off, edges a little bowed."""
+    r = random.Random(seed)
+    pts = [(x + wobble(r), y + wobble(r)), (x + w + wobble(r), y + wobble(r)), (x + w + wobble(r), y + h + wobble(r)), (x + wobble(r), y + h + wobble(r))]
+    d = f'M{pts[0][0]:.1f} {pts[0][1]:.1f}'
+    for i in range(4):
+        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % 4]
+        mx, my = (x1 + x2) / 2 + wobble(r, 1.8), (y1 + y2) / 2 + wobble(r, 1.8)
+        d += f' Q{mx:.1f} {my:.1f} {x2:.1f} {y2:.1f}'
+    dash = ' stroke-dasharray="7 7"' if dashed else ''
+    return f'<path d="{d} Z" fill="{fill}" stroke="{INK}" stroke-width="{stroke}" stroke-linejoin="round"{dash}/>'
+
+
+def line(points: list[tuple[float, float]], seed: int, head: bool = False, dashed: bool = False, stroke: float = 2.4) -> str:
+    """One pen stroke through the points; an open head at the end if it's an arrow."""
+    r = random.Random(seed)
+    d = f'M{points[0][0]:.1f} {points[0][1]:.1f}'
+    for (x1, y1), (x2, y2) in zip(points, points[1:]):
+        d += f' Q{(x1 + x2) / 2 + wobble(r, 1.2):.1f} {(y1 + y2) / 2 + wobble(r, 1.2):.1f} {x2:.1f} {y2:.1f}'
+    dash = ' stroke-dasharray="7 7"' if dashed else ''
+    out = f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"{dash}/>'
+    if head:
+        (x1, y1), (x2, y2) = points[-2], points[-1]
+        dx, dy = x2 - x1, y2 - y1
+        n = (dx * dx + dy * dy) ** 0.5 or 1
+        ux, uy = dx / n, dy / n
+        a = (x2 - 13 * ux - 7 * uy, y2 - 13 * uy + 7 * ux)
+        b = (x2 - 13 * ux + 7 * uy, y2 - 13 * uy - 7 * ux)
+        out += f'<path d="M{a[0]:.1f} {a[1]:.1f} L{x2:.1f} {y2:.1f} L{b[0]:.1f} {b[1]:.1f}" fill="none" stroke="{INK}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"/>'
+    return out
+
+
+HATCH = (f'<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+         f'<line x1="0" y1="0" x2="0" y2="7" stroke="{INK}" stroke-width="1.8"/></pattern>')
+
+
+def card(x: float, y: float, w: float, h: float, lines: list[tuple[str, float, int]], seed: int, **kw) -> str:
+    """A drawn box with handwritten lines centred in it: (words, size, weight) each."""
+    gap = 6
+    lines = [(t, fit(t, s, wt, w - 28), wt) for t, s, wt in lines]
+    heights = [s * 1.05 for _, s, _ in lines]
+    top = y + (h - sum(heights) - gap * (len(lines) - 1)) / 2
+    out = box(x, y, w, h, seed, **kw)
+    for (words, size, weight), lh in zip(lines, heights):
+        top += lh
+        out += hand(words, x + w / 2, top - size * 0.22, size, weight, 'middle')
+        top += gap
+    return out
+
+
+def paper_card(x: float, y: float, w: float, h: float, lines: list[tuple[str, float, int]], seed: int) -> str:
+    """The device, or paper: a hatched box with its words on a white label."""
+    out = box(x, y, w, h, seed, stroke=3, fill='url(#hatch)')
+    lw = max(text_width(t, s, wt) for t, s, wt in lines) + 28
+    lh = sum(s * 1.05 for _, s, _ in lines) + 6 * (len(lines) - 1) + 20
+    return out + card(x + (w - lw) / 2, y + (h - lh) / 2, lw, lh, lines, seed + 1, stroke=2)
+
+
+def svg(w: int, h: int, body: str, title: str) -> str:
+    """A sheet of paper: white, so it reads in GitHub's dark mode too."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{title}">'
+            f'<title>{title}</title><defs>{HATCH}</defs>'
+            f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{PAPER}" stroke="#d8d8d4" stroke-width="2"/>{body}</svg>\n')
+
+
+# ---------------------------------------------------------------------------------------------
+# The mark: A, the proof. A dog-eared page with a proofreader's caret.
+
+MARK_BODY = (
+    f'<path d="M27 13 L79 14 L97 33 L96 107 L28 106 Z" fill="{PAPER}" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>'
+    f'<path d="M79 14 L80 33 L97 33 Z" fill="url(#hatch-mark)" stroke="{INK}" stroke-width="3.5" stroke-linejoin="round"/>'
+    f'<path d="M40 52 L84 51 M40 67 L60 67 M72 67 L84 66 M40 83 L80 82" stroke="{INK}" stroke-width="3.5" stroke-linecap="round"/>'
+    f'<path d="M60 78 L66 66 L72 78" fill="none" stroke="{INK}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>'
+)
+MARK_HATCH = (f'<pattern id="hatch-mark" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+              f'<line x1="0" y1="0" x2="0" y2="6" stroke="{INK}" stroke-width="1.6"/></pattern>')
+# Small sizes drop the lines: the page and the caret are what still read at 16px.
+MARK_SMALL = (f'<path d="M27 13 L79 14 L97 33 L96 107 L28 106 Z" fill="{PAPER}" stroke="{INK}" stroke-width="9" stroke-linejoin="round"/>'
+              f'<path d="M48 84 L62 56 L76 84" fill="none" stroke="{INK}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+def mark() -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title><defs>{MARK_HATCH}</defs>{MARK_BODY}</svg>\n'
+
+
+def mark_small() -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Freehand"><title>Freehand</title>{MARK_SMALL}</svg>\n'
+
+
+def wordmark() -> str:
+    """The mark and "freehand" in Sav Hand, with the underline that loops back."""
+    size = 96
+    tw = text_width('freehand', size, 900)
+    w, h = int(150 + tw + 40), 150
+    swash = (f'<path d="M150 124 C 250 132, {150 + tw * 0.6:.0f} 114, {150 + tw - 40:.0f} 121 C {150 + tw:.0f} 123, {150 + tw + 22:.0f} 114, {150 + tw + 14:.0f} 107 '
+             f'C {150 + tw + 6:.0f} 100, {150 + tw - 18:.0f} 110, {150 + tw - 8:.0f} 127" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="freehand">'
+            f'<title>freehand</title><defs>{MARK_HATCH}</defs><g transform="translate(6 12) scale(1.05)">{MARK_BODY}</g>'
+            f'{hand("freehand", 150, 100, size, 900)}{swash}</svg>\n')
+
+
+# ---------------------------------------------------------------------------------------------
+# The loop: the README's "how it fits together"
+
+def loop() -> str:
+    b = hand('the loop', 64, 96, 60, 900)
+    b += mono('out to paper, the pen comes back, your AI hands it back as edits and notes', 64, 132, 15)
+    # what you send, joined into one line into freehand
+    for i, (y, words) in enumerate(((200, 'a Google Doc'), (320, 'a markdown file'), (440, 'a web article'))):
+        b += card(64, y, 240, 72, [(words, 26, 400)], 10 + i)
+        if y != 320:
+            b += line([(304, y + 36), (368, y + 36)], 20 + i)
+    b += line([(368, 236), (368, 476)], 30)
+    b += line([(304, 356), (430, 356)], 31, head=True)
+    b += card(432, 296, 280, 120, [('freehand', 36, 900), ('lays it out for a pen', 22, 400)], 40, stroke=3)
+    b += line([(712, 356), (877, 356)], 41, head=True)
+    b += hand('a PDF', 796, 340, 20, 700, 'middle') + mono('via your sync app', 796, 380, 11, anchor='middle')
+    b += paper_card(880, 266, 230, 180, [('your e-ink device', 22, 700), ('read, mark, write', 20, 400)], 50)
+    b += line([(1110, 356), (1180, 356)], 51, dashed=True)
+    b += card(1180, 316, 200, 80, [('Ask Agent', 22, 700), ('ask from the page', 19, 400)], 52, dashed=True)
+    # back: pages and marks to your AI, then edits back into the source
+    b += line([(995, 446), (995, 660), (715, 660)], 60, head=True)
+    b += hand('pages and marks,', 1010, 548, 20) + hand('when you sync', 1010, 572, 20)
+    b += card(432, 600, 280, 120, [('your AI', 30, 700), ('reads the pen, links', 21, 400), ('what you know', 21, 400)], 61)
+    b += line([(432, 660), (307, 660)], 62, head=True)
+    b += hand('hands', 368, 632, 18, 400, 'middle') + hand('it back', 368, 650, 18, 400, 'middle')
+    b += card(64, 600, 240, 120, [('back in the source', 25, 700), ('edits, notes, drafts', 21, 400)], 63)
+    b += line([(184, 600), (184, 516)], 64, head=True, dashed=True)
+    b += hand('and round again', 198, 564, 18)
+    b += mono('Start on your computer: freehand init, then freehand watch. Add the freehand script to keep it running with the laptop shut.', 64, 800, 14)
+    return svg(1440, 850, b, 'The Freehand loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF; '
+               'pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.')
+
+
+# ---------------------------------------------------------------------------------------------
+# Where things plug in: docs/extending.md
+
+SEAMS = [
+    ('a device', 'reMarkable, Boox, Kindle Scribe', ['src/core.ts PAGE · src/watch.ts', 'cli/init.ts DEVICES · skills/read, apply']),
+    ('a way in', 'Notion, Word, EPUB, email', ['skills/convert/ · skills/send/clip.ts']),
+    ('a page', 'your own layout, a book, slides', ["renderers: in a repo's paper.yml"]),
+    ('a place', 'Dropbox, OneDrive, iCloud, USB', ['src/place.ts Store · cli/place.ts']),
+    ('a trigger', 'file events, webhooks, a shortcut', ['cli/watcher.ts Source, Action']),
+    ('a way back', 'Obsidian, Notion, another agent', ['skills/apply/ · skills/read/']),
+]
+
+
+def seams() -> str:
+    b = hand('where things plug in', 64, 96, 60, 900)
+    b += mono('add a piece at one seam; the loop in the middle never changes', 64, 132, 15)
+    rows = (200, 430, 660)
+    for side, x, bus, edge in (('left', 64, 492, 424), ('right', 1016, 948, 1016)):
+        for i, y in enumerate(rows):
+            title, examples, files = SEAMS[i if side == 'left' else i + 3]
+            seed = 100 + i + (10 if side == 'right' else 0)
+            b += box(x, y, 360, 170, seed, stroke=3 if title == 'a device' else 2.2)
+            b += hand(title, x + 22, y + 50, 32, 700) + hand(examples, x + 22, y + 88, fit(examples, 21, 400, 316))
+            for j, f in enumerate(files):
+                b += mono(f, x + 22, y + 122 + j * 18, 12.5)
+            b += line([(edge, y + 85), (bus, y + 85)] if side == 'left' else [(bus, y + 85), (edge, y + 85)], seed + 50)
+        b += line([(bus, 285), (bus, 745)], 160 + x)
+    b += line([(492, 515), (557, 515)], 170, head=True)
+    b += line([(948, 515), (883, 515)], 171, head=True)
+    b += paper_card(560, 435, 320, 160, [('the loop', 34, 900), ('out to paper and back', 20, 400)], 180)
+    b += mono('↑ first big piece: one device profile', 64, 394, 12.5, INK, weight=700)
+    b += mono('Each seam is a small interface or a file contract, with tests beside it. The map, the rules and the open work: docs/extending.md', 64, 900, 14)
+    return svg(1440, 950, b, 'Where things plug in: a device, a way in, a page, a place, a trigger and a way back, each a seam around the loop, which stays the same.')
+
+
+if __name__ == '__main__':
+    out = {
+        HERE / 'freehand-mark.svg': mark(),
+        HERE / 'freehand-mark-small.svg': mark_small(),
+        HERE / 'freehand-wordmark.svg': wordmark(),
+        ROOT / 'docs' / 'images' / 'loop.svg': loop(),
+        ROOT / 'docs' / 'images' / 'seams.svg': seams(),
+    }
+    # GitHub's dark theme: the same drawing in light ink with no paper, for a <picture> source.
+    # The diagrams keep their white sheet, so they read the same in both.
+    for name in ('freehand-mark', 'freehand-mark-small', 'freehand-wordmark'):
+        out[HERE / f'{name}-dark.svg'] = out[HERE / f'{name}.svg'].replace(f'fill="{PAPER}"', 'fill="none"').replace(INK, DARK_INK)
+    for path, text in out.items():
+        path.write_text(text)
+        print(f'{path.relative_to(ROOT)}  {len(text) // 1024} KB')

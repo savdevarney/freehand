@@ -1,8 +1,12 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/freehand-mark-dark.svg"><img src="../brand/freehand-mark.svg" alt="Freehand" width="48"></picture>
+
 # Extending Freehand: more devices, formats and places
 
 Freehand is one loop: **words go out to paper, the pen comes back, and an AI hands it back as edits
 and notes.** Everything that differs between one person's setup and another's sits at a few seams.
 To support something new, you add a piece at one seam and leave the loop alone.
+
+![Where things plug in: a device, a way in and a page on one side; a place, a trigger and a way back on the other; the loop in the middle stays the same.](images/seams.svg)
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|

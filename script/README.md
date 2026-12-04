@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="../brand/freehand-mark-dark.svg"><img src="../brand/freehand-mark.svg" alt="Freehand" width="48"></picture>
+
 # The freehand script
 
 The one thing everyone installs: an Apps Script in your Google account that runs as you.
