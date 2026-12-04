@@ -68,13 +68,13 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 | Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
 | Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
 
-**The `freehand` command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
+**The `freehand` command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.1/freehand-0.2.1.tgz`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
 
 ## Start local (about 10 minutes)
 
 The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, [uv](https://docs.astral.sh/uv/) to read pages, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
 
-1. **Install the command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`
+1. **Install the command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.1/freehand-0.2.1.tgz`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
 3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
 4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).

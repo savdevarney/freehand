@@ -43,11 +43,11 @@ concurrency:
 
 jobs:
   send:
-    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.2.0
+    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.2.1
     # Named one by one: `secrets: inherit` only reaches a workflow in the same account or
     # organization, and Freehand's lives in another.
     secrets:
       FREEHAND_TOKEN: ${{ secrets.FREEHAND_TOKEN }}
     with:
-      freehand-ref: v0.2.0
+      freehand-ref: v0.2.1
       time-zone: ${{ vars.FREEHAND_TIME_ZONE || 'UTC' }}
