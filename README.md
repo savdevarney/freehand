@@ -1,4 +1,9 @@
-# Freehand
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/freehand-wordmark-dark.svg">
+    <img src="brand/freehand-wordmark.svg" alt="Freehand" width="320">
+  </picture>
+</h1>
 
 Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts.
 
@@ -9,6 +14,11 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
 **Right now it works only with a Supernote.** That's the device it's built and used daily with, syncing through Google Drive, and the only one tested. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices, sync apps and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
+
+![The loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF. Pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.](docs/images/loop.svg)
+
+<details>
+<summary>The same loop, with the pieces that do each step</summary>
 
 ```
   Google Doc ──(tag it, click Send in the Doc, or ask your AI)──┐
@@ -26,6 +36,8 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
                                                                 ▼
                                  your AI reads them (freehand-read) and applies proofs (freehand-apply)
 ```
+
+</details>
 
 | Piece | What it is | Status |
 |---|---|---|
@@ -137,6 +149,8 @@ skills/                 the skills your AI uses, one folder each:
   google-doc-images/    optional glue for images in Docs: SKILL.md, README.md, apps-script/
 docs/connectors.md      what the tools can and can't do, with test dates
 docs/architecture.md    how the pieces fit, where each can run, and what's next
+docs/extending.md       where new devices, formats and places plug in; docs/images/ holds its diagrams
+brand/                  the mark, the wordmark, Sav Hand, and draw.py, which draws them and the diagrams
 .github/workflows/      check; release (tags); the shared workflows: send-to-paper, read-notebooks, deploy-script
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
 ```

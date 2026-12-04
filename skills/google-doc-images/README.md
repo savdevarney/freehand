@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="../../brand/freehand-mark-dark.svg"><img src="../../brand/freehand-mark.svg" alt="Freehand" width="48"></picture>
+
 # google-doc-images
 
 Place, replace and tag images in Google Docs, as you.

@@ -1,3 +1,5 @@
+<picture><source media="(prefers-color-scheme: dark)" srcset="brand/freehand-mark-dark.svg"><img src="brand/freehand-mark.svg" alt="Freehand" width="48"></picture>
+
 # Contributing to Freehand
 
 Thank you for wanting to. Freehand is small on purpose: one loop, out to paper and back, with a few
