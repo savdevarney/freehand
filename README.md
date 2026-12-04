@@ -35,7 +35,7 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
 | [`ask-agent/`](ask-agent/) **Ask Agent** | A Supernote plugin: lasso your writing or select text in a PDF, tap ✦ Ask, and talk it through with Claude in a panel beside the page, through the Claude API or your own Claude agent. Has its own README and build. | built, in daily use |
 | [`skills/google-doc-images/`](skills/google-doc-images/) (glue) | Places, replaces and tags images in Google Docs as you, because images inserted through Google's APIs show broken. Optional; useful on its own. | built |
 | [`docs/connectors.md`](docs/connectors.md) | What Google's connectors, Apps Script and the e-ink device can and can't do, each with the date it was last tested. The skills link here instead of repeating it. | kept current |
-| [`cli/`](cli/) **freehand** (command) | One command for everything that runs on your computer or in CI: `freehand render`, `clip`, `paper`, `marks`, `pages`, `fetch`, `add-repo`, `check-settings`, and `freehand watch`, the watcher for a laptop: it reads the folders Google Drive for desktop syncs, and with a repo's `paper.yml` saying `placed_by: local` it sends to paper too, with no GitHub at all. `npm link` puts it on your path. How the pieces fit and what's next: [`docs/architecture.md`](docs/architecture.md). | built |
+| [`cli/`](cli/) **freehand** (command) | One command for everything that runs on your computer or in CI: `freehand render`, `clip`, `paper`, `marks`, `pages`, `fetch`, `add-repo`, `check-settings`, `freehand init`, and `freehand watch`, the watcher for a laptop: it reads the folders Google Drive for desktop syncs, and with a repo's `paper.yml` saying `placed_by: local` it sends to paper too, with no GitHub at all. `npm link` puts it on your path. How the pieces fit and what's next: [`docs/architecture.md`](docs/architecture.md). | built |
 | [`src/core.ts`](src/core.ts) | The rules every part shares (names and rounds, the footer, the page, the Done page, the record, the tag line), as pure functions that run unchanged in Apps Script and in Node. | built |
 | [`skills/setup/`](skills/setup/) **freehand-setup** (skill) | Asks a few questions, finds or makes the Drive folders, writes and checks your settings (`check-settings.ts`), links the skills, gives you a short timed list of the steps only you can do, and proves the install works end to end. Also checks an existing install. | built |
 | [`skills/adapt/`](skills/adapt/) **freehand-adapt** (skill) | For your fork: where each choice lives (the page, the e-ink device's files, your notes system, your marks, your sources), what every part relies on and must not break, and how to test a change on your real device. | built |
@@ -50,13 +50,24 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 |---|---|---|
 | Google Docs on your e-ink device, from a panel in the Doc or a tag | the freehand script ([script/README.md](script/README.md)) | a Google account: paste the release's `freehand-Code.js`, or install it from a repo of yours ([`script/install.example.yml`](script/install.example.yml)) |
 | A markdown file or a web article as a PDF to mark up | `freehand render`, `freehand clip` | Node 22.18+ |
-| A repo's docs on the device on every push | Send to paper ([`skills/send/paper.example.yml`](skills/send/paper.example.yml)) | the freehand script, and a GitHub token for it |
+| A repo's docs on the device on every commit | `freehand watch` with `placed_by: local` ([Start local](#start-local-about-10-minutes)), or Send to paper in CI ([`skills/send/paper.example.yml`](skills/send/paper.example.yml)) | nothing more on your computer; in CI, the freehand script and a GitHub token for it |
 | Notebook pages and marks back, ready for your AI | `freehand pages`, `freehand marks`, and the freehand-read and freehand-apply skills | [uv](https://docs.astral.sh/uv/) (or Python 3.10+ with the requirements files) |
 | New pages noticed as soon as you sync | `freehand watch` on your computer, or the script's watcher | either; both together hand off to each other |
 | Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
 | Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
 
 **The `freehand` command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
+
+## Start local (about 10 minutes)
+
+The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, [uv](https://docs.astral.sh/uv/) to read pages, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
+
+1. **Install the command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`
+2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
+3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
+4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled.
+
+It stops while the computer is off. To keep sending and reading with the laptop shut, install everything below. A repo moves to CI by changing `placed_by: local` back to `workflow`.
 
 ## Install everything (about 20 minutes)
 

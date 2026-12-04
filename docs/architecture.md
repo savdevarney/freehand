@@ -48,7 +48,7 @@ only when there's a reason: reading notebooks on the device itself (Ask Agent), 
 | Piece | What's in it | Status |
 |---|---|---|
 | **`src/`**, the shared rules | `core.ts`: names, rounds, the page, the record, the tag line. `watch.ts`: the watcher's rules. Pure functions that run unchanged in Apps Script and in Node. | built |
-| **`freehand` CLI** (`cli/`) | One command over the existing scripts: `render`, `clip`, `paper`, `watch`, `fetch`, `pages`, `marks`, `add-repo`, `check-settings`. Each passes your arguments straight through. | built (this page's first step) |
+| **`freehand` CLI** (`cli/`) | One command over the existing scripts: `render`, `clip`, `paper`, `watch`, `init`, `fetch`, `pages`, `marks`, `add-repo`, `check-settings`. Each passes your arguments straight through. `init` writes the config for `watch` and sends a test page. | built (this page's first step) |
 | **`freehand watch`** | The watcher on your computer (below). | built |
 | **The freehand script** (`script/`) | Doc sending, the panel, the inbox, the watcher, and placing what Send to paper renders. | built |
 | **Send to paper** (`.github/workflows/send-to-paper.yml`) | A repo's `paper.yml` goes to the device on every push, with no computer on. | built |

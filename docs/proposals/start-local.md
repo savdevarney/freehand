@@ -1,7 +1,6 @@
 # Start local: `freehand watch` running the whole loop
 
-A proposal. Status: agreed (2026-12-04). Steps 1 to 3 and `freehand watch --status` are built;
-`freehand init`, `freehand render --place` and the README's install path are next.
+A proposal. Status: agreed (2026-12-04), and built: every step below.
 
 ## The idea
 
@@ -133,11 +132,11 @@ Apps Script or GitHub settings.**
    as separate steps with `then:`. Built (`cli/config.ts`, `cli/steps.ts`).
 2. **Placing from the CLI.** The placement rules move into `src/`, and Drive and disk each get a
    store behind one interface. Then `freehand paper --place`, `placed_by: local`, and
-   `freehand render --place`. Built, except `render --place` (`src/place.ts`, `cli/place.ts`).
+   `freehand render --place`. Built (`src/place.ts`, `cli/place.ts`).
 3. **Sending from watch.** Repos in the config are sent on every commit. Built.
-4. **`freehand init`** and **`freehand watch --status`**. `--status` is built.
+4. **`freehand init`** and **`freehand watch --status`**. Built (`cli/init.ts`).
 5. **The docs.** "Start local in ten minutes" becomes the README's first install path. The hosted
-   pieces become "keep it running with the laptop off".
+   pieces become "keep it running with the laptop off". Built.
 
 ## Open questions
 
