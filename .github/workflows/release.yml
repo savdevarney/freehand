@@ -1,0 +1,50 @@
+# Publishes a Freehand release: every piece, built and checked, attached to a GitHub release, so
+# people install a version instead of following main.
+#
+#   freehand-<version>.tgz          the freehand command: npm install -g <this file's download URL>
+#   freehand-Code.js                the freehand Apps Script, to paste (or deploy-script.yml pushes it)
+#   freehand-appsscript.json        its manifest
+#   google-doc-images-Code.gs       the optional google-doc-images script, and its manifest
+#   google-doc-images-appsscript.json
+#
+# The shared workflows (send-to-paper.yml, read-notebooks.yml, deploy-script.yml) are used at the
+# same tag: uses: savdevarney/freehand/.github/workflows/<file>@v<version>.
+#
+# Release by pushing a tag that matches "version" in package.json:
+#   git tag v0.2.0 && git push origin v0.2.0
+# (Ask Agent has its own releases: ask-agent-release.yml.)
+name: release
+on:
+  push:
+    tags: ['v[0-9]*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: The tag matches package.json
+        run: |
+          version="$(jq -r .version package.json)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in package.json"
+            exit 1
+          fi
+      - run: npm ci && npm run check
+      - name: Build the pieces
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          npm pack --pack-destination "$RUNNER_TEMP/release"
+          cp script/dist/Code.js "$RUNNER_TEMP/release/freehand-Code.js"
+          cp script/dist/appsscript.json "$RUNNER_TEMP/release/freehand-appsscript.json"
+          cp skills/google-doc-images/apps-script/Code.gs "$RUNNER_TEMP/release/google-doc-images-Code.gs"
+          cp skills/google-doc-images/apps-script/appsscript.json "$RUNNER_TEMP/release/google-doc-images-appsscript.json"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/release/* --title "Freehand $GITHUB_REF_NAME" --generate-notes

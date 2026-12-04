@@ -31,7 +31,7 @@ To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 i
 
 Then tag a Doc: in Drive, open its Details and add the line `freehand: proof` to its description. Within five minutes (or run `scanNow`) the proof is in your e-ink device's proofs folder and the line says `freehand: proof 1 sent <date>`.
 
-**Keeping it current:** after an update, paste `dist/Code.js` again (and `dist/appsscript.json` when it changed). Or `npm run scripts:push` with [clasp](https://github.com/google/clasp), or the deploy-on-push workflow (the main [README](../README.md), "Keeping the scripts current"). Your script properties, triggers and the panel's install stay.
+**Keeping it current:** paste a newer release's `freehand-Code.js` (and `freehand-appsscript.json` when it changed). Or install from a repo of yours with [`install.example.yml`](install.example.yml), or `npm run scripts:push` with [clasp](https://github.com/google/clasp) from a clone (the main [README](../README.md), "Keeping the scripts current"). Your script properties, triggers and the panel's install stay.
 
 ## Good to know
 

@@ -108,7 +108,7 @@ So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git 
 3. **Check, with the inbox:** drop `{"op": "paper"}` into `freehand/inbox/` and read `paper.done.json` a minute later. Each repo says `ok`, or what's wrong:
    - `no token for <owner>`: the one step that needs the person. A fine-grained token belongs to one owner (a user or an organization), so each owner needs its own: github.com/settings/personal-access-tokens, Generate new token, **Resource owner** `<owner>`, **Only select repositories** (the ones added) or All repositories, **Repository permissions: Actions, Read and write**, a year's expiry. Then in the script's Project Settings, Script properties: `GITHUB_TOKEN_<OWNER>` (the owner upper-cased, other characters as `_`: `my-org` is `GITHUB_TOKEN_MY_ORG`); `GITHUB_TOKEN` covers any owner without its own. If a token for that owner exists but lists only some repos, they **edit** it (its page, Repository access) and add the new ones: the token's value doesn't change, so nothing else needs setting.
    - `listing artifacts: GitHub says 404` (or 403): the token can't see that repo, or lacks Actions read. Same page, edit the token.
-   - No answer at all, or `op` unknown: the script predates multi-repo paper. Push Freehand's script (`npm run scripts:push`, or the deploy workflow) and check again.
+   - No answer at all, or `op` unknown: the script predates multi-repo paper. Install a newer Freehand release (paste its `freehand-Code.js`, or bump the version in their `install-freehand.yml`) and check again.
 4. **Tell them** which repos are ready, and that sending is now an edit to `paper.yml` and a push.
 
 ## Checking an existing install

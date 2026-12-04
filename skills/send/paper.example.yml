@@ -20,9 +20,9 @@
 # Drive folders come from your freehand/settings.json, so paper.yml needs no Drive IDs: copies go to
 # its copies folder (or a `folder:` under its documents folder), proofs to its proofs folder.
 #
-# A fork of Freehand: change the uses: line below to your fork, and add `freehand-repo` (and
-# `freehand-ref`, if not main) under with:, so the workflow and the scripts it runs come from the
-# same place.
+# A version of Freehand: the uses: line and freehand-ref below name the same release, so the workflow
+# and the scripts it runs match. To move to a newer one (github.com/savdevarney/freehand/releases),
+# change both. Changing Freehand itself? Point both at your fork (and add freehand-repo).
 name: Send to paper
 
 on:
@@ -43,7 +43,8 @@ concurrency:
 
 jobs:
   send:
-    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@main
+    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.2.0
     secrets: inherit
     with:
+      freehand-ref: v0.2.0
       time-zone: ${{ vars.FREEHAND_TIME_ZONE || 'UTC' }}

@@ -1,0 +1,31 @@
+# Install Freehand: keeps the freehand Apps Script in your Google account at the version below.
+# Copy this into a repo of yours (a private one: it holds a login to your Google account) as
+# .github/workflows/install-freehand.yml. To move to a newer Freehand, change the version in both
+# places below and push; it installs it. Releases: github.com/savdevarney/freehand/releases
+#
+# Settings (that repo: Settings, Secrets and variables, Actions):
+#   secrets   CLASPRC_JSON                 ~/.clasprc.json after `npx clasp login` on your computer, as
+#                                          the Google account the scripts run as (treat it like a password)
+#             FREEHAND_SCRIPT_ID           the freehand script's ID (Apps Script editor, Project Settings)
+#             GOOGLE_DOC_IMAGES_SCRIPT_ID  optional: the google-doc-images script's ID
+#   variable  SCRIPT_TIME_ZONE             optional: your time zone, for example Europe/Paris (default UTC)
+# One-time, in that Google account: turn on the Apps Script API at script.google.com/home/usersettings.
+# First install, with no scripts yet: make them once from a clone (npm run scripts:create), or paste
+# the release's files (script/README.md), then add their IDs here.
+#
+# Prefer to paste? Download freehand-Code.js and freehand-appsscript.json from the release instead.
+name: Install Freehand
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/install-freehand.yml"]
+  workflow_dispatch:
+
+jobs:
+  install:
+    uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.2.0
+    secrets: inherit
+    with:
+      version: v0.2.0
+      time-zone: ${{ vars.SCRIPT_TIME_ZONE || 'UTC' }}

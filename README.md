@@ -42,7 +42,23 @@ Pen first, AI second. Freehand keeps handwriting inside your AI workflow: you re
 | [`skills/read/`](skills/read/) **freehand-read** (skill) | Reads handwritten notebook pages: `read-pages.py` tracks every page (new, changed, read, filed) in a small state folder with nothing about what pages say, and draws the ones waiting into a scratch folder; your AI transcribes them in your words and files them into whatever notes system you use. | built |
 | [`skills/apply/`](skills/apply/) **freehand-apply** (skill) | Reads the marks on a finished proof and applies them to the source (a Doc, a repo through a pull request, or a file); turns a reading copy's marks into notes. `read-marks.py` puts each marked page back together, the PDF's page under the ink, and `marks.md` is the guide to reading marks. | built |
 
-## Install (about 20 minutes)
+## Use one piece, or all of them
+
+Every piece works on its own. Take what you need; nothing here asks you to fork the repo. Releases carry each piece built: [github.com/savdevarney/freehand/releases](https://github.com/savdevarney/freehand/releases).
+
+| You want | Use | You need |
+|---|---|---|
+| Google Docs on your e-ink device, from a panel in the Doc or a tag | the freehand script ([script/README.md](script/README.md)) | a Google account: paste the release's `freehand-Code.js`, or install it from a repo of yours ([`script/install.example.yml`](script/install.example.yml)) |
+| A markdown file or a web article as a PDF to mark up | `freehand render`, `freehand clip` | Node 22.18+ |
+| A repo's docs on the device on every push | Send to paper ([`skills/send/paper.example.yml`](skills/send/paper.example.yml)) | the freehand script, and a GitHub token for it |
+| Notebook pages and marks back, ready for your AI | `freehand pages`, `freehand marks`, and the freehand-read and freehand-apply skills | [uv](https://docs.astral.sh/uv/) (or Python 3.10+ with the requirements files) |
+| New pages noticed as soon as you sync | `freehand watch` on your computer, or the script's watcher | either; both together hand off to each other |
+| Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
+| Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
+
+**The `freehand` command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
+
+## Install everything (about 20 minutes)
 
 You need a Google account your e-ink device syncs to (Google Drive), Node 22.18 or later (and Python 3.10 or later to read pages and marks), and an AI agent that uses [Agent Skills](https://agentskills.io) (Claude Code, for example).
 
@@ -57,7 +73,7 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
 3. **Install the freehand script** in the Google account that can edit those folders. Pick one:
    - **Paste** (no tools): [script/README.md](script/README.md), "Install". Paste `script/dist/Code.js` and `script/dist/appsscript.json`.
    - **clasp:** turn on the Apps Script API at [script.google.com/home/usersettings](https://script.google.com/home/usersettings), then `npx clasp login` and `npm run scripts:create`.
-   - **Deploy on push:** fork this repo and add the secrets in [`.github/workflows/deploy-scripts.yml`](.github/workflows/deploy-scripts.yml); every push to main updates your script.
+   - **From a repo of yours:** copy [`script/install.example.yml`](script/install.example.yml) into a private repo and add the secrets it lists; it installs the release it names, and moving to a newer one is a one-line change.
 
    Then, in the script editor: Project Settings, Script properties, add `FREEHAND_FOLDER_ID` (your `freehand` folder's ID), and run `setup`, allowing access when Google asks.
 4. **Turn on the panel in Docs:** in the script editor, Deploy, Test deployments, Google Workspace Add-on, **Install**. Open any Google Doc: Freehand is in the side panel on the right.
@@ -88,7 +104,7 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
 
 ## Keeping the scripts current
 
-Apps Script lives in Google, not in git. Three ways to update it after a pull: paste `script/dist/Code.js` again; run `npm run scripts:push`; or let `deploy-scripts.yml` push on every commit to main. Updates replace the code only: your script properties, triggers and the panel's install stay.
+Apps Script lives in Google, not in git. To move to a newer release: paste its `freehand-Code.js` again; or change the version in your `install-freehand.yml` ([`script/install.example.yml`](script/install.example.yml)) and push; or, from a clone, `npm run scripts:push`. Updates replace the code only: your script properties, triggers and the panel's install stay. Freehand's own repo deploys nobody's script, its maintainer's included: everyone installs a release the same way.
 
 ## Working on Freehand
 
@@ -110,8 +126,8 @@ skills/                 the skills your AI uses, one folder each:
   google-doc-images/    optional glue for images in Docs: SKILL.md, README.md, apps-script/
 docs/connectors.md      what the tools can and can't do, with test dates
 docs/architecture.md    how the pieces fit, where each can run, and what's next
+.github/workflows/      check; release (tags); the shared workflows: send-to-paper, read-notebooks, deploy-script
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
-.github/workflows/      check on every push; deploy the scripts on main (optional)
 ```
 
 ## Make it yours

@@ -1,0 +1,62 @@
+# Installs the freehand Apps Script (and, if you use it, google-doc-images) into your Google account
+# with clasp, at the Freehand version you name. Your own repo calls this: copy
+# script/install.example.yml into it as .github/workflows/install-freehand.yml. Freehand's repo
+# deploys nobody's scripts; everyone, its maintainer included, installs a version this way or by
+# pasting the release's files.
+#
+# Pushing replaces the code and manifest only: script properties, triggers and the panel's test
+# install stay. One-time, in the Google account: turn on the Apps Script API at
+# script.google.com/home/usersettings.
+name: deploy script
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The Freehand version to install, for example v0.2.0: keep it the same as the uses: line's @ref"
+        type: string
+        required: true
+      time-zone:
+        description: "The scripts' own time zone (dates what they send when settings.json has no timeZone)"
+        type: string
+        default: UTC
+      freehand-repo:
+        description: "Where Freehand comes from: change it with the uses: line for a fork"
+        type: string
+        default: savdevarney/freehand
+    secrets:
+      CLASPRC_JSON:
+        description: "~/.clasprc.json after `npx clasp login` as the account the scripts run as: treat it like a password"
+        required: true
+      FREEHAND_SCRIPT_ID:
+        required: true
+      GOOGLE_DOC_IMAGES_SCRIPT_ID:
+        required: false
+      FREEHAND_TOKEN:
+        description: "Only while Freehand (or your fork) is private: a token that can read it"
+        required: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get Freehand ${{ inputs.version }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.freehand-repo }}
+          ref: ${{ inputs.version }}
+          token: ${{ secrets.FREEHAND_TOKEN || github.token }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --silent
+      - name: Push the scripts
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
+          GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
+          SCRIPT_TIME_ZONE: ${{ inputs.time-zone }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > "$RUNNER_TEMP/clasprc.json"
+          trap 'rm -f "$RUNNER_TEMP/clasprc.json"' EXIT
+          node tools/deploy-scripts.ts --auth "$RUNNER_TEMP/clasprc.json"

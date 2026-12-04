@@ -5,7 +5,7 @@
  *   npx clasp login                          once, on your computer (opens a browser)
  *   node tools/deploy-scripts.ts --create    first time: makes the projects in your account, then pushes
  *   node tools/deploy-scripts.ts             later: pushes the current code (npm run scripts:push)
- *   node tools/deploy-scripts.ts --auth <file>   in CI, with a saved ~/.clasprc.json (deploy-scripts.yml)
+ *   node tools/deploy-scripts.ts --auth <file>   in CI, with a saved ~/.clasprc.json (.github/workflows/deploy-script.yml)
  *
  * A script's ID comes from its environment variable (CI) or from the .clasp.json that --create
  * wrote beside it (your computer; gitignored). A script with neither is skipped, so google-doc-images

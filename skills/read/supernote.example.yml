@@ -25,9 +25,9 @@
 #              secret    FREEHAND_TOKEN, a fine-grained token that can read its contents; and in
 #              Freehand's Settings, Actions, General, Access, let your repos use its workflows.
 #
-# A fork of Freehand: change the uses: line below to your fork, and add `freehand-repo` (and
-# `freehand-ref`, if not main) under with:, so the workflow and the scripts it runs come from the
-# same place. To hold an exact version, use a tag or commit after the @ in both.
+# A version of Freehand: the uses: line and freehand-ref below name the same release, so the workflow
+# and the scripts it runs match. To move to a newer one (github.com/savdevarney/freehand/releases),
+# change both. Changing Freehand itself? Point both at your fork (and add freehand-repo).
 #
 # Privacy: page pictures exist only on the runner, for the length of the run. What Claude writes is
 # committed to this repo in plain text, so keep the repo private.
@@ -53,8 +53,9 @@ concurrency:
 
 jobs:
   read:
-    uses: savdevarney/freehand/.github/workflows/read-notebooks.yml@main
+    uses: savdevarney/freehand/.github/workflows/read-notebooks.yml@v0.2.0
     with:
+      freehand-ref: v0.2.0
       notebooks-folder-id: ${{ vars.FREEHAND_NOTEBOOKS_FOLDER_ID }}
       state: ${{ vars.FREEHAND_STATE || 'freehand/pages' }}
       notes: ${{ vars.FREEHAND_NOTES || 'notes' }}

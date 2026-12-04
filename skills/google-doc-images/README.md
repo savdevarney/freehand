@@ -38,7 +38,7 @@ Apps Script lives in Google, not in your repo, so the script can drift from this
 
 1. **Copy and paste.** The whole script is one file, `apps-script/Code.gs`, on purpose: paste it over the project's `Code.gs` and save. `setup` never needs running again.
 2. **clasp, Google's command-line tool for Apps Script.** Once: turn on the Apps Script API at script.google.com/home/usersettings, run `npx @google/clasp login`, and either `npx @google/clasp clone <script id>` into `apps-script/` (an existing project) or `npx @google/clasp create --type standalone --title google-doc-images --rootDir apps-script` (a new one). After that, `npx @google/clasp push` from this folder updates the project. The project's ID lives in `apps-script/.clasp.json`; that file is yours, not the repo's.
-3. **Deploy on push.** [`deploy-scripts.yml`](../../.github/workflows/deploy-scripts.yml) runs `clasp push` whenever the scripts change on main, once three repository secrets are set: `CLASPRC_JSON` (the `~/.clasprc.json` that `clasp login` writes), `FREEHAND_SCRIPT_ID` and `GOOGLE_DOC_IMAGES_SCRIPT_ID` (each project's ID, from Project Settings, which is also its Drive file ID). That login can edit your Apps Script projects and Drive, so keep it to a repo only you control. In use since 2026-12-03.
+3. **From a repo of yours.** [`script/install.example.yml`](../../script/install.example.yml) installs a Freehand release with clasp: add `GOOGLE_DOC_IMAGES_SCRIPT_ID` (the project's ID, from Project Settings, which is also its Drive file ID) beside its other secrets and this script is pushed too. Its `CLASPRC_JSON` login can edit your Apps Script projects and Drive, so keep it to a private repo only you control.
 
 ## Tested (2026-11-29)
 

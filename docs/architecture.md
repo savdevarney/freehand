@@ -32,10 +32,16 @@ Every job in those loops has the same three parts, and each part can run in more
 - **Anything that must happen while every computer is off.** The script's every-minute trigger is
   the one part of Freehand that's always on, at no cost.
 
-**Anywhere Node or Python runs:** everything else. Rendering markdown, clipping articles, reading
+**Anywhere Node runs, with Python as a detail:** everything else. Rendering markdown, clipping articles, reading
 notebooks and marks, and deciding what Send to paper should send are all plain scripts. Apps Script
 can't run them (no Node, Python or Chromium, and six minutes a run), which is why the script hands
 that work to a GitHub workflow today.
+
+**Python stays where it earns its place.** Reading Supernote files uses supernotelib, a Python
+library whose maintainers follow the device's format changes. The commands that need it (`pages`,
+`marks`, `fetch`) print JSON, so nothing calling them knows what language they are; each script
+declares its own dependencies, and with uv installed it just runs. A TypeScript reader replaces it
+only when there's a reason: reading notebooks on the device itself (Ask Agent), or a Node-only install.
 
 ## The pieces
 
@@ -50,7 +56,9 @@ that work to a GitHub workflow today.
 | **Ask Agent** (`ask-agent/`) | The Supernote plugin. | built |
 | **Placing files from the CLI** | `freehand paper` and `render` saving straight into the device's folder on disk, following the same rules as the script (names, rounds, keeping a marked copy). Needs those rules moved from `script/paper.ts` into `src/`. | next |
 | **A Supernote reader in TypeScript** | The `.note` and `.mark` formats read without Python, checked page for page against supernotelib before the Python is retired. Lets Ask Agent read notebooks on the device. | next |
-| **Packaging** | The CLI on npm (it needs a build step: Node won't strip types inside `node_modules`); the shared workflow as a tagged Action instead of `@main`; the skills as a Claude Code plugin; a local MCP server over the CLI. | later |
+| **Releases** (`release.yml`) | A tag `v<version>` publishes every piece: the CLI as an installable package (built to `dist/`, because Node won't run `.ts` inside `node_modules`), both Apps Scripts to paste, and the shared workflows at that tag. | built |
+| **Installing as a user** (`deploy-script.yml`, `script/install.example.yml`) | Anyone's own repo installs a named release into their Google account with clasp. Freehand's repo deploys nobody's script, its maintainer's included. | built |
+| **More packaging** | The CLI on the npm registry; the skills as a Claude Code plugin; a local MCP server over the CLI; a check that a caller's `uses: …@ref` and `freehand-ref` match. | later |
 | **A hosted service** | One place that receives a repo's push and writes to your Drive, instead of the script pulling with a token per owner. It would hold access to your Google account, which nothing in Freehand does today. | undecided |
 
 ## The watcher
