@@ -316,7 +316,9 @@ def device() -> str:
         if i == 3:                                                     # a caret: something goes in here
             b += rule(x0, 180, y, 10 + i) + rule(204, x1, y, 20 + i)
             b += line([(184, y + 12), (192, y - 4), (200, y + 12)], 40, stroke=3)
-            b += f'<g transform="rotate(-4 200 {y - 22})">{hand("tighter here?", 150, y - 16, 26)}</g>'
+            note = 'make this flow better?'
+            size = fit(note, 26, 400, 268)
+            b += f'<g transform="rotate(-3 200 {y - 22})">{hand(note, 192, y - 16, size, 400, "middle")}</g>'
         elif i == 5:                                                   # struck through
             b += rule(x0, x1, y, 10 + i) + line([(x0 - 4, y + 1), (x1 + 6, y - 2)], 41, stroke=3)
         elif i == 8:                                                   # a word circled, with a note in the margin
@@ -328,7 +330,7 @@ def device() -> str:
     qx = 78 + text_width('why does this work?', 25) + 4             # Ask Agent's ✦ goes just after the question
     b += f'<g transform="translate({qx:.1f} 460) scale(.26)"><path d="{STAR_D}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut)"/></g>'
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 540" width="420" height="540" role="img" '
-            f'aria-label="An e-ink device showing a proof, marked by pen: a caret asking for something tighter, a line struck through, a word circled, and a question written at the bottom.">'
+            f'aria-label="An e-ink device showing a proof, marked by pen: a caret asking to make it flow better, a line struck through, a word circled, and a question written at the bottom.">'
             f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
 
 
