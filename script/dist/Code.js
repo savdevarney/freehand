@@ -321,11 +321,12 @@ var Freehand = (() => {
       muteHttpExceptions: true
     });
   }
+  var PAPER_ARTIFACT = /^paper-[0-9a-f]{7,40}(-\d+)?-\d+$/;
   function waiting(repo) {
     const res = github(repo, "/actions/artifacts?per_page=100");
     if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`);
     const all = JSON.parse(res.getContentText()).artifacts || [];
-    return all.filter((a) => /^paper-/.test(a.name) && !a.expired).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
+    return all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
   }
   function download(repo, a) {
     const res = github(repo, `/actions/artifacts/${a.id}/zip`, "get", false);

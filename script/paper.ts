@@ -106,11 +106,17 @@ function github(repo: string, path: string, method: GoogleAppsScript.URL_Fetch.H
   })
 }
 
+/**
+ * Only the artifacts Send to paper makes: paper-<commit>-<n>, or paper-<commit>-<attempt>-<n> from
+ * the workflow. A repo's other workflows may use names like paper-anything; those are never touched.
+ */
+export const PAPER_ARTIFACT = /^paper-[0-9a-f]{7,40}(-\d+)?-\d+$/
+
 function waiting(repo: string): Artifact[] {
   const res = github(repo, '/actions/artifacts?per_page=100')
   if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`)
   const all = (JSON.parse(res.getContentText()) as { artifacts: Artifact[] }).artifacts || []
-  return all.filter((a) => /^paper-/.test(a.name) && !a.expired)
+  return all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name))
 }
 
