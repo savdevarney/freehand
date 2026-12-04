@@ -317,12 +317,12 @@ def loop_mobile() -> str:
     b += line([(cx, 560), (cx, 658)], 41, head=True)
     b += hand('a PDF', cx + 20, 606, 28, 700) + mono('via your sync app', cx + 20, 636, 18)
     # the device sits in the column like the cards, so the arrows in and out run straight; Ask Agent fits beside it
-    dcx, dw = cx, 230
+    dcx, dw = cx, 220
     dh = dw * 444 / 340
     dtop = 660
     b += device_card(dcx, dtop + dh / 2, dw, [('your e-ink device', 30, 700), ('read, mark, write', 26, 400)], 50)
-    b += line([(dcx + dw / 2, dtop + dh / 2), (516, dtop + dh / 2)], 51, dashed=True)
-    b += card(516, dtop + dh / 2 - 80, 222, 160, [('Ask Agent', 40, 700), ('ask from', 30, 400), ('the page', 30, 400)], 52, dashed=True)
+    b += line([(dcx + dw / 2, dtop + dh / 2), (538, dtop + dh / 2)], 51, dashed=True)
+    b += card(538, dtop + dh / 2 - 80, 210, 160, [('Ask Agent', 40, 700), ('ask from', 30, 400), ('the page', 30, 400)], 52, dashed=True)
     y = dtop + dh                       # the device's bottom edge
     b += line([(cx, y), (cx, y + 118)], 60, head=True)
     b += hand('pages and marks,', cx + 20, y + 76, 26) + hand('when you sync', cx + 20, y + 104, 26)
