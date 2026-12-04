@@ -144,6 +144,37 @@ def paper_card(x: float, y: float, w: float, h: float, lines: list[tuple[str, fl
     return out + card(x + (w - lw) / 2, y + (h - lh) / 2, lw, lh, lines, seed + 1, stroke=2)
 
 
+def device_card(cx: float, cy: float, w: float, lines: list[tuple[str, float, int]], seed: int) -> str:
+    """The device in a diagram, drawn like the hero and the Ask shells: portrait at their 340 by 444,
+    a thin hatched bezel and a big white screen, with its words written on the screen."""
+    h = w * 444 / 340
+    x, y = cx - w / 2, cy - h / 2
+    inset = w * 24 / 340
+    out = box(x, y, w, h, seed, stroke=3, fill='url(#hatch)')
+    out += box(x + inset, y + inset, w - 2 * inset, h - 2 * inset, seed + 1, stroke=2.2)
+    sx, sw = x + inset, w - 2 * inset
+    top = y + inset + 22
+    for words, size, weight in lines:
+        size = fit(words, size, weight, sw - 24)
+        top += size * 1.05
+        out += hand(words, cx, top - size * 0.22, size, weight, 'middle')
+        top += 6
+    # the page below the words, down to the bottom of the screen, with a word circled like the hero's
+    bottom = y + h - inset - 16
+    fracs = (0.82, 0.7, 0.78, 0.9, 0.64, 0.8, 0.74, 0.86, 0.6, 0.76)
+    for i, frac in enumerate(fracs):
+        ry = top + 18 + i * 22
+        if ry > bottom:
+            break
+        out += rule(sx + 14, sx + 14 + (sw - 28) * frac, ry, seed + 10 + i, width=7)
+        if i == 4:
+            a, z = sx + 40, sx + 100
+            out += (f'<path d="M{a - 4} {ry - 9} C {a + 16} {ry - 15}, {z + 4} {ry - 12}, {z + 6} {ry} '
+                    f'C {z + 7} {ry + 10}, {a + 20} {ry + 12}, {a} {ry + 7} C {a - 10} {ry + 4}, {a - 7} {ry - 8}, {a + 8} {ry - 10}" '
+                    f'fill="none" stroke="{INK}" stroke-width="2.4" stroke-linecap="round"/>')
+    return out
+
+
 def svg(w: int, h: int, body: str, title: str) -> str:
     """A sheet of paper: white, so it reads in GitHub's dark mode too."""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{title}">'
@@ -252,14 +283,14 @@ def loop() -> str:
     b += card(64, 296, 240, 120, [('your writing', 26, 700), ('a Google Doc', 21, 400), ('or markdown', 21, 400)], 10)
     b += line([(304, 356), (430, 356)], 31, head=True)
     b += card(432, 296, 280, 120, [('freehand', 36, 900), ('lays it out for a pen', 22, 400)], 40, stroke=3)
-    b += line([(712, 356), (877, 356)], 41, head=True)
+    b += line([(712, 356), (887, 356)], 41, head=True)
     b += hand('a PDF', 796, 340, 20, 700, 'middle') + mono('via your sync app', 796, 380, 11, anchor='middle')
-    b += paper_card(880, 266, 230, 180, [('your e-ink device', 22, 700), ('read, mark, write', 20, 400)], 50)
-    b += line([(1110, 356), (1180, 356)], 51, dashed=True)
+    b += device_card(995, 356, 200, [('your e-ink device', 22, 700), ('read, mark, write', 20, 400)], 50)
+    b += line([(1097, 356), (1180, 356)], 51, dashed=True)
     b += card(1180, 316, 200, 80, [('Ask Agent', 22, 700), ('ask from the page', 19, 400)], 52, dashed=True)
     # back: pages and marks to your AI, then edits back into the source
-    b += line([(995, 446), (995, 660), (715, 660)], 60, head=True)
-    b += hand('pages and marks,', 1010, 548, 20) + hand('when you sync', 1010, 572, 20)
+    b += line([(995, 490), (995, 660), (715, 660)], 60, head=True)
+    b += hand('pages and marks,', 1010, 568, 20) + hand('when you sync', 1010, 592, 20)
     b += card(432, 600, 280, 120, [('your AI', 30, 700), ('reads the pen, links', 21, 400), ('what you know', 21, 400)], 61)
     b += line([(432, 660), (307, 660)], 62, head=True)
     b += hand('hands', 368, 632, 18, 400, 'middle') + hand('it back', 368, 650, 18, 400, 'middle')
