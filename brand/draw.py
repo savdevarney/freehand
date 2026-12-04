@@ -19,6 +19,7 @@ from __future__ import annotations
 import random
 from pathlib import Path
 
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -38,6 +39,19 @@ def text_width(s: str, size: float, weight: int = 400) -> float:
     f = FONTS[weight]
     cmap, hmtx, upm = f.getBestCmap(), f['hmtx'], f['head'].unitsPerEm
     return sum(hmtx[cmap.get(ord(c), '.notdef')][0] for c in s) * size / upm
+
+
+def ink_below(s: str, size: float, weight: int) -> float:
+    """How far the letters' ink reaches below the baseline: Sav Hand writes a little under its line."""
+    f = FONTS[weight]
+    cmap, glyphs, upm = f.getBestCmap(), f.getGlyphSet(), f['head'].unitsPerEm
+    lowest = 0.0
+    for c in s:
+        pen = BoundsPen(glyphs)
+        glyphs[cmap.get(ord(c), '.notdef')].draw(pen)
+        if pen.bounds:
+            lowest = min(lowest, pen.bounds[1])
+    return -lowest * size / upm
 
 
 def fit(s: str, size: float, weight: int, room: float) -> float:
@@ -216,12 +230,16 @@ def mark_small() -> str:
 
 def wordmark() -> str:
     """The mark and "freehand" in Sav Hand. The hand and the nib say enough; no underline."""
-    size = 96
+    size, top, scale = 96, 12, 1.05
     tw = text_width('freehand', size, 900)
     w, h = int(150 + tw + 16), 150
+    # The word stands on the nib: the bottom of its ink level with the bottom of the nib's tip
+    # (the tip plus half its outline's stroke).
+    nib_bottom = top + (TIPS[2][1] + 3) * scale
+    baseline = nib_bottom - ink_below('freehand', size, 900)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="freehand">'
-            f'<title>freehand</title><defs>{MARK_DEFS}</defs><g transform="translate(6 12) scale(1.05)">{MARK_BODY}</g>'
-            f'{hand("freehand", 150, 100, size, 900)}</svg>\n')
+            f'<title>freehand</title><defs>{MARK_DEFS}</defs><g transform="translate(6 {top}) scale({scale})">{MARK_BODY}</g>'
+            f'{hand("freehand", 150, round(baseline, 1), size, 900)}</svg>\n')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -230,12 +248,8 @@ def wordmark() -> str:
 def loop() -> str:
     b = hand('the loop', 64, 96, 60, 900)
     b += mono('out to paper, the pen comes back, your AI hands it back as edits and notes', 64, 132, 15)
-    # what you send, joined into one line into freehand
-    for i, (y, words) in enumerate(((200, 'a Google Doc'), (320, 'a markdown file'), (440, 'a web article'))):
-        b += card(64, y, 240, 72, [(words, 26, 400)], 10 + i)
-        if y != 320:
-            b += line([(304, y + 36), (368, y + 36)], 20 + i)
-    b += line([(368, 236), (368, 476)], 30)
+    # what you send: everything is a Google Doc or markdown by then (freehand clip makes an article markdown)
+    b += card(64, 296, 240, 120, [('your writing', 26, 700), ('a Google Doc', 21, 400), ('or markdown', 21, 400)], 10)
     b += line([(304, 356), (430, 356)], 31, head=True)
     b += card(432, 296, 280, 120, [('freehand', 36, 900), ('lays it out for a pen', 22, 400)], 40, stroke=3)
     b += line([(712, 356), (877, 356)], 41, head=True)
@@ -250,10 +264,10 @@ def loop() -> str:
     b += line([(432, 660), (307, 660)], 62, head=True)
     b += hand('hands', 368, 632, 18, 400, 'middle') + hand('it back', 368, 650, 18, 400, 'middle')
     b += card(64, 600, 240, 120, [('back in the source', 25, 700), ('edits, notes, drafts', 21, 400)], 63)
-    b += line([(184, 600), (184, 516)], 64, head=True, dashed=True)
-    b += hand('and round again', 198, 564, 18)
+    b += line([(184, 600), (184, 420)], 64, head=True, dashed=True)
+    b += hand('and round again', 198, 516, 18)
     b += mono('Start on your computer: freehand init, then freehand watch. Add the freehand script to keep it running with the laptop shut.', 64, 800, 14)
-    return svg(1440, 850, b, 'The Freehand loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF; '
+    return svg(1440, 850, b, 'The Freehand loop: your writing, a Google Doc or markdown, goes through freehand to your e-ink device as a PDF; '
                'pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.')
 
 

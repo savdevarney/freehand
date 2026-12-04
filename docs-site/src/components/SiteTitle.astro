@@ -14,7 +14,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '')
 <style>
   .site-title { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
   a { color: var(--ink); text-decoration: none; }
-  .home { display: flex; align-items: center; gap: 0.5rem; }
+  /* The word stands on the nib (site/style.css .brand says why the mark drops below the baseline). */
+  .home { display: flex; align-items: baseline; gap: 0.5rem; }
+  .home img { position: relative; top: 2.5px; }
   .name { font-family: var(--hand); font-size: 1.9rem; font-weight: 900; line-height: 1; }
   .docs { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.04em; border: 2px solid var(--ink); border-radius: var(--drawn); padding: 0.1rem 0.6rem; }
   .docs { flex-shrink: 0; }
@@ -24,7 +26,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '')
   @media (max-width: 30rem) {
     .site-title { gap: 0.5rem; }
     .home { gap: 0.35rem; }
-    .home img { width: 26px; height: 26px; }
+    .home img { width: 26px; height: 26px; top: 2px; }
     .name { font-size: 1.45rem; }
     .docs { padding-inline: 0.45rem; }
   }
