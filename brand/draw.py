@@ -342,7 +342,7 @@ def og() -> str:
     """The card a link shows when it's shared: 1200 by 630."""
     b = f'<rect width="1200" height="630" fill="{PAPER}"/><g transform="translate(96 150) scale(2.6)">{MARK_BODY}</g>'
     b += hand('freehand', 460, 300, 150, 900)
-    b += hand('pen first, AI second.', 466, 400, 56, 700)
+    b += hand('keep your pen in the loop.', 466, 400, fit('keep your pen in the loop.', 56, 700, 680), 700)
     b += mono('freehand.sh', 466, 470, 26)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><defs>{MARK_DEFS}</defs>{b}</svg>\n'
 
