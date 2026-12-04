@@ -6,18 +6,20 @@ Freehand looks the way its pages do on an e-ink screen: black ink on white paper
 
 | File | What it's for |
 |---|---|
-| `freehand-mark.svg` | The mark: a proof, a page with its corner turned and a proofreader's caret where something goes in. Headers, the site, anywhere 48px or bigger. |
-| `freehand-mark-small.svg` | The same page and caret without the lines, for 16 to 40px: favicons, app icons, inline beside text. |
+| `freehand-mark.svg` | The mark: the writing ✦. Ask Agent's ✦ with its bottom point drawn out into a pen nib, slit and breather hole, coloured in by hand. Headers, the site, anywhere 48px or bigger. |
+| `freehand-mark-small.svg` | The same ✦ filled solid, for 16 to 40px: favicons, app icons, inline beside text. The slit and hole still read; the colouring in wouldn't. |
 | `freehand-wordmark.svg` | The mark and "freehand" in Sav Hand, with the underline that loops back. The README's title. |
 | `*-dark.svg` | Each of the above in light ink with no paper, for GitHub's dark theme (use a `<picture>` with a `prefers-color-scheme: dark` source). |
 | `fonts/` | Sav Hand (Regular, Bold, Black), drawn from Sav DeVarney's own handwriting, which `draw.py` reads. It's hers and not part of the repo or its license; ask for a copy if you're changing the diagrams. |
 | `draw.py` | Draws every file here and the diagrams in `docs/images/`. Run `uv run --script brand/draw.py` after changing it. |
 
+The two marks are one family: Ask Agent keeps the plain ✦ (it answers), and Freehand's ✦ has a nib (it writes).
+
 The mark, the wordmark and the diagrams are under the repo's MIT license like everything else.
 
 ## The rules
 
-- **Ink and paper.** `#0a0a0a` on `#ffffff`, and `#4a4a48` for quiet labels. No colour: tone comes from **hatching**, the way a pen would shade.
+- **Ink and paper.** `#0a0a0a` on `#ffffff`, and `#4a4a48` for quiet labels. No colour: tone comes from **hatching** or colouring in, the way a pen would shade.
 - **Hatched means paper or the device.** In a diagram, the e-ink device (or the loop itself) is the hatched box, with its words on a white label.
 - **Dashed means optional or later.** Ask Agent, "and round again", anything you don't need to start.
 - **Drawn, never ruled.** Boxes have corners a little off and edges a little bowed; an arrow is one pen stroke with an open head.
