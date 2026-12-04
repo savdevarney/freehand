@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-Freehand's tagline is **pen first, AI second**. It keeps handwriting inside your AI workflow: you read, think and edit by hand, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. This page is about why that order.
+Freehand's tagline is **keep your pen in the loop**. It keeps handwriting inside your AI workflow: you read, think and edit by hand, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. This page is about why the pen.
 
 ## The page is where you think
 

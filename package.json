@@ -2,7 +2,7 @@
   "name": "freehand",
   "version": "0.2.1",
   "license": "MIT",
-  "description": "Pen first, AI second: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
+  "description": "Keep your pen in the loop: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
   "type": "module",
   "engines": {
     "node": ">=22.18"
