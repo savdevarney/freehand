@@ -8,3 +8,11 @@ brand/fonts/
 
 # The site gets Sav Hand at deploy (site/README.md).
 site/fonts/
+
+# The docs build into site/docs (docs-site/); the TypeScript API is written at build time; the brand pictures are copied in from brand/ and docs/images/.
+site/docs/
+docs-site/.astro/
+docs-site/src/content/docs/reference/api/
+docs-site/src/assets/
+docs-site/public/mark.svg
+docs-site/public/favicon.svg

@@ -22,8 +22,8 @@
   ],
   "scripts": {
     "build": "node script/build.ts",
-    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts' 'cli/*.test.ts'",
-    "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm test && npm run build:cli && node dist/cli/freehand.js --version",
+    "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts' 'cli/*.test.ts' 'docs-site/scripts/*.test.ts'",
+    "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm run docs:check && npm test && npm run build:cli && node dist/cli/freehand.js --version",
     "render": "node skills/send/render.ts",
     "clip": "node skills/send/clip.ts",
     "scripts:create": "node tools/deploy-scripts.ts --create",
@@ -32,8 +32,12 @@
     "build:cli": "tsc -p tsconfig.build.json",
     "prepack": "npm run build:cli",
     "site:fonts": "mkdir -p site/fonts && cp brand/fonts/*.woff2 site/fonts/",
-    "site": "npm run site:fonts && python3 -m http.server 8788 --directory site",
-    "site:deploy": "npm run site:fonts && npx wrangler pages deploy site --project-name freehand"
+    "docs:generate": "node docs-site/scripts/generate.ts",
+    "docs:check": "node docs-site/scripts/generate.ts --check",
+    "docs:deps": "test -d docs-site/node_modules || npm --prefix docs-site ci --no-audit --no-fund",
+    "docs": "npm run docs:deps && npm run docs:generate && npm --prefix docs-site run build",
+    "site": "npm run site:fonts && npm run docs && python3 -m http.server 8788 --directory site",
+    "site:deploy": "npm run site:fonts && npm run docs && npx wrangler pages deploy site --project-name freehand"
   },
   "dependencies": {
     "@ghostery/adblocker-playwright": "2.20.3",

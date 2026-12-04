@@ -151,6 +151,8 @@ docs/connectors.md      what the tools can and can't do, with test dates
 docs/architecture.md    how the pieces fit, where each can run, and what's next
 docs/extending.md       where new devices, formats and places plug in; docs/images/ holds its diagrams
 brand/                  the mark, the wordmark, Sav Hand, and draw.py, which draws them and the diagrams
+site/                   freehand.sh: one static page, plus the docs built into site/docs
+docs-site/              the docs at freehand.sh/docs (Starlight, in the Diátaxis layout); `npm run docs` builds them
 .github/workflows/      check; release (tags); the shared workflows: send-to-paper, read-notebooks, deploy-script
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
 ```
