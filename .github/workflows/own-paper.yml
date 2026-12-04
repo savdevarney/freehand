@@ -1,0 +1,53 @@
+# Freehand's own caller (most repos name theirs send-to-paper.yml; here that is the shared workflow).
+# Send to paper: the reading copies and proofs your paper.yml names, sent to your e-ink device on every
+# push, with no computer on. Copy this into your repo as .github/workflows/send-to-paper.yml, next to a
+# paper.yml at the root (skills/send/SKILL.md, "A git repo").
+#
+# The work happens in Freehand's shared workflow (.github/workflows/send-to-paper.yml), so fixes there
+# reach you without copying this file again. It renders what changed and leaves the PDFs as workflow
+# artifacts; the freehand script, running as you in Google, places them in Drive within a minute.
+#
+# Settings:
+#   the freehand script (Apps Script, Project Settings, Script properties):
+#              GITHUB_REPO   this repo, as owner/name
+#              GITHUB_TOKEN  a fine-grained token for this one repo with Actions: read and write
+#                            (read lists and downloads the artifacts, write deletes them once placed)
+#              The watcher uses the same two, so if it already starts a workflow here, you're set.
+#   this repo (Settings, Secrets and variables, Actions), all optional:
+#              variable  FREEHAND_TIME_ZONE  your time zone, for the date on the pages (default UTC)
+#              secret    FREEHAND_TOKEN, only while Freehand (or your fork) is private: a fine-grained
+#                        token that can read its contents
+#
+# Drive folders come from your freehand/settings.json, so paper.yml needs no Drive IDs: copies go to
+# its copies folder (or a `folder:` under its documents folder), proofs to its proofs folder.
+#
+# A fork of Freehand: change the uses: line below to your fork, and add `freehand-repo` (and
+# `freehand-ref`, if not main) under with:, so the workflow and the scripts it runs come from the
+# same place.
+name: Send own docs to paper
+
+on:
+  push:
+    branches: [main]
+    paths: ["paper.yml", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # commit what was sent, and the shorter proof queue
+  actions: read   # see whether earlier artifacts are still waiting for the script
+
+# One at a time, never cancelled midway: a run stopped between upload and commit would send the
+# same PDFs again (harmless for a copy, a second file for a proof). A newer push waits.
+concurrency:
+  group: own-paper
+  cancel-in-progress: false
+
+jobs:
+  send:
+    # Freehand sends its own docs with its own workflow and scripts at this very commit, so it tests itself.
+    uses: ./.github/workflows/send-to-paper.yml
+    secrets: inherit
+    with:
+      time-zone: America/Los_Angeles
+      freehand-repo: ${{ github.repository }}
+      freehand-ref: ${{ github.sha }}

@@ -204,7 +204,8 @@ export function fingerprint(file: string, renderer: string[] = [RENDERER, CORE])
 
 function* markdownFiles(repo: string, dir = repo): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue
+    // Hidden folders count (a repo may keep its notes in one), but not git's, Freehand's own or packages.
+    if (['.git', '.github', '.freehand', 'node_modules'].includes(e.name)) continue
     const p = join(dir, e.name)
     if (e.isDirectory()) yield* markdownFiles(repo, p)
     else if (e.name.endsWith('.md')) yield relative(repo, p).split(sep).join('/')
