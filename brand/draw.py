@@ -319,8 +319,8 @@ def rule(x0: float, x1: float, y: float, seed: int, color: str = GREY, width: fl
             f'fill="none" stroke="{color}" stroke-width="{width}" stroke-linecap="round"/>')
 
 
-def device() -> str:
-    """The hero: an e-ink device, drawn, with a proof on it and the pen's marks. Never a photo."""
+def device_body() -> str:
+    """The hero's drawing, 420 by 540, for device() and the link card. Needs HATCH in defs."""
     b = box(14, 14, 392, 512, 300, stroke=3.2, fill='url(#hatch)')
     b += box(46, 46, 328, 448, 301, stroke=2.4)
     b += rule(74, 250, 92, 1, '#9a9a96', 12)                           # the proof's title
@@ -340,6 +340,12 @@ def device() -> str:
             b += f'<path d="M166 {y - 12} C 190 {y - 20}, 254 {y - 16}, 256 {y} C 258 {y + 14}, 196 {y + 16}, 170 {y + 10} C 156 {y + 6}, 160 {y - 10}, 180 {y - 13}" fill="none" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
         else:
             b += rule(x0, x1, y, 10 + i)
+    return b
+
+
+def device() -> str:
+    """The hero: an e-ink device, drawn, with a proof on it and the pen's marks. Never a photo."""
+    b = device_body()
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 540" width="420" height="540" role="img" '
             f'aria-label="An e-ink device showing a proof, marked by pen: a caret asking to make it flow better, a line struck through, and a word circled.">'
             f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
@@ -418,13 +424,26 @@ def favicon() -> str:
             f'<defs>{MARK_DEFS}</defs>{MARK_SMALL}</svg>\n')
 
 
-def og() -> str:
-    """The card a link shows when it's shared: 1200 by 630."""
-    b = f'<rect width="1200" height="630" fill="{PAPER}"/><g transform="translate(96 150) scale(2.6)">{MARK_BODY}</g>'
-    b += hand('freehand', 460, 300, 150, 900)
-    b += hand('keep your pen in the loop.', 466, 400, fit('keep your pen in the loop.', 56, 700, 680), 700)
-    b += mono('freehand.sh', 466, 470, 26)
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630"><defs>{MARK_DEFS}</defs>{b}</svg>\n'
+def og(w: int = 1200, h: int = 630) -> str:
+    """The card a link shows when it's shared (1200 by 630), or GitHub's social preview (1280 by 640).
+    Shown small in a feed, so it's few words and big ones: the drawn device with the pen's marks,
+    the wordmark, the tagline, and where to go."""
+    dx, dy = (w - 1200) / 2, (h - 630) / 2
+    b = f'<rect width="{w}" height="{h}" fill="{PAPER}"/><g transform="translate({dx} {dy})">'
+    b += f'<g transform="translate(92 52) rotate(-3 210 270) scale(0.98)">{device_body()}</g>'
+    # the wordmark: the nib, and the word standing on it
+    b += f'<g transform="translate(562 92) scale(0.92)">{MARK_BODY}</g>'
+    size = fit('freehand', 118, 900, 450)
+    baseline = 92 + (TIPS[2][1] + 3) * 0.92 - ink_below('freehand', size, 900)
+    b += hand('freehand', 684, round(baseline, 1), size, 900)
+    # the tagline, two big lines, so it still reads at feed size
+    for i, words in enumerate(('keep your pen', 'in the loop.')):
+        b += hand(words, 566, 318 + i * 82, 74, 700)
+    b += mono('freehand.sh', 568, 500, 32, INK, weight=600)
+    b += mono('Supernote · Google Docs · Claude', 568, 540, 22)
+    b += '</g>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">'
+            f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
 
 
 if __name__ == '__main__':
@@ -440,6 +459,7 @@ if __name__ == '__main__':
         ROOT / 'site' / 'images' / 'underline.svg': underline(),
         ROOT / 'site' / 'favicon.svg': favicon(),
         ROOT / 'site' / 'images' / 'og.svg': og(),
+        HERE / 'github-social-preview.svg': og(1280, 640),
     }
     out[ROOT / 'site' / 'images' / 'loop.svg'] = out[ROOT / 'docs' / 'images' / 'loop.svg']
     out[ROOT / 'site' / 'images' / 'mark.svg'] = out[HERE / 'freehand-mark.svg']

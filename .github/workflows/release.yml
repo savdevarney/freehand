@@ -1,7 +1,7 @@
 # Publishes a Freehand release: every piece, built and checked, attached to a GitHub release, so
 # people install a version instead of following main.
 #
-#   freehand-<version>.tgz          the freehand command: npm install -g <this file's download URL>
+#   savdevarney-freehand-<version>.tgz  the freehand command, the same package npm has (npm install -g @savdevarney/freehand)
 #   freehand-Code.js                the freehand Apps Script, to paste (or deploy-script.yml pushes it)
 #   freehand-appsscript.json        its manifest
 #   google-doc-images-Code.gs       the optional google-doc-images script, and its manifest

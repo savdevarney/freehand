@@ -5,10 +5,11 @@
   </picture>
 </h1>
 
-Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts.
+Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. Today it's built for a Supernote, Google Docs and Claude.
 
 - **Send anything to your e-ink device** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the e-ink device (your marks become notes).
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
+- **Ask from the page:** lasso your writing, tap ✦ Ask, and talk it through with Claude in a panel beside the page. A ✦ stays on the page to bring the conversation back ([Ask Agent](ask-agent/)).
 - **Everything runs on your own things:** start with the `freehand` command on your computer and your sync app ([Start local](#start-local-about-10-minutes)). Add one Apps Script in your Google account when you want it running with the laptop shut. A few skills give your AI agent the rest.
 
 <p align="center">
@@ -17,7 +18,7 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
   <sub>Ask Agent on a Supernote: lasso a drawing, ask "what should I name him?", and Claude answers beside the page.</sub>
 </p>
 
-**Right now it works only with a Supernote.** That's the device it's built and used daily with, syncing through Google Drive, and the only one tested. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is Supernote-only. Other devices, sync apps and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
+**Right now it's a Supernote, Google and Claude loop.** That's what it's built with and used on every day: a Supernote syncing through Google Drive, Google Docs (or markdown) as the source, and Claude, as the agent that runs the skills and the one Ask Agent talks to. It's the only setup tested. Sending PDFs should work for any e-ink device that syncs a folder, and the skills should work with any agent that reads [Agent Skills](https://agentskills.io), but nobody has tried those yet; reading pages and marks back, and Ask Agent, are Supernote-only. Other devices, sync apps, agents and notes systems are where Freehand grows next: [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
 
@@ -74,13 +75,13 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 | Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
 | Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
 
-**The `freehand` command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.1/freehand-0.2.1.tgz`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
+**The `freehand` command:** `npm install -g @savdevarney/freehand`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
 
 ## Start local (about 10 minutes)
 
 The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, [uv](https://docs.astral.sh/uv/) to read pages, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
 
-1. **Install the command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.1/freehand-0.2.1.tgz`
+1. **Install the command:** `npm install -g @savdevarney/freehand`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
 3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
 4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).

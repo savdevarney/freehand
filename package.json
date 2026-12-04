@@ -1,8 +1,24 @@
 {
-  "name": "freehand",
-  "version": "0.2.1",
+  "name": "@savdevarney/freehand",
+  "version": "0.2.2",
   "license": "MIT",
   "description": "Keep your pen in the loop: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
+  "keywords": [
+    "supernote",
+    "e-ink",
+    "handwriting",
+    "google-docs",
+    "claude",
+    "agent-skills",
+    "pdf",
+    "markdown"
+  ],
+  "homepage": "https://freehand.sh",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/savdevarney/freehand.git"
+  },
+  "bugs": "https://github.com/savdevarney/freehand/issues",
   "type": "module",
   "engines": {
     "node": ">=22.18"
@@ -55,5 +71,7 @@
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
   },
-  "private": true
+  "publishConfig": {
+    "access": "public"
+  }
 }
