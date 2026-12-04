@@ -30,6 +30,7 @@ node cli/freehand.ts              # the command, run from source
 4. **Tests beside the code** (`*.test.ts`, run by Node's own test runner). Pure rules go in `src/`,
    where both the Apps Script and the command use them.
 5. **If you touch `script/` or `src/`,** run `npm run build` so `script/dist/` is current; `npm run check` fails if it isn't.
+   **If you touch a command, the watch config's schema or the docs' reference,** run `npm run docs:generate` and commit what it writes: the docs' commands and config pages are made from the code, and `npm run check` fails if they're stale.
 6. **Try it on a real device** when it touches paper: send a proof, mark it, tick Done, sync, apply.
    Write what you learned in [docs/connectors.md](docs/connectors.md), with the date.
 

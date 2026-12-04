@@ -32,3 +32,22 @@ jobs:
       - run: npx tsc --noEmit
       - run: npx eslint src
       - run: npx jest
+
+  # The docs (docs-site/, Starlight): they build, every link resolves, and what is generated from the
+  # code (the reference, the TypeScript API, the Content-Security-Policy hashes) is what is committed.
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            docs-site/package-lock.json
+      - run: npm ci
+      - run: npm --prefix docs-site ci --no-audit --no-fund
+      - run: npm run docs
+      - name: Nothing the build generated is stale
+        run: git diff --exit-code

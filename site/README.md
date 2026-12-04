@@ -1,6 +1,8 @@
 # freehand.sh
 
-One static page: `index.html`, `style.css`, and pictures drawn by `brand/draw.py` (run `uv run --script brand/draw.py` after changing a drawing). No build step and no JavaScript.
+One static page: `index.html`, `style.css`, and pictures drawn by `brand/draw.py` (run `uv run --script brand/draw.py` after changing a drawing). The page has no build step and no JavaScript.
+
+The docs at freehand.sh/docs are a separate project, `docs-site/` (Starlight). It builds into `site/docs/`, which is git-ignored, so one upload of `site/` carries the page and the docs.
 
 ## The font
 
@@ -12,7 +14,7 @@ The page is set in Sav Hand, Sav DeVarney's handwriting. It isn't in the repo or
 npm run site
 ```
 
-serves `site/` at http://localhost:8788.
+builds the docs into `site/docs/` and serves `site/` at http://localhost:8788: the page at `/`, the docs at `/docs/`. The first run installs the docs' packages (`docs-site/`, about a minute).
 
 ## Deploy
 
@@ -22,4 +24,6 @@ Cloudflare Pages, uploaded directly (not built from git, since the font isn't in
 npm run site:deploy
 ```
 
-copies the font into `site/fonts/` and runs `wrangler pages deploy site --project-name freehand`. `_headers` sets the security headers and caching.
+copies the font into `site/fonts/`, builds the docs, and runs `wrangler pages deploy site --project-name freehand`. `_headers` sets the security headers and caching.
+
+**The docs have their own Content-Security-Policy.** The page's is strict: no inline script or style. Starlight's pages carry a few small inline scripts, so `/docs/*` replaces the policy (it detaches the page's, then sets its own) with one that allows each of those scripts by hash, `'wasm-unsafe-eval'` for the search, and inline style *attributes* only. The page keeps its policy. The block in `_headers` between `BEGIN docs policy` and `END docs policy` is written by `docs-site/scripts/csp.ts` after every docs build, so after upgrading Starlight, build the docs and commit the new hashes. CI runs `node docs-site/scripts/csp.ts --check`.
