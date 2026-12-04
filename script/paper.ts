@@ -11,8 +11,9 @@
  * Placing: a reading copy goes over its old file (same Drive file, so the tablet keeps the marks
  * beside it), found by name in its folder, or is created; before a copy with marks is rewritten,
  * the old PDF and its .mark are kept in freehand/kept/<name>/<time>/. A proof is always a new file
- * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives,
- * and any missing folder below one is made.
+ * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives, or
+ * else by settings.json's (the documents, copies or proofs folder), and any missing folder below one
+ * is made. Each PDF's record and snapshot go into freehand/sent, so freehand-apply can read its marks.
  *
  * It uses the watcher's GitHub settings (watch.ts): GITHUB_TOKEN, a fine-grained token for that
  * one repository with Actions read and write (read lists and downloads artifacts, write deletes
@@ -26,9 +27,14 @@ export interface PaperEntry {
   source: string
   mode: 'copy' | 'proof'
   path: string // the full Drive path, from My Drive
-  folder: { path: string; id: string } // the nearest folder whose ID paper.yml knows
+  // The nearest folder whose ID paper.yml knows; with no ID, `setting` names which of settings.json's
+  // folders it is, so a repo needs no Drive IDs at all.
+  folder: { path: string; id: string; setting?: 'documents' | 'copies' | 'proofs' }
   under: string[] // folders below that one, made if missing
   name: string
+  record?: string // the record's file inside the artifact, filed in freehand/sent as <record_name>.json
+  snapshot?: string // the snapshot's file, filed beside it as <record_name>.md
+  record_name?: string
   fingerprint?: string
   commit?: string
   pages?: number
@@ -36,6 +42,9 @@ export interface PaperEntry {
 }
 interface Batch { paper: 1; artifact: string; commit: string; created: string; entries: PaperEntry[] }
 interface Artifact { id: number; name: string; created_at: string; expired: boolean }
+
+/** The person's folders, from settings.json: where a PDF goes when its entry has no folder ID. */
+export interface PaperFolders { sent: string; documents: string; copies: string; proofs: string }
 
 /** Leave time for the rest of the run: Apps Script stops a run at six minutes. */
 const BUDGET_MS = 4 * 60 * 1000
@@ -86,7 +95,7 @@ function download(a: Artifact): GoogleAppsScript.Base.Blob[] {
  * One pass: place every waiting batch, oldest first, and stop at the first failure (a later batch
  * may hold a newer version of the same copy, so order matters). Returns what was placed.
  */
-export function pullPaper(sentFolderId: string, started = Date.now()): string[] {
+export function pullPaper(folders: PaperFolders, started = Date.now()): string[] {
   if (!paperConfigured()) return []
   const placed: string[] = []
   for (const a of waiting()) {
@@ -103,14 +112,15 @@ export function pullPaper(sentFolderId: string, started = Date.now()): string[] 
       if (Date.now() - started > BUDGET_MS) return placed // the rest next minute
       const pdf = files[e.file]
       if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`)
-      const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'))
+      const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'), folders)
+      if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId))
       done.push(e.file)
       props().setProperty(key, JSON.stringify(done))
       record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result })
       placed.push(e.path)
     }
     const date = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd')
-    DriveApp.getFolderById(sentFolderId).createFile(`${a.name} (placed ${date}).json`,
+    DriveApp.getFolderById(folders.sent).createFile(`${a.name} (placed ${date}).json`,
       JSON.stringify({ artifact: a.name, commit: batch.commit, placed: new Date().toISOString(), entries: record }, null, 2) + '\n', 'application/json')
     const del = github(`/actions/artifacts/${a.id}`, 'delete')
     if (del.getResponseCode() !== 204 && del.getResponseCode() !== 404) {
@@ -123,10 +133,12 @@ export function pullPaper(sentFolderId: string, started = Date.now()): string[] 
 }
 
 /** Put one PDF where its entry says. */
-export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob): Record<string, unknown> {
+export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob, folders: PaperFolders): Record<string, unknown> {
   if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
   if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
-  let folder = DriveApp.getFolderById(e.folder.id)
+  const id = e.folder.id || (e.folder.setting && folders[e.folder.setting])
+  if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`)
+  let folder = DriveApp.getFolderById(id)
   for (const name of e.under) {
     const next = folder.getFoldersByName(name)
     folder = next.hasNext() ? next.next() : folder.createFolder(name)
@@ -139,6 +151,21 @@ export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob): Reco
   if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
   Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the tablet keeps the .mark beside it
   return { fileId: old.getId(), kept }
+}
+
+/**
+ * The record and snapshot freehand-apply reads to map marks back to words, filed in freehand/sent
+ * as a send from a session would be, with the placed PDF's ID added.
+ */
+function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.Blob>, sentId: string, pdfId: string): void {
+  const rec = files[e.record!]
+  const snap = files[e.snapshot!]
+  if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`)
+  if (e.record_name!.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
+  const sent = DriveApp.getFolderById(sentId)
+  const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId }
+  sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
+  sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
 }
 
 /** Before a marked copy is rewritten: its PDF and .mark, copied to freehand/kept/<name>/<time>/. */

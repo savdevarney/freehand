@@ -313,7 +313,7 @@ var Freehand = (() => {
     if (zip.getResponseCode() !== 200) throw new Error(`downloading ${a.name}: storage says ${zip.getResponseCode()}`);
     return Utilities.unzip(zip.getBlob().setContentType("application/zip"));
   }
-  function pullPaper(sentFolderId, started = Date.now()) {
+  function pullPaper(folders, started = Date.now()) {
     if (!paperConfigured()) return [];
     const placed = [];
     for (const a of waiting()) {
@@ -330,14 +330,15 @@ var Freehand = (() => {
         if (Date.now() - started > BUDGET_MS) return placed;
         const pdf = files[e.file];
         if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`);
-        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"));
+        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"), folders);
+        if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId));
         done.push(e.file);
         props2().setProperty(key, JSON.stringify(done));
         record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result });
         placed.push(e.path);
       }
       const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
-      DriveApp.getFolderById(sentFolderId).createFile(
+      DriveApp.getFolderById(folders.sent).createFile(
         `${a.name} (placed ${date}).json`,
         JSON.stringify({ artifact: a.name, commit: batch.commit, placed: (/* @__PURE__ */ new Date()).toISOString(), entries: record }, null, 2) + "\n",
         "application/json"
@@ -351,10 +352,12 @@ var Freehand = (() => {
     }
     return placed;
   }
-  function placeEntry(e, pdf) {
+  function placeEntry(e, pdf, folders) {
     if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
     if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
-    let folder = DriveApp.getFolderById(e.folder.id);
+    const id = e.folder.id || e.folder.setting && folders[e.folder.setting];
+    if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`);
+    let folder = DriveApp.getFolderById(id);
     for (const name of e.under) {
       const next = folder.getFoldersByName(name);
       folder = next.hasNext() ? next.next() : folder.createFolder(name);
@@ -367,6 +370,16 @@ var Freehand = (() => {
     if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
     Drive.Files.update({}, old.getId(), pdf);
     return { fileId: old.getId(), kept };
+  }
+  function fileRecord(e, files, sentId, pdfId) {
+    const rec = files[e.record];
+    const snap = files[e.snapshot];
+    if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`);
+    if (e.record_name.includes("/")) throw new Error(`not a record name: ${e.record_name}`);
+    const sent = DriveApp.getFolderById(sentId);
+    const record = { ...JSON.parse(rec.getDataAsString()), pdf_id: pdfId };
+    sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
+    sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
   }
   function keepMarked(folder, pdf, name) {
     const mark = first(folder.getFilesByName(`${name}.mark`));
@@ -511,7 +524,7 @@ var Freehand = (() => {
       const s = settings();
       handleInbox(s);
       try {
-        pullPaper(s.sent.folderId);
+        pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId });
       } catch (e) {
         console.log(`paper: ${message(e)}`);
       }

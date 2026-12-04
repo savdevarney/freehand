@@ -65,7 +65,9 @@ edits: pull-request      # how a proof's edits come back: pull-request (default)
 folder: study/my-repo    # optional: where this repo's copies land, under the tablet's documents folder
 ```
 
-Folders can be full Drive paths with their IDs, in a `drive:` block (the tablet's documents folder as `root`, the `proofs` folder, other known `folders`); a copy goes into the nearest known folder, making any missing below it. With `placed_by: workflow`, a "Send to paper" GitHub workflow renders on every push and leaves the PDFs as a workflow artifact, and the freehand script places them within a minute (`../../script/paper.ts`). That workflow isn't part of Freehand yet: until it is, send from a session with `render.ts`.
+A proof line can also give its title: `- {file: docs/plans/launch.md, title: "launch plan"}`. Otherwise a repo's proof is called `<repo name> <the file's title>`.
+
+**Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings. Drive folders come from `settings.json`, so `paper.yml` needs no IDs; a `drive:` block (the documents folder as `root`, the `proofs` folder, other known `folders`, full paths with IDs) is optional, and a copy then goes into the nearest known folder, making any missing below it. Without the workflow, send from a session with `render.ts` (below).
 
 A repo with no `paper.yml` still works: send what the person asks for, as a proof, with edits back as a pull request.
 

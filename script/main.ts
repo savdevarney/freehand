@@ -92,7 +92,7 @@ export function run(): void {
     const s = settings()
     handleInbox(s)
     try {
-      pullPaper(s.sent.folderId) // on its own too: an artifact that fails stays for the next run
+      pullPaper({ sent: s.sent.folderId, documents: (s.documents || s.copies).folderId, copies: s.copies.folderId, proofs: s.proofs.folderId }) // on its own too: an artifact that fails stays for the next run
     } catch (e) {
       console.log(`paper: ${message(e)}`)
     }

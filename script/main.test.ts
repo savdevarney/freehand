@@ -511,3 +511,29 @@ test('paper: without the GitHub settings nothing is fetched, and a bad path is r
   assert.ok(g2.log.some((l) => /paper: not a folder path/.test(l)))
   assert.equal(artifacts[0].deleted, undefined, 'left for a person to look at')
 })
+
+test('paper: a batch with no Drive IDs goes to the settings folders, and each record and snapshot is filed', () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const sent = (file: string, record_name: string) => ({ record: file.replace('.pdf', '.json'), snapshot: file.replace('.pdf', '.md'), record_name })
+  const entries = [
+    { ...entry('001.pdf', 'copy', '', [], 'Reading.pdf'), folder: { path: 'copies', id: '', setting: 'copies' }, ...sent('001.pdf', 'Reading (copy 1, 2026-12-03)') },
+    { ...entry('002.pdf', 'copy', '', ['papers'], 'Paper.pdf'), folder: { path: 'Supernote/Document', id: '', setting: 'documents' }, ...sent('002.pdf', 'Paper (copy 1, 2026-12-03)') },
+    { ...entry('003.pdf', 'proof', '', [], 'notes plan - proof 1.pdf'), folder: { path: 'proofs', id: '', setting: 'proofs' }, ...sent('003.pdf', 'notes plan (proof 1, 2026-12-03)') },
+  ]
+  const files: Record<string, string> = { 'paper-batch.json': JSON.stringify({ paper: 1, artifact: 'paper-e-1', commit: 'abc1234', created: '2026-12-03T20:00:00Z', entries }) }
+  for (const n of ['001', '002', '003']) Object.assign(files, { [`${n}.pdf`]: `%PDF ${n}`, [`${n}.json`]: JSON.stringify({ freehand: 1, name: n }), [`${n}.md`]: `words ${n}\n` })
+  artifacts.push({ id: 11, name: 'paper-e-1', created_at: '2026-12-03T20:00:00Z', files })
+  g.call('run')
+
+  assert.deepEqual(g.live((x) => x.parent === g.folders.study.id && !x.folder).map((x) => x.name), ['Reading.pdf'])
+  const papers = g.live((x) => x.folder && x.name === 'papers')[0]
+  assert.equal(papers.parent, g.folders.documents.id)
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), ['notes plan - proof 1.pdf'])
+  const proofPdf = g.live((x) => x.parent === g.folders.proofs.id)[0]
+  const rec = JSON.parse(g.live((x) => x.parent === g.folders.sent.id && x.name === 'notes plan (proof 1, 2026-12-03).json')[0].content)
+  assert.equal(rec.pdf_id, proofPdf.id, 'the record knows which Drive file it describes')
+  assert.equal(g.live((x) => x.parent === g.folders.sent.id && x.name === 'notes plan (proof 1, 2026-12-03).md')[0].content, 'words 003\n')
+  assert.ok(artifacts[0].deleted)
+})
