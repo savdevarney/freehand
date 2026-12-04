@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Its dependencies, for `uv run` (and `freehand`), which installs them on first use. The same as
+# its requirements file, for pip.
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["google-api-python-client>=2.150", "google-auth>=2.35"]
+# ///
 """Download the notebooks that changed in Google Drive since the last time, ready for read-pages.py.
 
     python3 skills/read/fetch-notebooks.py --folder <Drive folder id> --state <dir> --out <dir> [--all] [--exclude a.note,b.note]

@@ -8,14 +8,16 @@
  *   freehand                     list the commands
  *   freehand <command> [args]    run one
  *
- * Python commands use python3, or FREEHAND_PYTHON (for example a virtualenv's python).
+ * Python is a detail: three commands read Supernote files with supernotelib, a Python library. With
+ * uv installed (docs.astral.sh/uv), they just run: each script names its own dependencies and uv
+ * installs them on first use. Without uv, they run with python3 and need its requirements installed
+ * with pip. FREEHAND_PYTHON picks another python (a virtualenv's, say), and wins over uv.
  */
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+import { runnable, source } from '../src/where.ts'
 
 interface Command { runtime: 'node' | 'python'; script: string; about: string }
 
@@ -37,16 +39,23 @@ export function usage(): string {
   return ['usage: freehand <command> [args]', '', ...Object.entries(COMMANDS).map(([name, c]) => `  ${name.padEnd(width)}  ${c.about}`)].join('\n')
 }
 
+/** Whether uv is on the path. */
+export function hasUv(): boolean {
+  try { execFileSync('uv', ['--version'], { stdio: 'ignore' }); return true } catch { return false }
+}
+
 /** The program and arguments a command runs as. */
-export function invocation(name: string, args: readonly string[]): [string, string[]] {
+export function invocation(name: string, args: readonly string[], uv = hasUv()): [string, string[]] {
   const c = COMMANDS[name]
-  const script = join(root, c.script)
-  return c.runtime === 'node' ? [process.execPath, [script, ...args]] : [process.env.FREEHAND_PYTHON || 'python3', [script, ...args]]
+  if (c.runtime === 'node') return [process.execPath, [runnable(c.script), ...args]]
+  const script = source(c.script)
+  if (process.env.FREEHAND_PYTHON) return [process.env.FREEHAND_PYTHON, [script, ...args]]
+  return uv ? ['uv', ['run', '--quiet', '--script', script, ...args]] : ['python3', [script, ...args]]
 }
 
 function main(): void {
   const [name, ...args] = process.argv.slice(2)
-  if (name === '--version') { console.log((JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version); return }
+  if (name === '--version') { console.log((JSON.parse(readFileSync(source('package.json'), 'utf8')) as { version: string }).version); return }
   if (!name || name === 'help' || name === '--help' || name === '-h') { console.log(usage()); return }
   if (!(name in COMMANDS)) { console.error(`freehand: no command "${name}"\n\n${usage()}`); process.exit(2) }
   const [program, argv] = invocation(name, args)

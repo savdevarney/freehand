@@ -24,6 +24,9 @@ function folder(files: Record<string, number>): string {
 test('every command points at a script that exists', () => {
   for (const [name, c] of Object.entries(COMMANDS)) assert.ok(existsSync(join(import.meta.dirname, '..', c.script)), name)
   assert.equal(invocation('marks', ['a.pdf'])[1].at(-1), 'a.pdf')
+  const [uv, uvArgs] = invocation('marks', ['a.pdf'], true)
+  assert.deepEqual([uv, uvArgs.slice(0, 3)], ['uv', ['run', '--quiet', '--script']], 'with uv, Python is a detail')
+  assert.equal(invocation('marks', ['a.pdf'], false)[0], 'python3')
 })
 
 test('freehand lists its commands, runs one with its arguments, and passes its exit code on', () => {

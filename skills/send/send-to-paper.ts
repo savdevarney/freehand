@@ -26,10 +26,12 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse, parseDocument } from 'yaml'
 import { buildRecord, pdfName, snapshot, type Mode, type SentRecord } from '../../src/core.ts'
+import { runnable, source } from '../../src/where.ts'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const RENDERER = join(here, 'render.ts')
-const CORE = join(here, '..', '..', 'src', 'core.ts')
+// The renderer runs as this file does (from source, or from the build); what's fingerprinted is
+// always its source, so a copy isn't sent again just because it was rendered from the build.
+const RENDERER = runnable('skills/send/render.ts')
+const SOURCES = [source('skills/send/render.ts'), source('src/core.ts')]
 
 // One artifact must download into Apps Script in one fetch (50 MB at most), so a batch stays under
 // this, and a run makes at most MAX_BATCHES (the workflow has that many upload steps). The rest waits.
@@ -187,7 +189,7 @@ export interface Manifest {
 export const emptyManifest = (): Manifest => ({ copies: {}, rounds: {} })
 
 /** What a copy is built from: its words, every local picture it shows, and the renderer. */
-export function fingerprint(file: string, renderer: string[] = [RENDERER, CORE]): string {
+export function fingerprint(file: string, renderer: string[] = SOURCES): string {
   const h = createHash('sha256')
   const text = readFileSync(file, 'utf8')
   h.update(text)

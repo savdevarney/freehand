@@ -14,9 +14,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { source } from '../../src/where.ts'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const EXAMPLE = join(here, '..', 'send', 'paper.example.yml')
+const EXAMPLE = source('skills/send/paper.example.yml')
 export const WORKFLOW = '.github/workflows/send-to-paper.yml'
 
 /** owner/name from a git remote URL, ssh or https. */

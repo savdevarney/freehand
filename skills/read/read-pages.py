@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+# Its dependencies, for `uv run` (and `freehand`), which installs them on first use. The same as
+# its requirements file, for pip.
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["supernotelib==0.7.3", "pillow>=10"]
+# ///
 """Track a Supernote's notebooks page by page: what's new, what changed, and what's left to read.
 
     python3 skills/read/read-pages.py --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD]

@@ -8,17 +8,29 @@
     "node": ">=22.18"
   },
   "bin": {
-    "freehand": "cli/freehand.ts"
+    "freehand": "dist/cli/freehand.js"
   },
+  "files": [
+    "dist/",
+    "cli/",
+    "src/",
+    "skills/",
+    "script/",
+    "!**/*.test.ts",
+    "docs/",
+    "settings.example.json"
+  ],
   "scripts": {
     "build": "node script/build.ts",
     "test": "node --test 'src/**/*.test.ts' 'script/*.test.ts' 'tools/*.test.ts' 'skills/*/*.test.ts' 'cli/*.test.ts'",
-    "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm test",
+    "check": "tsc -p tsconfig.json && tsc -p script/tsconfig.json && node script/build.ts --check && npm test && npm run build:cli && node dist/cli/freehand.js --version",
     "render": "node skills/send/render.ts",
     "clip": "node skills/send/clip.ts",
     "scripts:create": "node tools/deploy-scripts.ts --create",
     "scripts:push": "node tools/deploy-scripts.ts",
-    "skills:link": "node tools/link-skills.ts"
+    "skills:link": "node tools/link-skills.ts",
+    "build:cli": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build:cli"
   },
   "dependencies": {
     "@ghostery/adblocker-playwright": "2.20.3",
