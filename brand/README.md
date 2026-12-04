@@ -10,8 +10,10 @@ Freehand looks the way its pages do on an e-ink screen: black ink on white paper
 | `freehand-mark-small.svg` | The same page and caret without the lines, for 16 to 40px: favicons, app icons, inline beside text. |
 | `freehand-wordmark.svg` | The mark and "freehand" in Sav Hand, with the underline that loops back. The README's title. |
 | `*-dark.svg` | Each of the above in light ink with no paper, for GitHub's dark theme (use a `<picture>` with a `prefers-color-scheme: dark` source). |
-| `fonts/` | Sav Hand (Regular, Bold, Black), drawn from Sav DeVarney's own handwriting, which `draw.py` reads. Its license is still being settled, so it isn't in the repo yet. |
+| `fonts/` | Sav Hand (Regular, Bold, Black), drawn from Sav DeVarney's own handwriting, which `draw.py` reads. It's hers and not part of the repo or its license; ask for a copy if you're changing the diagrams. |
 | `draw.py` | Draws every file here and the diagrams in `docs/images/`. Run `uv run --script brand/draw.py` after changing it. |
+
+The mark, the wordmark and the diagrams are under the repo's MIT license like everything else.
 
 ## The rules
 
