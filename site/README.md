@@ -26,4 +26,6 @@ npm run site:deploy
 
 copies the font into `site/fonts/`, builds the docs, and runs `wrangler pages deploy site --project-name freehand`. `_headers` sets the security headers and caching.
 
+The command pins the Cloudflare account with `CLOUDFLARE_ACCOUNT_ID=094e74ce29f7246eb2cced2787f80294` (the devarney.co account, where the `freehand` Pages project lives). A wrangler login that can see more than one account fails a non-interactive deploy until one is named. The ID is an account identifier, not a secret.
+
 **The docs have their own Content-Security-Policy.** The page's is strict: no inline script or style. Starlight's pages carry a few small inline scripts, so `/docs/*` replaces the policy (it detaches the page's, then sets its own) with one that allows each of those scripts by hash, `'wasm-unsafe-eval'` for the search, and inline style *attributes* only. The page keeps its policy. The block in `_headers` between `BEGIN docs policy` and `END docs policy` is written by `docs-site/scripts/csp.ts` after every docs build, so after upgrading Starlight, build the docs and commit the new hashes. CI runs `node docs-site/scripts/csp.ts --check`.
