@@ -215,15 +215,13 @@ def mark_small() -> str:
 
 
 def wordmark() -> str:
-    """The mark and "freehand" in Sav Hand, with the underline that loops back."""
+    """The mark and "freehand" in Sav Hand. The hand and the nib say enough; no underline."""
     size = 96
     tw = text_width('freehand', size, 900)
-    w, h = int(150 + tw + 40), 150
-    swash = (f'<path d="M150 124 C 250 132, {150 + tw * 0.6:.0f} 114, {150 + tw - 40:.0f} 121 C {150 + tw:.0f} 123, {150 + tw + 22:.0f} 114, {150 + tw + 14:.0f} 107 '
-             f'C {150 + tw + 6:.0f} 100, {150 + tw - 18:.0f} 110, {150 + tw - 8:.0f} 127" fill="none" stroke="{INK}" stroke-width="4" stroke-linecap="round"/>')
+    w, h = int(150 + tw + 16), 150
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="freehand">'
             f'<title>freehand</title><defs>{MARK_DEFS}</defs><g transform="translate(6 12) scale(1.05)">{MARK_BODY}</g>'
-            f'{hand("freehand", 150, 100, size, 900)}{swash}</svg>\n')
+            f'{hand("freehand", 150, 100, size, 900)}</svg>\n')
 
 
 # ---------------------------------------------------------------------------------------------

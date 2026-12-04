@@ -8,7 +8,7 @@ Freehand looks the way its pages do on an e-ink screen: black ink on white paper
 |---|---|
 | `freehand-mark.svg` | The mark: the writing ✦. Ask Agent's ✦ with its bottom point drawn out into a pen nib, slit and breather hole. A clean outline, coloured in with the same zigzag as Ask Agent's ✦ (rows 0.2 of the half-width). Headers, the site, anywhere 48px or bigger. |
 | `freehand-mark-small.svg` | The same ✦ filled solid, for 16 to 40px: favicons, app icons, inline beside text. The slit and hole still read; the colouring in wouldn't. |
-| `freehand-wordmark.svg` | The mark and "freehand" in Sav Hand, with the underline that loops back. The README's title. |
+| `freehand-wordmark.svg` | The mark and "freehand" in Sav Hand. The README's title. |
 | `*-dark.svg` | Each of the above in light ink with no paper, for GitHub's dark theme (use a `<picture>` with a `prefers-color-scheme: dark` source). |
 | `fonts/` | Sav Hand (Regular, Bold, Black), drawn from Sav DeVarney's own handwriting, which `draw.py` reads. It's hers and not part of the repo or its license; ask for a copy if you're changing the diagrams. |
 | `draw.py` | Draws every file here and the diagrams in `docs/images/`. Run `uv run --script brand/draw.py` after changing it. |
