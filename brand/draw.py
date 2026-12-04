@@ -459,6 +459,31 @@ def spark(cx: float, cy: float, r: float, solid: bool = True, stroke: float = 3)
     return f'<path d="{d} Z" fill="{fill}" stroke="{INK}" stroke-width="{stroke}" stroke-linejoin="round"/>'
 
 
+def nav_icons() -> dict[str, str]:
+    """The site's links as small drawn pictures, for a phone's header, where the words won't fit in one
+    row: the loop, Ask Agent's ✦, a laptop, a plus, a page, and code brackets for GitHub. Each is drawn
+    in a 48 box with the same pen as the diagrams, and the header shows it at about 28px."""
+    import math
+    def sheet(body: str) -> str:
+        return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">{body}</svg>\n'
+    pen = 2.8
+    # the loop: most of a circle, and an arrow at the end of it
+    arc = [(24 + 15 * math.cos(math.radians(a)), 24 + 15 * math.sin(math.radians(a))) for a in range(-60, 241, 25)]
+    loop_icon = line(arc, 401, head=True, stroke=pen)
+    ask_icon = spark(24, 24, 17, solid=False, stroke=pen)
+    # start local: a laptop with a prompt on its screen
+    laptop = box(9, 10, 30, 22, 403, stroke=pen) + line([(4, 38), (44, 38)], 404, stroke=pen)
+    laptop += line([(15, 17), (20, 21), (15, 25)], 405, stroke=pen - 0.4) + line([(23, 26), (31, 26)], 406, stroke=pen - 0.4)
+    plus = line([(24, 9), (24, 39)], 407, stroke=pen + 0.4) + line([(9, 24), (39, 24)], 408, stroke=pen + 0.4)
+    page = box(12, 6, 24, 36, 409, stroke=pen)
+    for i, w in enumerate((16, 12, 15, 9)):
+        page += line([(17, 15 + i * 6.5), (17 + w, 15 + i * 6.5)], 410 + i, stroke=pen - 0.8)
+    code = line([(16, 14), (6, 24), (16, 34)], 415, stroke=pen) + line([(32, 14), (42, 24), (32, 34)], 416, stroke=pen)
+    code += line([(27, 10), (21, 38)], 417, stroke=pen)
+    return {name: sheet(body) for name, body in (('loop', loop_icon), ('ask', ask_icon), ('start', laptop),
+                                                  ('extend', plus), ('docs', page), ('github', code))}
+
+
 def ask_device() -> str:
     """Ask Agent on the site: a notebook page with a question lassoed, Claude answering beside it."""
     b = box(14, 14, 792, 472, 310, stroke=3.2, fill='url(#hatch)')
@@ -538,6 +563,8 @@ if __name__ == '__main__':
         HERE / 'github-social-preview.svg': og(1280, 640),
     }
     out[ROOT / 'site' / 'images' / 'loop.svg'] = out[ROOT / 'docs' / 'images' / 'loop.svg']
+    for name, text in nav_icons().items():
+        out[ROOT / 'site' / 'images' / f'nav-{name}.svg'] = text
     out[ROOT / 'site' / 'images' / 'mark.svg'] = out[HERE / 'freehand-mark.svg']
     # GitHub's dark theme: the same drawing in light ink with no paper, for a <picture> source.
     # The diagrams keep their white sheet, so they read the same in both.
