@@ -4,7 +4,9 @@
  * as a sync app keeps them (cli/place.ts). Both describe their storage as a Store, and this decides
  * what happens. Pure: no Node or Google APIs.
  *
- * - A proof is always a new file in the proofs folder: a proof is never replaced.
+ * - A proof is always a new file in the proofs folder: a proof is never replaced. One already there
+ *   by its name (`<title> - proof <n>.pdf`) was sent already, by a run that stopped before it could
+ *   record it: it's kept as it is, marks and all, and not made twice.
  * - A reading copy goes over its old file (so the device keeps its marks beside it, by name), or is
  *   created. Before a copy with marks is rewritten, the old PDF and its .mark are kept in
  *   kept/<name>/<time>/.
@@ -45,6 +47,8 @@ export interface Store<Folder, File, Pdf> {
   child(folder: Folder, name: string): Folder
   /** The file of that name inside, if there is one. */
   file(folder: Folder, name: string): File | null
+  /** A file's ID (Drive) or path (disk). */
+  idOf(file: File): string
   /** A new file; returns its ID or path. */
   create(folder: Folder, name: string, pdf: Pdf): string
   /** New contents for an existing file, which keeps its ID or path; returns it. */
@@ -55,7 +59,7 @@ export interface Store<Folder, File, Pdf> {
 /** The person's folders: from settings.json (IDs in Drive, paths on disk). */
 export interface Roots { documents: string; copies: string; proofs: string; kept: string }
 
-export interface Placed { fileId: string; created?: true; kept?: string | false }
+export interface Placed { fileId: string; created?: true; kept?: string | false; already?: true }
 
 /** Put one PDF where its entry says. `stamp` names the kept folder, if a marked copy is rewritten. */
 export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string): Placed {
@@ -65,7 +69,10 @@ export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf:
   if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`)
   let folder = store.folder(id)
   for (const name of e.under) folder = store.child(folder, name)
-  if (e.mode === 'proof') return { fileId: store.create(folder, e.name, pdf), created: true }
+  if (e.mode === 'proof') {
+    const sent = store.file(folder, e.name)
+    return sent ? { fileId: store.idOf(sent), already: true } : { fileId: store.create(folder, e.name, pdf), created: true }
+  }
   if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
   const old = store.file(folder, e.name)
   if (!old) return { fileId: store.create(folder, e.name, pdf), created: true }

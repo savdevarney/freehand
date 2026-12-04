@@ -349,7 +349,10 @@ var Freehand = (() => {
     if (!id) throw new Error(`no folder for ${e.path}: the entry has no folder ID and no setting`);
     let folder = store.folder(id);
     for (const name of e.under) folder = store.child(folder, name);
-    if (e.mode === "proof") return { fileId: store.create(folder, e.name, pdf), created: true };
+    if (e.mode === "proof") {
+      const sent = store.file(folder, e.name);
+      return sent ? { fileId: store.idOf(sent), already: true } : { fileId: store.create(folder, e.name, pdf), created: true };
+    }
     if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
     const old = store.file(folder, e.name);
     if (!old) return { fileId: store.create(folder, e.name, pdf), created: true };
@@ -492,6 +495,7 @@ var Freehand = (() => {
       folder: (id) => DriveApp.getFolderById(id),
       child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
       file: (folder, name) => first(folder.getFilesByName(name)),
+      idOf: (file) => file.getId(),
       create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
       replace: (file, pdf) => {
         if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");

@@ -95,7 +95,11 @@ test('render --place: a proof goes to proofs and is never written over; a copy g
   const p = placeRendered(join(dir, 'Plan - proof 1.pdf'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {})
   assert.equal(p.fileId, join(top, 'Supernote/Document/proofs/Plan - proof 1.pdf'))
   assert.ok(existsSync(join(top, 'freehand/sent/Plan (proof 1, 2026-12-04).json')))
-  assert.throws(() => placeRendered(join(dir, 'Plan - proof 1.pdf'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {}), /EEXIST/)
+  // Placed again (a run stopped before recording it): the proof on the device, maybe marked, is kept.
+  writeFileSync(join(top, 'Supernote/Document/proofs/Plan - proof 1.pdf'), '%PDF marked on the device')
+  const again = placeRendered(join(dir, 'Plan - proof 1.pdf'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {})
+  assert.equal(again.already, true)
+  assert.equal(readFileSync(join(top, 'Supernote/Document/proofs/Plan - proof 1.pdf'), 'utf8'), '%PDF marked on the device')
   writeFileSync(join(dir, 'Notes.pdf'), '%PDF copy')
   writeFileSync(join(dir, 'Notes.json'), '{}')
   writeFileSync(join(dir, 'Notes.md'), '')
