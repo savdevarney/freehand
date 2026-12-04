@@ -1,0 +1,16 @@
+{
+  "name": "Ask Agent",
+  "desc": "Ask Claude from the page: lasso your writing or select text in a PDF, and the conversation opens beside it.",
+  "author": "Sav DeVarney",
+  "iconPath": "assets/icon.png",
+  "versionName": "0.9.10",
+  "versionCode": "41",
+  "pluginID": "zn596u1nfh10nx8m",
+  "pluginKey": "AskAgent",
+  "jsMainPath": "index",
+  "uses-permissions": [
+    "plugin.permission.FILE:READ",
+    "plugin.permission.FILE:WRITE",
+    "plugin.permission.INTERNET"
+  ]
+}

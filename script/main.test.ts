@@ -1,0 +1,513 @@
+/**
+ * Runs the built script (dist/Code.js, exactly what gets pasted) against a fake Google: Drive,
+ * Docs and the rest, in memory. Checks the parts that would be slow to debug in the Apps Script
+ * editor: what a tag triggers, what gets written where, and what the tag says afterwards.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createContext, runInContext } from 'node:vm'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const code = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'dist', 'Code.js'), 'utf8')
+const TODAY = '2026-11-30'
+
+interface Node { id: string; name: string; parent: string | null; folder: boolean; trashed: boolean;
+  description: string; content: string; created: number; updated: number; mime: string }
+
+interface FakeArtifact { id: number; name: string; created_at: string; expired?: boolean; files: Record<string, string>; deleted?: boolean }
+
+function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[]; deleteCode?: number } = {}) {
+  let n = 0
+  const nodes = new Map<string, Node>()
+  const props = new Map<string, string>()
+  const now = opts.now ?? Date.parse('2026-11-30T12:00:00Z')
+  const log: string[] = []
+  const watched: { name: string; parent: string; modifiedTime: string }[] = []
+  const dispatches: string[] = []
+  const docs = new Map<string, { images: { w: number; h: number; alt: string }[]; paragraphs: number; laidOut?: Record<string, unknown> }>()
+
+  const add = (name: string, parent: string | null, extra: Partial<Node> = {}): Node => {
+    const node: Node = { id: `id${++n}`, name, parent, folder: false, trashed: false, description: '', content: '',
+      created: now, updated: now, mime: 'text/plain', ...extra }
+    nodes.set(node.id, node)
+    return node
+  }
+  const live = (pred: (x: Node) => boolean) => [...nodes.values()].filter((x) => !x.trashed && pred(x))
+  const iter = <T>(items: T[]) => { let i = 0; return { hasNext: () => i < items.length, next: () => items[i++] } }
+  const blob = (content: string, name = '') => ({
+    content, name,
+    getBytes: () => [...Buffer.from(content, 'latin1')],
+    getDataAsString: () => content,
+    getName() { return this.name },
+    setName(nm: string) { this.name = nm; return this },
+    setContentType() { return this },
+  })
+  type Blob = ReturnType<typeof blob>
+
+  const fileApi = (node: Node): Record<string, unknown> => ({
+    getId: () => node.id,
+    getName: () => node.name,
+    getParents: () => iter(node.parent ? [folderApi(nodes.get(node.parent)!)] : []),
+    getDescription: () => node.description,
+    setDescription: (d: string) => { node.description = d; node.updated = now + 1 },
+    getBlob: () => blob(node.content, node.name),
+    getDateCreated: () => new Date(node.created),
+    getLastUpdated: () => new Date(node.updated),
+    setTrashed: (t: boolean) => { node.trashed = t },
+    makeCopy: (name: string, folder: { getId(): string }) => {
+      const copy = add(name, folder.getId(), { mime: node.mime, content: node.content })
+      const d = docs.get(node.id)
+      if (d) docs.set(copy.id, { images: d.images.map((i) => ({ ...i })), paragraphs: d.paragraphs })
+      return fileApi(copy)
+    },
+    getAs: (mime: string) => {
+      assert.equal(mime, 'application/pdf')
+      const d = docs.get(node.id)
+      const pages = 3 + (d?.laidOut?.done ? 1 : 0)
+      return blob('%PDF /Type /Pages ' + '<< /Type /Page >> '.repeat(pages), node.name + '.pdf')
+    },
+  })
+  const folderApi = (node: Node): Record<string, unknown> => ({
+    getId: () => node.id,
+    getFiles: () => iter(live((x) => x.parent === node.id && !x.folder).map(fileApi)),
+    getFilesByName: (nm: string) => iter(live((x) => x.parent === node.id && !x.folder && x.name === nm).map(fileApi)),
+    getFoldersByName: (nm: string) => iter(live((x) => x.parent === node.id && x.folder && x.name === nm).map(folderApi)),
+    getFolders: () => iter(live((x) => x.parent === node.id && x.folder).map(folderApi)),
+    getName: () => node.name,
+    createFolder: (nm: string) => folderApi(add(nm, node.id, { folder: true })),
+    createFile: (a: string | Blob, content?: string, mime?: string) => {
+      const f = typeof a === 'string' ? add(a, node.id, { content: content ?? '', mime: mime ?? 'text/plain' })
+        : add(a.name, node.id, { content: a.content, mime: 'application/pdf' })
+      return fileApi(f)
+    },
+  })
+
+  const docApi = (id: string) => {
+    const d = docs.get(id)
+    assert.ok(d, 'not a Doc')
+    const laid: Record<string, unknown> = (d.laidOut = { lineSpacing: [] as number[], appended: [] as string[] })
+    const chain = new Proxy({}, { get: (_t, prop) => (...args: unknown[]) => {
+      if (prop === 'setPageWidth') laid.pageWidth = args[0]
+      if (prop === 'setMarginRight') laid.marginRight = args[0]
+      return chain
+    } })
+    const body = new Proxy({}, { get: (_t, prop) => {
+      if (prop === 'getImages') return () => d.images.map((img) => ({
+        getWidth: () => img.w, getHeight: () => img.h, getAltTitle: () => img.alt,
+        setWidth(w: number) { img.w = w; return this }, setHeight(h: number) { img.h = h; return this },
+      }))
+      if (prop === 'getParagraphs') return () => Array.from({ length: d.paragraphs }, () => ({
+        setLineSpacing: (x: number) => { (laid.lineSpacing as number[]).push(x) },
+      }))
+      if (prop === 'appendPageBreak') return () => { laid.done = true }
+      if (prop === 'appendParagraph') return (t: string) => { (laid.appended as string[]).push(t); return chain }
+      return (...args: unknown[]) => { (chain as Record<string, (...a: unknown[]) => unknown>)[String(prop)](...args); return body }
+    } })
+    return {
+      getBody: () => body,
+      getFooter: () => null,
+      addFooter: () => ({ clear: () => undefined, appendParagraph: (t: string) => { laid.footer = t; return chain } }),
+      saveAndClose: () => undefined,
+    }
+  }
+
+  const g = {
+    console: { log: (s: string) => log.push(s) },
+    DriveApp: {
+      getFolderById: (id: string) => { const x = nodes.get(id); assert.ok(x?.folder, `no folder ${id}`); return folderApi(x) },
+      getFileById: (id: string) => { const x = nodes.get(id); assert.ok(x, `no file ${id}`); return fileApi(x) },
+    },
+    DocumentApp: { openById: docApi, ParagraphHeading: { HEADING1: 'H1' } },
+    Drive: { Files: {
+      list: (a: { q: string }) => {
+        const watch = /'([^']+)' in parents and trashed = false and modifiedTime > '([^']+)'/.exec(a.q)
+        if (watch) return { files: watched.filter((f) => f.parent === watch[1] && Date.parse(f.modifiedTime) > Date.parse(watch[2])) }
+        return { files: live((x) => x.mime === 'application/vnd.google-apps.document' && /freehand/i.test(x.description + x.name))
+          .map((x) => ({ id: x.id, name: x.name, description: x.description, modifiedTime: new Date(x.updated).toISOString() })) }
+      },
+      update: (_r: unknown, id: string, b: Blob) => { const x = nodes.get(id)!; x.content = b.content; log.push(`update ${x.name}`) },
+    } },
+    Docs: { Documents: { get: () => ({ revisionId: 'REV0123456789xyz' }) } },
+    UrlFetchApp: { fetch: (url: string, o: { method?: string; headers?: Record<string, string>; followRedirects?: boolean } = {}) => {
+      const art = /\/actions\/artifacts(?:\/(\d+)(\/zip)?)?(\?|$)/.exec(url)
+      if (art) {
+        assert.ok(o.headers?.Authorization, 'GitHub calls carry the token')
+        const list = opts.artifacts || []
+        if (!art[1]) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ artifacts: list.filter((a) => !a.deleted).map((a) => ({ id: a.id, name: a.name, created_at: a.created_at, expired: !!a.expired })) }) }
+        const a = list.find((x) => x.id === Number(art[1]))!
+        if (art[2]) {
+          assert.equal(o.followRedirects, false, 'the redirect is followed by hand, without the token')
+          return { getResponseCode: () => 302, getAllHeaders: () => ({ Location: `https://storage.example/${a.id}` }) }
+        }
+        assert.equal(o.method, 'delete')
+        if (opts.deleteCode) return { getResponseCode: () => opts.deleteCode }
+        a.deleted = true
+        return { getResponseCode: () => 204 }
+      }
+      if (url.startsWith('https://storage.example/')) {
+        assert.ok(!o.headers?.Authorization, 'storage never sees the GitHub token')
+        const a = (opts.artifacts || []).find((x) => x.id === Number(url.split('/').pop()))!
+        return { getResponseCode: () => 200, getBlob: () => blob(JSON.stringify(a.files), 'zip') }
+      }
+      if (url.startsWith('https://api.github.com/')) {
+        dispatches.push(url)
+        return { getResponseCode: () => opts.github ?? 204, getContentText: () => 'nope' }
+      }
+      return { getResponseCode: () => 200,
+        getContentText: () => '# **Title**\n\n**![][image1]**\n\nWords.\n\n[image1]: <data:image/png;base64,AAAA>\n' }
+    } },
+    Utilities: {
+      formatDate: () => TODAY,
+      computeDigest: () => [0, 255, -1],
+      newBlob: (bytes: number[]) => ({ getDataAsString: () => Buffer.from(bytes).toString('latin1') }),
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      unzip: (z: Blob) => Object.entries(JSON.parse(z.content) as Record<string, string>).map(([nm, c]) => blob(c, nm)),
+    },
+    Session: { getScriptTimeZone: () => 'America/Los_Angeles' },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (k: string) => props.get(k) ?? null, setProperty: (k: string, v: string) => { props.set(k, v) },
+      deleteProperty: (k: string) => { props.delete(k) } }) },
+    LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock: () => undefined }) },
+    ScriptApp: { getProjectTriggers: () => [], deleteTrigger: () => undefined, getOAuthToken: () => 't',
+      newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create: () => undefined }) }) }) },
+    CardService: new Proxy({}, { get: (_t, prop) => {
+      if (prop === 'TextButtonStyle') return { FILLED: 'FILLED' }
+      if (prop === 'SelectionInputType') return { DROPDOWN: 'DROPDOWN' }
+      const built: string[] = []
+      const chain: unknown = new Proxy(() => chain, { get: (_x, m) => m === 'build' ? () => ({ built, kind: String(prop) }) : (...a: unknown[]) => { built.push(`${String(m)}(${a.map((v) => typeof v === 'string' ? v : '').join(',')})`); return chain } })
+      return () => chain
+    } }),
+    Date: class extends Date { constructor(...a: (number | string)[]) { super(a.length ? a[0] : now) } static now() { return now } },
+  }
+
+  // Drive layout: freehand/{settings.json, sent/, inbox/}, Supernote/Document/{proofs, study}
+  const freehand = add('freehand', null, { folder: true })
+  const documents = add('Document', null, { folder: true })
+  const proofs = add('proofs', documents.id, { folder: true })
+  const study = add('study', documents.id, { folder: true })
+  const sent = add('sent', freehand.id, { folder: true })
+  add('settings.json', freehand.id, { content: JSON.stringify({ freehand: 1, tablet: 'supernote',
+    documents: { folderId: documents.id }, proofs: { folderId: proofs.id }, copies: { folderId: study.id }, sent: { folderId: sent.id } }) })
+  props.set('FREEHAND_FOLDER_ID', freehand.id)
+
+  const addDoc = (name: string, description: string, updated = now) => {
+    const d = add(name, null, { mime: 'application/vnd.google-apps.document', description, updated })
+    docs.set(d.id, { images: [{ w: 468, h: 234, alt: 'four-steps' }, { w: 200, h: 100, alt: '' }], paragraphs: 5 })
+    return d
+  }
+
+  const ctx = createContext(g)
+  runInContext(code, ctx)
+  const call = (fn: string) => runInContext(`${fn}()`, ctx)
+  const callWith = (fn: string, e: unknown) => { (ctx as Record<string, unknown>).__e = e; return runInContext(`${fn}(__e)`, ctx) }
+  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, now, folders: { freehand, proofs, study, sent, documents } }
+}
+
+test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
+  const g = google()
+  const doc = g.addDoc('freehand', 'my notes\nfreehand: proof')
+  g.call('scanNow')
+
+  const pdfs = g.live((x) => x.parent === g.folders.proofs.id)
+  assert.deepEqual(pdfs.map((x) => x.name), [`freehand - proof 1.pdf`])
+  const sentNames = g.live((x) => x.parent === g.folders.sent.id).map((x) => x.name).sort()
+  assert.deepEqual(sentNames, [`freehand (proof 1, ${TODAY}).json`, `freehand (proof 1, ${TODAY}).md`])
+  assert.equal(doc.description, `my notes\nfreehand: proof 1 sent ${TODAY}`)
+
+  const record = JSON.parse(g.live((x) => x.name.endsWith('.json') && x.parent === g.folders.sent.id)[0].content)
+  assert.equal(record.pages, 4)
+  assert.equal(record.done_page, 4)
+  assert.deepEqual(record.images, ['four-steps', null])
+  assert.equal(record.source.revision, 'REV0123456789xyz')
+  assert.equal(record.version, 'rev REV0123456')
+  assert.equal(record.sha256, '00ffff')
+  assert.equal(record.made_by, 'freehand-script')
+  const snap = g.live((x) => x.name.endsWith('.md') && x.parent === g.folders.sent.id)[0].content
+  assert.equal(snap, '# Title\n\n{{image:four-steps}}\n\nWords.\n')
+
+  // the working copy was laid out for the tablet, then trashed
+  const work = [...g.nodes.values()].find((x) => x.name.endsWith('(being made)'))!
+  assert.ok(work.trashed)
+  const laid = g.docs.get(work.id)!.laidOut!
+  assert.equal(laid.pageWidth, 432)
+  assert.equal(laid.marginRight, 100.8)
+  assert.equal(laid.footer, `Google Doc: freehand · proof 1 · ${TODAY} · rev REV0123456`)
+  assert.ok(laid.done)
+  assert.deepEqual(g.docs.get(work.id)!.images.map((i) => [i.w, i.h]), [[295, 148], [200, 100]])
+  assert.deepEqual(laid.lineSpacing, [1.5, 1.5, 1.5, 1.5, 1.5])
+
+  // nothing left to do: a second scan sends nothing
+  g.call('scanNow')
+  assert.equal(g.live((x) => x.parent === g.folders.proofs.id).length, 1)
+})
+
+test('asking for another round sends proof 2 beside proof 1', () => {
+  const g = google()
+  const doc = g.addDoc('freehand', 'freehand: proof')
+  g.call('scanNow')
+  doc.description = 'freehand: proof'
+  g.call('scanNow')
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name),
+    [`freehand - proof 1.pdf`, `freehand - proof 2.pdf`])
+  assert.equal(doc.description, `freehand: proof 2 sent ${TODAY}`)
+})
+
+test('a copy waits until the Doc is quiet, then lands in its folder and is rewritten in place', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z')
+  const g = google({ now })
+  const doc = g.addDoc('reading', 'freehand: copy, folder: study/papers', now - 5 * 60 * 1000)
+  g.call('scanNow')
+  assert.equal(g.live((x) => x.name === 'reading.pdf').length, 0, 'edited 5 minutes ago: wait')
+
+  doc.updated = now - 60 * 60 * 1000
+  g.call('scanNow')
+  const papers = g.live((x) => x.folder && x.name === 'papers')[0]
+  assert.ok(papers, 'made study/papers')
+  assert.deepEqual(g.live((x) => x.parent === papers.id).map((x) => x.name), ['reading.pdf'])
+  assert.equal(doc.description, `freehand: copy, folder: study/papers, updated ${TODAY}`)
+  assert.ok(g.live((x) => x.name === `reading (copy 1, ${TODAY}).json`).length)
+
+  g.call('scanNow')
+  assert.equal(g.live((x) => x.name.startsWith('reading (copy')).length, 2, 'unchanged since: not redone')
+
+  doc.updated = now - 45 * 60 * 1000 + 1 // edited again (after the last copy), and quiet since
+  g.props.set(`copy:${doc.id}`, String(now - 50 * 60 * 1000))
+  g.call('scanNow')
+  assert.ok(g.log.includes('update reading.pdf'), 'same file, new pages')
+  assert.equal(g.live((x) => x.name === 'reading.pdf').length, 1)
+  assert.ok(g.live((x) => x.name === `reading (copy 2, ${TODAY}).json`).length)
+})
+
+test('an agent asks through the inbox and gets an answer', () => {
+  const g = google()
+  const doc = g.addDoc('plan', '')
+  g.call('setup') // makes the inbox
+  const inbox = g.live((x) => x.folder && x.name === 'inbox')[0]
+  g.nodes.set('req', { id: 'req', name: 'send-plan.json', parent: inbox.id, folder: false, trashed: false,
+    description: '', content: JSON.stringify({ op: 'send', docId: doc.id, mode: 'proof' }), created: 0, updated: 0, mime: 'application/json' })
+  g.call('run')
+  const answer = JSON.parse(g.live((x) => x.name === 'send-plan.done.json')[0].content)
+  assert.equal(answer.ok, true)
+  assert.equal(answer.record.pdf, `plan - proof 1.pdf`)
+  assert.ok(g.nodes.get('req')!.trashed)
+  assert.equal(doc.description, `freehand: proof 1 sent ${TODAY}`)
+})
+
+test('a failure is written into the tag, and the Doc is skipped until the line is edited', () => {
+  const g = google()
+  const doc = g.addDoc('broken', 'freehand: proof')
+  g.docs.delete(doc.id) // DocumentApp can't open it (as with a Doc that began as an import)
+  g.call('scanNow')
+  assert.match(doc.description, /^freehand: proof, error: /)
+  const before = g.nodes.size
+  g.call('scanNow')
+  assert.equal(g.nodes.size, before, 'skipped while the error is there')
+})
+
+// ---------------------------------------------------------------------------------------------
+// The watcher (the Supernote watcher, ported with its behaviour)
+
+const runIn = (g: ReturnType<typeof google>, fn: string, e: unknown) => g.callWith(fn, e)
+const ago = (now: number, minutes: number) => new Date(now - minutes * 60000).toISOString()
+function watching(opts: { github?: number; lastSeen?: string | null } = {}) {
+  const g = google({ github: opts.github })
+  g.props.set('GITHUB_TOKEN', 'ghp_secret')
+  g.props.set('GITHUB_REPO', 'me/memory')
+  g.props.set('FOLDER_IDS', 'NOTEBOOKS, BOOKS')
+  if (opts.lastSeen !== null) g.props.set('LAST_SEEN', opts.lastSeen ?? ago(g.now, 60))
+  return g
+}
+
+test('watcher: nothing changed, nothing started', () => {
+  const g = watching()
+  g.call('run')
+  assert.equal(g.dispatches.length, 0)
+})
+
+test('watcher: new pages, quiet for 3 minutes: the workflow starts once and LAST_SEEN moves on', () => {
+  const g = watching()
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) },
+    { name: 'Book.pdf.mark', parent: 'BOOKS', modifiedTime: ago(g.now, 5) })
+  g.call('run')
+  assert.deepEqual(g.dispatches, ['https://api.github.com/repos/me/memory/actions/workflows/supernote.yml/dispatches'])
+  assert.equal(g.props.get('LAST_SEEN'), ago(g.now, 5))
+  g.call('run')
+  assert.equal(g.dispatches.length, 1, 'nothing new since')
+})
+
+test('watcher: a sync still uploading waits', () => {
+  const g = watching()
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 1) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 0)
+  assert.ok(g.log.some((l) => /waiting for Drive to be quiet/.test(l)))
+})
+
+test('watcher: only notebooks and marks count; conflicts and excluded files never do', () => {
+  const g = watching()
+  g.watched.push({ name: 'book.pdf', parent: 'BOOKS', modifiedTime: ago(g.now, 10) },
+    { name: 'Ideas_conflict_1.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) },
+    { name: 'Private.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) })
+  g.props.set('EXCLUDE', 'private.note')
+  g.call('run')
+  assert.equal(g.dispatches.length, 0)
+})
+
+test('watcher: if GitHub refuses, LAST_SEEN stays put so the next run retries, and sending still runs', () => {
+  const g = watching({ github: 401 })
+  const before = g.props.get('LAST_SEEN')
+  g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 10) })
+  const doc = g.addDoc('plan', 'freehand: proof')
+  g.call('run')
+  assert.equal(g.props.get('LAST_SEEN'), before)
+  assert.ok(g.log.some((l) => /watcher: GitHub says the token is wrong/.test(l)))
+  assert.equal(doc.description, `freehand: proof 1 sent ${TODAY}`)
+})
+
+test('watcher: a first run watches from now; without its settings it does nothing', () => {
+  const g = watching({ lastSeen: null })
+  g.watched.push({ name: 'Old.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 600) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 0)
+  assert.equal(g.props.get('LAST_SEEN'), new Date(g.now).toISOString())
+
+  const bare = google()
+  bare.call('run')
+  assert.equal(bare.dispatches.length, 0)
+  assert.equal(bare.props.get('LAST_SEEN'), undefined)
+})
+
+test('watcher: a missing setting or a 404 says exactly what to fix', () => {
+  const g = watching()
+  g.props.delete('GITHUB_REPO')
+  assert.throws(() => g.call('dispatchNow'), /Set the script property GITHUB_REPO first/)
+  g.props.set('GITHUB_REPO', 'https://github.com/me/memory')
+  assert.throws(() => g.call('dispatchNow'), /GITHUB_REPO should be owner\/name/)
+  const h = watching({ github: 404 })
+  assert.throws(() => h.call('dispatchNow'), /can't find the workflow supernote.yml in me\/memory with this token/)
+})
+
+// ---------------------------------------------------------------------------------------------
+// The panel in a Doc, and clearing proofs
+
+test('panel: "Send as a proof" queues a request, and the next run sends it', () => {
+  const g = google()
+  const doc = g.addDoc('plan', '')
+  g.call('setup')
+  const res = runIn(g, 'sendFromPanel', { commonEventObject: { parameters: { docId: doc.id, mode: 'proof' }, formInputs: {} }, docs: { id: doc.id } })
+  assert.ok(res, 'returns an action response')
+  const req = g.live((x) => x.name.startsWith(`panel-${doc.id}-`))
+  assert.equal(req.length, 1)
+  assert.deepEqual(JSON.parse(req[0].content), { op: 'send', docId: doc.id, mode: 'proof' })
+  g.call('run')
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), [`plan - proof 1.pdf`])
+  assert.equal(doc.description, `freehand: proof 1 sent ${TODAY}`)
+})
+
+test('panel: a reading copy remembers its folder in the tag and lands there', () => {
+  const g = google()
+  const doc = g.addDoc('reading', 'my notes')
+  g.call('setup')
+  runIn(g, 'sendFromPanel', { commonEventObject: { parameters: { docId: doc.id, mode: 'copy' }, formInputs: { folder: { '': { stringInputs: { value: ['study/papers'] } } } } }, docs: { id: doc.id } })
+  assert.equal(doc.description, 'my notes\nfreehand: copy, folder: study/papers')
+  g.call('run')
+  const papers = g.live((x) => x.folder && x.name === 'papers')[0]
+  assert.deepEqual(g.live((x) => x.parent === papers.id).map((x) => x.name), ['reading.pdf'])
+  assert.equal(doc.description, `my notes\nfreehand: copy, folder: study/papers, updated ${TODAY}`)
+})
+
+test('panel: the card shows the tag and asks to read a Doc it may not see yet', () => {
+  const g = google()
+  const doc = g.addDoc('plan', 'freehand: proof 2 sent 2026-11-29')
+  const card = runIn(g, 'onDocsHomepage', { commonEventObject: { parameters: {} }, docs: { id: doc.id } }) as { kind: string }
+  assert.equal(card.kind, 'newCardBuilder')
+  const ask = runIn(g, 'onDocsHomepage', { commonEventObject: { parameters: {} }, docs: { addonHasFileScopePermission: false } }) as { built: string[] }
+  assert.ok(ask.built.some((b) => b.startsWith('addSection')))
+})
+
+test('clear: trashes proofs in the proofs folder, and nothing else', () => {
+  const g = google()
+  g.call('setup')
+  const inbox = g.live((x) => x.folder && x.name === 'inbox')[0]
+  const pdf = [...g.nodes.values()].find((x) => x.id === g.folders.proofs.id)!
+  g.nodes.set('p1', { id: 'p1', name: 'old (proof 1, 2026-11-29).pdf', parent: pdf.id, folder: false, trashed: false, description: '', content: '', created: 0, updated: 0, mime: 'application/pdf' })
+  g.nodes.set('elsewhere', { id: 'elsewhere', name: 'keep.pdf', parent: g.folders.study.id, folder: false, trashed: false, description: '', content: '', created: 0, updated: 0, mime: 'application/pdf' })
+  g.nodes.set('req2', { id: 'req2', name: 'clear.json', parent: inbox.id, folder: false, trashed: false, description: '',
+    content: JSON.stringify({ op: 'clear', fileIds: ['p1', 'elsewhere'] }), created: 0, updated: 0, mime: 'application/json' })
+  g.call('run')
+  assert.ok(g.nodes.get('p1')!.trashed)
+  assert.ok(!g.nodes.get('elsewhere')!.trashed)
+  const answer = JSON.parse(g.live((x) => x.name === 'clear.done.json')[0].content)
+  assert.deepEqual(answer.cleared, ['old (proof 1, 2026-11-29).pdf'])
+  assert.equal(answer.refused.length, 1)
+})
+
+// Paper from git: the "Send to paper" workflow leaves PDFs as artifacts; the script places them.
+const entry = (file: string, mode: 'copy' | 'proof', folderId: string, under: string[], name: string) =>
+  ({ file, source: `docs/${file}.md`, mode, path: `Supernote/Document/${under.join('/')}/${name}`, folder: { path: 'Supernote/Document', id: folderId }, under, name, commit: 'abc1234' })
+const batchOf = (artifact: string, entries: ReturnType<typeof entry>[], pdfs: Record<string, string>) =>
+  ({ 'paper-batch.json': JSON.stringify({ paper: 1, artifact, commit: 'abc1234', created: '2026-12-01T20:00:00Z', entries }), ...pdfs })
+
+test('paper: artifacts are placed oldest first, copies in place, proofs as new files, then deleted', () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const docs = g.folders.documents.id
+  // a copy was placed last week, and the person has marked it
+  const dives = g.live((x) => x.id === g.folders.study.id)[0]
+  const divesFolder = { id: 'dives', name: 'reading', parent: dives.id, folder: true, trashed: false, description: '', content: '', created: 0, updated: 0, mime: '' }
+  g.nodes.set('dives', divesFolder)
+  g.nodes.set('old45', { id: 'old45', name: '07 Reading.pdf', parent: 'dives', folder: false, trashed: false, description: '', content: '%PDF v1', created: 0, updated: 0, mime: 'application/pdf' })
+  g.nodes.set('mark45', { id: 'mark45', name: '07 Reading.pdf.mark', parent: 'dives', folder: false, trashed: false, description: '', content: 'ink', created: 0, updated: 0, mime: '' })
+
+  artifacts.push(
+    { id: 2, name: 'paper-bbbbbbb-1', created_at: '2026-12-01T21:00:00Z', files: batchOf('paper-bbbbbbb-1', [entry('001.pdf', 'copy', 'dives', [], '07 Reading.pdf')], { '001.pdf': '%PDF v3' }) },
+    { id: 1, name: 'paper-aaaaaaa-1', created_at: '2026-12-01T20:00:00Z', files: batchOf('paper-aaaaaaa-1', [
+      entry('001.pdf', 'copy', 'dives', [], '07 Reading.pdf'),
+      entry('002.pdf', 'copy', docs, ['courses', 'New Course'], '01 Intro.pdf'),
+      entry('003.pdf', 'proof', g.folders.proofs.id, [], 'piece (proof 2026-12-01).pdf'),
+    ], { '001.pdf': '%PDF v2', '002.pdf': '%PDF intro', '003.pdf': '%PDF proof' }) },
+    { id: 3, name: 'something-else', created_at: '2026-12-01T19:00:00Z', files: {} },
+  )
+  g.call('run')
+
+  assert.equal(g.nodes.get('old45')!.content, '%PDF v3', 'same file, newest pages last')
+  assert.deepEqual(g.log.filter((l) => l.startsWith('update')), ['update 07 Reading.pdf', 'update 07 Reading.pdf'])
+  assert.equal(g.live((x) => x.name === '07 Reading.pdf.mark' && x.id !== 'mark45').length, 2, 'the marked copy kept before each rewrite')
+  assert.ok(g.live((x) => x.folder && x.name === 'kept').length)
+  const course = g.live((x) => x.folder && x.name === 'New Course')[0]
+  assert.equal(g.nodes.get(course.parent!)!.name, 'courses')
+  assert.equal(g.live((x) => x.parent === course.id)[0].content, '%PDF intro')
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), ['piece (proof 2026-12-01).pdf'])
+  assert.deepEqual(artifacts.map((a) => [a.name, !!a.deleted]), [['paper-bbbbbbb-1', true], ['paper-aaaaaaa-1', true], ['something-else', false]])
+  const rec = JSON.parse(g.live((x) => x.name === `paper-aaaaaaa-1 (placed ${TODAY}).json`)[0].content)
+  assert.deepEqual(rec.entries.map((r: { mode: string; created?: boolean }) => [r.mode, !!r.created]), [['copy', false], ['copy', true], ['proof', true]])
+  assert.equal(g.props.get('PAPER_1'), undefined, 'progress cleared once deleted')
+})
+
+test('paper: if GitHub will not delete, the PDFs stay placed and the next run does not place them twice', () => {
+  const artifacts: FakeArtifact[] = [{ id: 7, name: 'paper-ccccccc-1', created_at: '2026-12-01T20:00:00Z',
+    files: batchOf('paper-ccccccc-1', [entry('001.pdf', 'proof', 'PROOFS', [], 'p (proof 2026-12-01).pdf')], { '001.pdf': '%PDF' }) }]
+  const g = google({ artifacts, deleteCode: 403 })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  artifacts[0].files = batchOf('paper-ccccccc-1', [entry('001.pdf', 'proof', g.folders.proofs.id, [], 'p (proof 2026-12-01).pdf')], { '001.pdf': '%PDF' })
+  g.call('run')
+  assert.ok(g.log.some((l) => /would not delete it \(403\): the token needs Actions read and write/.test(l)))
+  g.call('run')
+  assert.equal(g.live((x) => x.parent === g.folders.proofs.id).length, 1, 'one proof, not two')
+})
+
+test('paper: without the GitHub settings nothing is fetched, and a bad path is refused', () => {
+  const g = google({ artifacts: [] })
+  g.call('run') // no token: no fetch (the fake would assert on a missing Authorization header)
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const artifacts: FakeArtifact[] = [{ id: 9, name: 'paper-d-1', created_at: '2026-12-01T20:00:00Z',
+    files: batchOf('paper-d-1', [entry('001.pdf', 'copy', g.folders.documents.id, ['..'], 'x.pdf')], { '001.pdf': '%PDF' }) }]
+  const g2 = google({ artifacts })
+  g2.props.set('GITHUB_TOKEN', 't'); g2.props.set('GITHUB_REPO', 'me/notes')
+  g2.call('run')
+  assert.ok(g2.log.some((l) => /paper: not a folder path/.test(l)))
+  assert.equal(artifacts[0].deleted, undefined, 'left for a person to look at')
+})

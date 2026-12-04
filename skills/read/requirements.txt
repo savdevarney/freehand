@@ -1,0 +1,2 @@
+supernotelib==0.7.3
+pillow>=10

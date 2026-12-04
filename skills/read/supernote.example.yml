@@ -1,0 +1,65 @@
+# Read new notebook pages whenever the tablet syncs. Copy this into your notes repo as
+# .github/workflows/supernote.yml (the name the freehand script's watcher starts by default).
+#
+# The watcher (script/watch.ts) starts it when new pages have synced to Drive; it also runs once a
+# day, and by hand from the Actions tab. The work happens in Freehand's shared workflow
+# (.github/workflows/read-notebooks.yml), so fixes there reach you without copying this file again.
+# It downloads only the notebooks that changed, records every page's state (nothing about what pages
+# say), and, if you give it a key, has Claude read the waiting pages with the freehand-read skill and
+# commit what it wrote into your notes.
+#
+# Settings (your notes repo: Settings, Secrets and variables, Actions):
+#   variables  FREEHAND_NOTEBOOKS_FOLDER_ID  the Drive id of your notebooks folder (Supernote/Note)
+#              FREEHAND_STATE                optional: the state folder (default freehand/pages)
+#              FREEHAND_NOTES                optional: where notes go (default notes)
+#              FREEHAND_EXCLUDE              optional: notebooks never to read, comma-separated
+#   Google, read-only, one of:
+#              variables GCP_WORKLOAD_IDENTITY_PROVIDER and GCP_SERVICE_ACCOUNT (keyless, preferred)
+#              secret    GOOGLE_SERVICE_ACCOUNT_JSON (a service account key)
+#              Share the notebooks folder with the service account's email, as a Viewer.
+#              A new keyless sign-in can take a few minutes to start working: if the first run says
+#              iam.serviceAccounts.getAccessToken was denied, wait five minutes and run it again.
+#   optional:  secret    ANTHROPIC_API_KEY, so Claude reads the pages. Without it, the run only
+#              records what's waiting, and you read the pages in a session (freehand-read).
+#   only while Freehand (or your fork) is private:
+#              secret    FREEHAND_TOKEN, a fine-grained token that can read its contents; and in
+#              Freehand's Settings, Actions, General, Access, let your repos use its workflows.
+#
+# A fork of Freehand: change the uses: line below to your fork, and add `freehand-repo` (and
+# `freehand-ref`, if not main) under with:, so the workflow and the scripts it runs come from the
+# same place. To hold an exact version, use a tag or commit after the @ in both.
+#
+# Privacy: page pictures exist only on the runner, for the length of the run. What Claude writes is
+# committed to this repo in plain text, so keep the repo private.
+name: Supernote
+
+on:
+  workflow_dispatch:
+    inputs:
+      all:
+        description: "Download every notebook again"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "13 14 * * *" # daily; the watcher usually gets there first
+
+permissions:
+  contents: write
+  id-token: write # only for keyless sign-in to Google
+
+concurrency:
+  group: supernote
+  cancel-in-progress: false
+
+jobs:
+  read:
+    uses: savdevarney/freehand/.github/workflows/read-notebooks.yml@main
+    with:
+      notebooks-folder-id: ${{ vars.FREEHAND_NOTEBOOKS_FOLDER_ID }}
+      state: ${{ vars.FREEHAND_STATE || 'freehand/pages' }}
+      notes: ${{ vars.FREEHAND_NOTES || 'notes' }}
+      exclude: ${{ vars.FREEHAND_EXCLUDE || '' }}
+      all: ${{ inputs.all == true }}
+      gcp-workload-identity-provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER || '' }}
+      gcp-service-account: ${{ vars.GCP_SERVICE_ACCOUNT || '' }}
+    secrets: inherit

@@ -1,0 +1,49 @@
+# Pushes the Apps Scripts to your Google account on every push to main, with clasp.
+#
+# Optional. Without these repository secrets it does nothing, and you paste the scripts by hand
+# (script/dist/Code.js, skills/google-doc-images/apps-script/Code.gs). With them, the scripts in your
+# account always match main:
+#   CLASPRC_JSON                 the contents of ~/.clasprc.json after `npx clasp login` on your
+#                                computer (a login to your Google account: treat it like a password)
+#   FREEHAND_SCRIPT_ID           the freehand script's ID (Project Settings in the Apps Script editor)
+#   GOOGLE_DOC_IMAGES_SCRIPT_ID  optional: the google-doc-images script's ID
+# One-time, in the Google account: turn on the Apps Script API at script.google.com/home/usersettings.
+# Pushing updates the code only: script properties, triggers and the panel's test install stay.
+name: deploy-scripts
+on:
+  push:
+    branches: [main]
+    paths: ['script/**', 'src/**', 'skills/google-doc-images/apps-script/**', 'package-lock.json']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
+      GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
+    steps:
+      - name: Skip unless configured
+        id: gate
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$FREEHAND_SCRIPT_ID" ]; then
+            echo "::notice::Script deploy is not configured (CLASPRC_JSON, FREEHAND_SCRIPT_ID); paste the scripts by hand instead."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.gate.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci && npm run check
+      - if: steps.gate.outputs.run == 'true'
+        name: Push the scripts
+        run: |
+          printf '%s' "$CLASPRC_JSON" > "$RUNNER_TEMP/clasprc.json"
+          node tools/deploy-scripts.ts --auth "$RUNNER_TEMP/clasprc.json"
+          rm -f "$RUNNER_TEMP/clasprc.json"

@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+/**
+ * freehand-send's renderer for markdown: one file in, one PDF out, shaped for marking up by hand.
+ *
+ *   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
+ *                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
+ *
+ * For markdown (in git or anywhere), and as an agent's fallback for a Google Doc when the person
+ * hasn't installed the freehand script (export the Doc as markdown first). With the script, a
+ * Doc's PDF comes from Google's own export instead (script/main.ts); both follow src/core.ts, so
+ * they're named, labelled, laid out and recorded alike.
+ *
+ * Writes three files to --out with the record's base name, and prints the record as one line:
+ *   <pdf>          a proof: "<title> (proof <n>, <date>).pdf"; a copy: "<title>.pdf"
+ *   <name>.json    the record (src/core.ts, SentRecord)
+ *   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
+ * Same input and date, same PDF bytes. Exits 1 if an image didn't load.
+ */
+import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { marked } from 'marked'
+import { PDFDocument } from 'pdf-lib'
+import {
+  DONE_PAGE, PAGE, buildRecord, cleanMarkdown, footerLabel, pdfName, recordName, snapshot,
+  type Mode, type SourceRef,
+} from '../../src/core.ts'
+
+// Playwright's Chromium is installed with the machine, not this package; only what's used is typed.
+interface Tab { goto(url: string, o: { waitUntil: 'load' }): Promise<unknown>; evaluate<T>(fn: () => T): Promise<T>; pdf(o: object): Promise<Uint8Array> }
+interface Browser { newPage(): Promise<Tab>; close(): Promise<void> }
+const { chromium } = createRequire(import.meta.url)('playwright') as { chromium: { launch(): Promise<Browser> } }
+
+const args = process.argv.slice(2)
+const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
+const file = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')))
+const mode = opt('--mode') ?? 'proof'
+const title = opt('--title')
+const sourceLabel = opt('--source')
+const version = opt('--version') ?? 'unversioned'
+const round = Number(opt('--round') ?? '1')
+const date = opt('--date') ?? new Date().toISOString().slice(0, 10)
+const outDir = resolve(opt('--out') ?? '.')
+const tags = (opt('--images') ?? '').split(',').map((t) => t.trim()).filter(Boolean)
+if (!file || !existsSync(file) || !title || !sourceLabel || (mode !== 'proof' && mode !== 'copy') || !(round >= 1)) {
+  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]')
+  process.exit(2)
+}
+const m: Mode = mode
+const source = { label: sourceLabel, ...JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') } as SourceRef
+if (source.kind === 'file' && !('path' in source)) Object.assign(source, { path: file })
+mkdirSync(outDir, { recursive: true })
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
+const name = recordName(title, m, round, date)
+const label = footerLabel({ source: sourceLabel, mode: m, round, date, version })
+const md = cleanMarkdown(readFileSync(file, 'utf8'))
+
+// Images: data URIs and web addresses pass through; relative paths resolve from the file's folder.
+const body = (marked.parse(md) as string).replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
+  (_, src: string) => `<img src="${pathToFileURL(resolve(dirname(resolve(file)), decodeURIComponent(src))).href}"`)
+
+const css = `
+  body { font-family: Charter, 'Bitstream Charter', 'Liberation Serif', 'DejaVu Serif', serif;
+         font-size: 11.5pt; line-height: 1.7; color: #111; }
+  h1 { font-size: 18pt; line-height: 1.25; margin: 0 0 0.6em; }
+  h2 { font-size: 14pt; line-height: 1.3; margin: 1.4em 0 0.4em; }
+  h3 { font-size: 12pt; margin: 1.2em 0 0.3em; }
+  p, li { margin: 0 0 0.75em; }
+  ul, ol { padding-left: 1.2em; }
+  img { max-width: 100%; display: block; margin: 0.6em 0; break-inside: avoid; }
+  code { font-family: 'DejaVu Sans Mono', monospace; font-size: 0.85em; }
+  pre { white-space: pre-wrap; font-size: 0.85em; }
+  hr { border: none; border-top: 1px solid #999; margin: 1.2em 0; }
+  table { border-collapse: collapse; font-size: 0.9em; } td, th { border: 1px solid #999; padding: 2px 6px; }
+  tr, pre, blockquote { break-inside: avoid; }
+  .done-page { break-before: page; }
+  .hint { font-size: 9pt; color: #444; border-left: 3px solid #999; padding-left: 0.6em; }
+  .box { display: inline-block; width: 0.6in; height: 0.6in; border: 2.5px solid #111; vertical-align: middle; }
+  .done { font-size: 17pt; font-weight: bold; margin-left: 0.25in; vertical-align: middle; }
+`
+const hasTitle = /^\s*#\s/.test(md)
+const donePage = m === 'proof'
+  ? `<section class="done-page"><h1>${esc(DONE_PAGE.heading)}</h1><p>${esc(DONE_PAGE.body)}</p>
+     <p style="margin: 0.5in 0"><span class="box"></span><span class="done">${esc(DONE_PAGE.box)}</span></p>
+     <div class="hint">${esc(DONE_PAGE.hint(sourceLabel))}</div></section>`
+  : ''
+const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head>
+  <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${donePage}</body></html>`
+
+const inch = (n: number): string => `${n}in`
+const browser = await chromium.launch()
+const work = mkdtempSync(join(tmpdir(), 'freehand-send-'))
+let bytes: Uint8Array
+let pages = 0
+try {
+  const tab = await browser.newPage()
+  writeFileSync(join(work, 'page.html'), html) // from a file, so file:// images load
+  await tab.goto(pathToFileURL(join(work, 'page.html')).href, { waitUntil: 'load' })
+  const broken = await tab.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).length)
+  if (broken) { console.error(`${broken} image(s) did not load`); process.exitCode = 1 }
+  const raw = await tab.pdf({
+    width: inch(PAGE.width), height: inch(PAGE.height), printBackground: true,
+    margin: { top: inch(PAGE.margin.top), right: inch(PAGE.margin.right), bottom: inch(PAGE.margin.bottom), left: inch(PAGE.margin.left) },
+    displayHeaderFooter: true, headerTemplate: '<div></div>',
+    footerTemplate: `<div style="font-size:6.5pt;color:#777;width:100%;padding:0 0.5in;display:flex;justify-content:space-between;font-family:sans-serif">
+      <span>${esc(label)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+  })
+  // Fixed metadata dates, so the same input and date give the same bytes.
+  const pdf = await PDFDocument.load(raw)
+  pdf.setTitle(name)
+  pdf.setSubject(label)
+  pdf.setCreationDate(new Date(`${date}T00:00:00Z`))
+  pdf.setModificationDate(new Date(`${date}T00:00:00Z`))
+  bytes = await pdf.save()
+  pages = pdf.getPageCount()
+} finally {
+  await browser.close()
+  rmSync(work, { recursive: true, force: true })
+}
+
+const record = buildRecord({
+  title, mode: m, round, date, sentAt: new Date().toISOString(), source, version, pages,
+  images: tags, sha256: createHash('sha256').update(bytes).digest('hex'), madeBy: 'freehand-render',
+})
+writeFileSync(join(outDir, pdfName(title, m, round, date)), bytes)
+writeFileSync(join(outDir, `${name}.md`), snapshot(md, tags))
+writeFileSync(join(outDir, `${name}.json`), JSON.stringify(record, null, 2) + '\n')
+console.log(JSON.stringify(record))

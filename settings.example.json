@@ -1,0 +1,8 @@
+{
+  "freehand": 1,
+  "tablet": "supernote",
+  "documents": { "folder": "Supernote/Document", "folderId": "<the ID of your tablet's Document folder in Drive>" },
+  "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<a proofs folder inside it>" },
+  "copies": { "folder": "Supernote/Document/study", "folderId": "<where reading copies go by default>" },
+  "sent": { "folder": "freehand/sent", "folderId": "<a sent folder inside your freehand folder>" }
+}

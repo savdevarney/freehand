@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "types": ["google-apps-script"], "lib": ["ES2022"] },
+  "include": ["main.ts", "watch.ts", "panel.ts", "../src/core.ts"]
+}

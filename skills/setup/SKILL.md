@@ -1,0 +1,99 @@
+---
+name: freehand-setup
+description: "Set Freehand up for someone, or check an install: ask a few questions, find or make the Drive folders, write and check freehand/settings.json, give the AI the skills, and hand the person a short, timed list of the steps only they can do (installing the Apps Script, the Docs panel, the optional watcher). Use when someone says 'set up Freehand', 'install Freehand', 'connect my Supernote', or when another Freehand skill finds no settings."
+---
+
+# freehand-setup
+
+Freehand needs one settings file in the person's Google Drive, a few folders, an Apps Script in their Google account, and the skills in their AI. You can do most of it. The script install needs them, in the browser, for about ten minutes. Do your part first, so their part is a short list.
+
+What each piece is: the repo's `README.md`. What the connectors can and can't do: `../../docs/connectors.md`.
+
+## 1. Ask (one message, a few questions)
+
+Ask only what you can't find yourself, and offer the usual answer for each:
+
+1. **Which tablet?** A Supernote, or another tablet that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
+2. **Which Google account does the tablet sync to?** The script runs most simply in that same account. If they keep scripts in another account, the tablet's account must share its tablet folder and the `freehand` folder with it as an editor.
+3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs Python.
+4. **Where should reading copies go by default?** For example `Supernote/Document/study`.
+5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
+
+Your Drive connector must be signed in as the account the script will run as. If it isn't, say so now: files you create would belong to another account, and the script couldn't clean them up.
+
+## 2. Folders
+
+Find each folder with the Drive connector (`search_files` by name and parent), or make it (`create_file`, `application/vnd.google-apps.folder`, with `parentId`). Note each folder's id.
+
+| Folder | Usually | Needed for |
+|---|---|---|
+| The tablet's documents folder | `Supernote/Document` | everything sent to paper |
+| `proofs` inside it | `Supernote/Document/proofs` | proofs |
+| A reading-copies folder inside it | `Supernote/Document/study` | copies |
+| `freehand` in My Drive, with `sent` inside it | `freehand/`, `freehand/sent/` | settings, records, the script's inbox |
+| The notebooks folder | `Supernote/Note` | reading pages |
+
+The tablet makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the tablet and sync once. Then look again, rather than making a `Supernote` folder yourself.
+
+## 3. Write the settings
+
+Write `settings.json` locally first, then check it:
+
+```json
+{
+  "freehand": 1,
+  "tablet": "supernote",
+  "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
+  "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
+  "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
+  "sent": { "folder": "freehand/sent", "folderId": "<id>" },
+  "notebooks": { "folder": "Supernote/Note", "folderId": "<id>" },
+  "pages": { "state": "<state folder in their notes>", "notes": "<where notes go>" }
+}
+```
+
+`notebooks` and `pages` are only for reading pages. Then:
+
+```sh
+node skills/setup/check-settings.ts <settings.json>
+```
+
+Fix anything it reports, then upload the file into `freehand/` with the Drive connector (`create_file`, `application/json`, `disableConversionToGoogleType: true`). If a `settings.json` is already there, the person may have set it up before: show them the differences and ask before replacing it. The connector can't rewrite a file it didn't create, so a replacement is a new file and the old one goes to the trash.
+
+## 4. Your AI's side
+
+From the repo:
+
+```sh
+npm ci && npm run check          # Node 22.18+
+npm run skills:link              # or: node tools/link-skills.ts --to <the agent's skills folder>
+npx playwright install chromium  # only to send markdown or web articles
+python3 -m venv .venv && .venv/bin/pip install -r skills/apply/requirements.txt -r skills/read/requirements.txt   # only to read pages or marks; Python 3.10+
+```
+
+## 5. Their side: one timed list
+
+Send this as one list, with the times, so it can be done in one sitting. Fill in their folder id and the account name.
+
+1. **Install the freehand script (about 5 minutes):** `script/README.md`, steps 2 to 6. Paste `script/dist/Code.js` and the manifest, add the script property `FREEHAND_FOLDER_ID` = `<the freehand folder's id>`, run `setup`, and allow access.
+2. **The panel in Docs (about 2 minutes):** in the script editor, Deploy, Test deployments, Google Workspace Add-on, Install.
+3. **Optional, pages read automatically (about 15 minutes):** copy `skills/read/supernote.example.yml` into their notes repo as `.github/workflows/supernote.yml`, and set the variables and secrets its comments list. The Google service account and sharing the notebooks folder with it are the longest part. Then add the watcher's `GITHUB_TOKEN`, `GITHUB_REPO` and `FOLDER_IDS` to the script (`script/README.md`, step 7) and run `dispatchNow`. Without this, freehand-read works on demand.
+4. **Optional, images in Docs (about 5 minutes):** `skills/google-doc-images/README.md`.
+
+If they use clasp, `npm run scripts:create` replaces steps 1's pasting.
+
+## 6. Prove it works
+
+When they say the script is in, check it end to end. Don't ask them to check.
+
+1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
+2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the tablet. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
+3. **Reading, if they asked for it:** `python3 skills/read/read-pages.py --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
+
+## 7. Write down where things are
+
+In their notes, or wherever their AI looks first: the account the script runs as, the `freehand` folder's id, the inbox's id (from the script's `status`), and which optional parts are on. The next session then starts from that note, rather than searching Drive again.
+
+## Checking an existing install
+
+Run the steps in order, changing nothing yourself: read `settings.json` and run `check-settings.ts` on it, check that every folder id opens, drop a `scan` request in the inbox, and report what's working and the one thing to fix first.

@@ -1,0 +1,40 @@
+# Builds Ask Agent's plugin file and attaches it to a GitHub release, so it installs
+# without any developer tools: download AskAgent.snplg, put it in the Supernote's
+# MyStyle folder, then Settings → Apps → Plugins → Add Plugin.
+#
+# Release by pushing a tag that matches versionName in ask-agent/PluginConfig.json:
+#   git tag ask-agent-v0.9.9 && git push origin ask-agent-v0.9.9
+name: ask-agent release
+on:
+  push:
+    tags: ['ask-agent-v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ask-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: The tag matches the plugin's version
+        run: |
+          version="$(jq -r .versionName PluginConfig.json)"
+          if [ "ask-agent-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version in PluginConfig.json"
+            exit 1
+          fi
+      - run: npm ci --no-audit --no-fund
+      - run: npx jest
+      - run: bash buildPlugin.sh
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/outputs/AskAgent.snplg \
+            --title "Ask Agent $(jq -r .versionName PluginConfig.json)" \
+            --notes "Download AskAgent.snplg, put it in your Supernote's MyStyle folder, then Settings → Apps → Plugins → Add Plugin. Setup: ask-agent/docs/getting-started.md."

@@ -1,0 +1,805 @@
+// freehand: built from script/main.ts and src/core.ts by `npm run build`. Don't edit this file:
+// edit the source and rebuild. Paste it into the Apps Script editor as Code.gs, or push with clasp.
+
+"use strict";
+var Freehand = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // script/main.ts
+  var main_exports = {};
+  __export(main_exports, {
+    allowThisDoc: () => allowThisDoc,
+    dispatchNow: () => dispatchNow,
+    onDocsHomepage: () => onDocsHomepage,
+    onFileScopeGranted: () => onFileScopeGranted,
+    run: () => run,
+    scanNow: () => scanNow,
+    sendFromPanel: () => sendFromPanel,
+    setup: () => setup,
+    status: () => status
+  });
+
+  // src/core.ts
+  var PAGE = {
+    width: 6,
+    height: 8,
+    margin: { top: 0.5, right: 1.4, bottom: 0.65, left: 0.5 },
+    /** Line spacing for a Google Doc's paragraphs, as Docs' multiplier (its default is 1.15). */
+    docLineSpacing: 1.5
+  };
+  var POINTS_PER_INCH = 72;
+  function textWidthPt() {
+    return (PAGE.width - PAGE.margin.left - PAGE.margin.right) * POINTS_PER_INCH;
+  }
+  function recordName(title, mode, round, date) {
+    return `${title} (${mode} ${round}, ${date})`;
+  }
+  function pdfName(title, mode, round, _date) {
+    return mode === "proof" ? `${title} - proof ${round}.pdf` : `${title}.pdf`;
+  }
+  var RECORD_NAME = /^(.*) \((proof|copy) (\d+), (\d{4}-\d{2}-\d{2})\)$/;
+  function parseRecordName(base) {
+    const m = RECORD_NAME.exec(base);
+    if (!m) return null;
+    return { title: m[1], mode: m[2] === "copy" ? "copy" : "proof", round: Number(m[3]), date: m[4] };
+  }
+  function nextRound(title, mode, existing) {
+    let max = 0;
+    for (const base of existing) {
+      const p = parseRecordName(base);
+      if (p && p.title === title && p.mode === mode) max = Math.max(max, p.round);
+    }
+    return max + 1;
+  }
+  function footerLabel(o) {
+    return `${o.source} · ${o.mode} ${o.round} · ${o.date} · ${o.version}`;
+  }
+  var DONE_PAGE = {
+    heading: "Done marking?",
+    body: "When you have finished marking this proof, tick the box and sync. Until then nothing is applied, so you can mark it over as many sittings as you like.",
+    box: "Done: apply this proof",
+    hint: (source) => `Your edits go back into ${source}. A new round is a new proof.`
+  };
+  function cleanMarkdown(md) {
+    return md.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/^(#{1,6})[ \t]+\*\*(.+?)\*\*[ \t]*$/gm, "$1 $2");
+  }
+  function snapshot(md, tags) {
+    let seen = 0;
+    return cleanMarkdown(md).replace(/^\[[^\]]+\]:\s*<?data:[^\n]*$/gm, "").replace(/!\[[^\]]*\](\[[^\]]*\]|\([^)]*\))/g, () => {
+      const tag = tags[seen] ?? String(seen + 1);
+      seen++;
+      return `{{image:${tag}}}`;
+    }).replace(/\*\*(\{\{image:[^}]+\}\})\*\*/g, "$1").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+  }
+  function buildRecord(o) {
+    const name = recordName(o.title, o.mode, o.round, o.date);
+    const record = {
+      freehand: 1,
+      name,
+      pdf: pdfName(o.title, o.mode, o.round, o.date),
+      mode: o.mode,
+      round: o.round,
+      date: o.date,
+      sent_at: o.sentAt,
+      title: o.title,
+      source: o.source,
+      version: o.version,
+      pages: o.pages,
+      done_page: o.mode === "proof" ? o.pages : null,
+      images: o.images.length ? [...o.images] : null,
+      snapshot: `${name}.md`,
+      sha256: o.sha256,
+      made_by: o.madeBy
+    };
+    if (o.pdfId) record.pdf_id = o.pdfId;
+    return record;
+  }
+  function countPdfPages(text) {
+    const n = (text.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+    return n > 0 ? n : null;
+  }
+  var TAG_LINE = /^\s*freehand\s*:\s*(.*)$/i;
+  function parseTag(description) {
+    for (const line of (description || "").split("\n")) {
+      const m = TAG_LINE.exec(line);
+      if (!m) continue;
+      let rest = m[1].trim();
+      let error;
+      const e = /(?:^|,)\s*error\s*:\s*/i.exec(rest);
+      if (e) {
+        error = rest.slice(e.index + e[0].length).trim();
+        rest = rest.slice(0, e.index);
+      }
+      const parts = rest.split(",").map((s) => s.trim()).filter(Boolean);
+      const head = /^(proof|copy)(?:\s+(\d+)\s+sent\s+(\d{4}-\d{2}-\d{2}))?$/i.exec(parts[0] || "");
+      if (!head) return null;
+      const mode = head[1].toLowerCase() === "copy" ? "copy" : "proof";
+      const tag = { mode, requested: mode === "proof" && !head[2] };
+      if (head[2]) tag.round = Number(head[2]);
+      if (head[3]) tag.sent = head[3];
+      for (const part of parts.slice(1)) {
+        const folder = /^folder\s*:\s*(.+)$/i.exec(part);
+        const updated = /^updated\s+(\S+)$/i.exec(part);
+        if (folder) tag.folder = folder[1].trim().replace(/^\/+|\/+$/g, "");
+        else if (updated) tag.updated = updated[1];
+      }
+      if (error) tag.error = error;
+      return tag;
+    }
+    return null;
+  }
+  function formatTag(tag) {
+    let head = tag.mode;
+    if (tag.mode === "proof" && !tag.requested && tag.round && tag.sent) head += ` ${tag.round} sent ${tag.sent}`;
+    const parts = [head];
+    if (tag.folder) parts.push(`folder: ${tag.folder}`);
+    if (tag.updated) parts.push(`updated ${tag.updated}`);
+    if (tag.error) parts.push(`error: ${tag.error}`);
+    return `freehand: ${parts.join(", ")}`;
+  }
+  function withTag(description, tag) {
+    const lines = (description || "").split("\n");
+    const i = lines.findIndex((l) => TAG_LINE.test(l));
+    if (i >= 0) lines[i] = formatTag(tag);
+    else lines.push(formatTag(tag));
+    return lines.join("\n").replace(/^\n+/, "");
+  }
+  function folderPath(folder) {
+    return (folder || "").split("/").map((s) => s.trim()).filter(Boolean);
+  }
+
+  // script/watch.ts
+  var DEFAULTS = {
+    WORKFLOW: "supernote.yml",
+    REF: "main",
+    QUIET_MINUTES: "3",
+    EXCLUDE: ""
+  };
+  function props() {
+    return PropertiesService.getScriptProperties();
+  }
+  function setting(name) {
+    const value = props().getProperty(name);
+    return value && value.trim() ? value.trim() : DEFAULTS[name] || "";
+  }
+  function list(name) {
+    return setting(name).split(",").map((s) => s.trim()).filter(Boolean);
+  }
+  function watcherConfigured() {
+    return Boolean(props().getProperty("GITHUB_TOKEN") && props().getProperty("GITHUB_REPO") && list("FOLDER_IDS").length);
+  }
+  function wantedFile(name, exclude) {
+    const n = name.toLowerCase();
+    return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_") && !exclude.includes(n);
+  }
+  function watchTablet() {
+    if (!watcherConfigured()) return;
+    const last = props().getProperty("LAST_SEEN");
+    if (!last) {
+      props().setProperty("LAST_SEEN", (/* @__PURE__ */ new Date()).toISOString());
+      console.log("watcher: first check, watching from now.");
+      return;
+    }
+    const changed = changedFiles(last);
+    if (!changed.length) return;
+    const newest = changed.map((f) => f.modifiedTime).reduce((a, b) => new Date(a) > new Date(b) ? a : b);
+    const quietMs = Number(setting("QUIET_MINUTES")) * 6e4;
+    if (Date.now() - new Date(newest).getTime() < quietMs) {
+      console.log(`watcher: ${changed.length} file(s) changed; waiting for Drive to be quiet for ${setting("QUIET_MINUTES")} minutes.`);
+      return;
+    }
+    dispatch();
+    props().setProperty("LAST_SEEN", newest);
+    console.log(`watcher: started the workflow for ${changed.length} changed file(s): ${changed.map((f) => f.name).join(", ")}`);
+  }
+  function changedFiles(since) {
+    const drive = Drive;
+    if (!drive) throw new Error("Turn on the Drive advanced service.");
+    const exclude = list("EXCLUDE").map((n) => n.toLowerCase());
+    const found = [];
+    for (const folder of list("FOLDER_IDS")) {
+      let pageToken;
+      do {
+        const page = drive.Files.list({
+          q: `'${folder}' in parents and trashed = false and modifiedTime > '${since}'`,
+          fields: "nextPageToken, files(name, modifiedTime)",
+          pageSize: 100,
+          pageToken,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true
+        });
+        for (const f of page.files || []) {
+          if (f.name && f.modifiedTime && wantedFile(f.name, exclude)) found.push({ name: f.name, modifiedTime: f.modifiedTime });
+        }
+        pageToken = page.nextPageToken || void 0;
+      } while (pageToken);
+    }
+    return found;
+  }
+  function dispatch() {
+    const repo = setting("GITHUB_REPO");
+    const missing = ["GITHUB_TOKEN", "GITHUB_REPO"].filter((k) => !setting(k));
+    if (missing.length) throw new Error(`Set the script property ${missing.join(" and ")} first (Project Settings, Script properties).`);
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`GITHUB_REPO should be owner/name, like me/memory, not "${repo}".`);
+    const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(setting("WORKFLOW"))}/dispatches`;
+    const res = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      headers: {
+        Authorization: `Bearer ${props().getProperty("GITHUB_TOKEN")}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      },
+      payload: JSON.stringify({ ref: setting("REF") }),
+      muteHttpExceptions: true
+    });
+    const code = res.getResponseCode();
+    if (code === 404) {
+      throw new Error(`GitHub can't find the workflow ${setting("WORKFLOW")} in ${repo} with this token (404). Check GITHUB_REPO (owner/name), WORKFLOW, and that the token was made for that repository.`);
+    }
+    if (code === 401) throw new Error("GitHub says the token is wrong or expired (401). Paste GITHUB_TOKEN again, whole.");
+    if (code !== 204) throw new Error(`GitHub answered ${code}: ${String(res.getContentText()).slice(0, 200)}`);
+  }
+  function watcherStatus() {
+    return {
+      configured: watcherConfigured(),
+      repo: setting("GITHUB_REPO"),
+      workflow: setting("WORKFLOW"),
+      ref: setting("REF"),
+      folders: list("FOLDER_IDS").map((id) => {
+        try {
+          return DriveApp.getFolderById(id).getName();
+        } catch {
+          return `${id}: no access from this account`;
+        }
+      }),
+      quietMinutes: setting("QUIET_MINUTES"),
+      exclude: list("EXCLUDE"),
+      lastSeen: props().getProperty("LAST_SEEN"),
+      tokenSet: Boolean(props().getProperty("GITHUB_TOKEN"))
+    };
+  }
+
+  // script/paper.ts
+  var BUDGET_MS = 4 * 60 * 1e3;
+  var API = "https://api.github.com";
+  function props2() {
+    return PropertiesService.getScriptProperties();
+  }
+  function paperConfigured() {
+    return Boolean(props2().getProperty("GITHUB_TOKEN") && props2().getProperty("GITHUB_REPO"));
+  }
+  function github(path, method = "get", redirects = true) {
+    const repo = (props2().getProperty("GITHUB_REPO") || "").trim();
+    return UrlFetchApp.fetch(`${API}/repos/${repo}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${(props2().getProperty("GITHUB_TOKEN") || "").trim()}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      },
+      followRedirects: redirects,
+      muteHttpExceptions: true
+    });
+  }
+  function waiting() {
+    const res = github("/actions/artifacts?per_page=100");
+    if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check GITHUB_TOKEN has Actions read)`);
+    const all = JSON.parse(res.getContentText()).artifacts || [];
+    return all.filter((a) => /^paper-/.test(a.name) && !a.expired).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
+  }
+  function download(a) {
+    const res = github(`/actions/artifacts/${a.id}/zip`, "get", false);
+    if (res.getResponseCode() !== 302) throw new Error(`downloading ${a.name}: GitHub says ${res.getResponseCode()}`);
+    const headers = res.getAllHeaders();
+    const location = headers.Location || headers.location;
+    const zip = UrlFetchApp.fetch(location, { muteHttpExceptions: true });
+    if (zip.getResponseCode() !== 200) throw new Error(`downloading ${a.name}: storage says ${zip.getResponseCode()}`);
+    return Utilities.unzip(zip.getBlob().setContentType("application/zip"));
+  }
+  function pullPaper(sentFolderId, started = Date.now()) {
+    if (!paperConfigured()) return [];
+    const placed = [];
+    for (const a of waiting()) {
+      if (Date.now() - started > BUDGET_MS) break;
+      const key = `PAPER_${a.id}`;
+      const done = JSON.parse(props2().getProperty(key) || "[]");
+      const files = {};
+      for (const b of download(a)) files[(b.getName() || "").split("/").pop() || ""] = b;
+      if (!files["paper-batch.json"]) throw new Error(`${a.name} has no paper-batch.json`);
+      const batch = JSON.parse(files["paper-batch.json"].getDataAsString());
+      const record = [];
+      for (const e of batch.entries) {
+        if (done.includes(e.file)) continue;
+        if (Date.now() - started > BUDGET_MS) return placed;
+        const pdf = files[e.file];
+        if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`);
+        const result = placeEntry(e, pdf.setName(e.name).setContentType("application/pdf"));
+        done.push(e.file);
+        props2().setProperty(key, JSON.stringify(done));
+        record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result });
+        placed.push(e.path);
+      }
+      const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+      DriveApp.getFolderById(sentFolderId).createFile(
+        `${a.name} (placed ${date}).json`,
+        JSON.stringify({ artifact: a.name, commit: batch.commit, placed: (/* @__PURE__ */ new Date()).toISOString(), entries: record }, null, 2) + "\n",
+        "application/json"
+      );
+      const del = github(`/actions/artifacts/${a.id}`, "delete");
+      if (del.getResponseCode() !== 204 && del.getResponseCode() !== 404) {
+        throw new Error(`placed ${a.name} but GitHub would not delete it (${del.getResponseCode()}): the token needs Actions read and write`);
+      }
+      props2().deleteProperty(key);
+      console.log(`paper: placed ${a.name} (${record.length} PDFs)`);
+    }
+    return placed;
+  }
+  function placeEntry(e, pdf) {
+    if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
+    if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
+    let folder = DriveApp.getFolderById(e.folder.id);
+    for (const name of e.under) {
+      const next = folder.getFoldersByName(name);
+      folder = next.hasNext() ? next.next() : folder.createFolder(name);
+    }
+    if (e.mode === "proof") return { fileId: folder.createFile(pdf).getId(), created: true };
+    if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
+    const old = first(folder.getFilesByName(e.name));
+    if (!old) return { fileId: folder.createFile(pdf).getId(), created: true };
+    const kept = keepMarked(folder, old, e.name);
+    if (!Drive) throw new Error("Turn on the Drive advanced service (Services, +, Drive API).");
+    Drive.Files.update({}, old.getId(), pdf);
+    return { fileId: old.getId(), kept };
+  }
+  function keepMarked(folder, pdf, name) {
+    const mark = first(folder.getFilesByName(`${name}.mark`));
+    if (!mark) return false;
+    let dest = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
+    const base = name.replace(/\.pdf$/i, "");
+    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
+    for (const n of ["kept", base, stamp]) {
+      const next = dest.getFoldersByName(n);
+      dest = next.hasNext() ? next.next() : dest.createFolder(n);
+    }
+    pdf.makeCopy(name, dest);
+    mark.makeCopy(`${name}.mark`, dest);
+    return `freehand/kept/${base}/${stamp}`;
+  }
+  function first(it) {
+    return it.hasNext() ? it.next() : null;
+  }
+
+  // script/panel.ts
+  function panelSettings() {
+    const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "";
+    const files = DriveApp.getFolderById(id).getFilesByName("settings.json");
+    return JSON.parse(files.next().getBlob().getDataAsString());
+  }
+  function panelInbox(s) {
+    if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId);
+    const parent = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "");
+    const found = parent.getFoldersByName("inbox");
+    return found.hasNext() ? found.next() : parent.createFolder("inbox");
+  }
+  function tabletFolders(s) {
+    if (!s.documents) return [];
+    const out = [];
+    const top = DriveApp.getFolderById(s.documents.folderId).getFolders();
+    while (top.hasNext()) {
+      const f = top.next();
+      const name = f.getName();
+      if (name === "proofs") continue;
+      out.push(name);
+      const inner = f.getFolders();
+      while (inner.hasNext()) out.push(`${name}/${inner.next().getName()}`);
+    }
+    return out.sort();
+  }
+  function lastSent(s, title) {
+    const out = {};
+    let proofRound = 0, copyRound = 0;
+    const files = DriveApp.getFolderById(s.sent.folderId).getFiles();
+    while (files.hasNext()) {
+      const n = files.next().getName();
+      if (!n.endsWith(".json") || n.endsWith(".applied.json")) continue;
+      const p = parseRecordName(n.slice(0, -".json".length));
+      if (!p || p.title !== title) continue;
+      if (p.mode === "proof" && p.round > proofRound) {
+        proofRound = p.round;
+        out.proof = `proof ${p.round}, ${p.date}`;
+      }
+      if (p.mode === "copy" && p.round > copyRound) {
+        copyRound = p.round;
+        out.copy = `copy ${p.round}, ${p.date}`;
+      }
+    }
+    return out;
+  }
+  function card(e, notice) {
+    const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your tablet");
+    const builder = CardService.newCardBuilder().setHeader(header);
+    const doc = e.docs;
+    if (!doc || !doc.id) {
+      builder.addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph().setText("Freehand needs your OK to read this Doc.")).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Allow for this Doc").setOnClickAction(CardService.newAction().setFunctionName("allowThisDoc")))));
+      return builder.build();
+    }
+    const s = panelSettings();
+    const file = DriveApp.getFileById(doc.id);
+    const tag = parseTag(file.getDescription());
+    const sent = lastSent(s, file.getName());
+    const status2 = CardService.newCardSection().setHeader("This Doc");
+    if (notice) status2.addWidget(CardService.newTextParagraph().setText(`<b>${notice}</b>`));
+    status2.addWidget(CardService.newDecoratedText().setTopLabel("Tag").setText(tag ? withTag("", tag) : "none yet").setWrapText(true));
+    status2.addWidget(CardService.newDecoratedText().setTopLabel("Last sent").setText([sent.proof, sent.copy].filter(Boolean).join(" · ") || "never").setWrapText(true));
+    builder.addSection(status2);
+    const sendProof = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "proof" });
+    builder.addSection(CardService.newCardSection().setHeader("Proof").addWidget(CardService.newTextParagraph().setText("A round of edits: mark it up, tick Done, and your edits come back into this Doc.")).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a proof").setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))));
+    const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the tablet");
+    const current = tag?.folder || "";
+    for (const f of tabletFolders(s)) folders.addItem(f, f, f === current);
+    const sendCopy = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "copy" });
+    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the tablet; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
+    return builder.build();
+  }
+  function onDocsHomepage(e) {
+    return card(e);
+  }
+  function onFileScopeGranted(e) {
+    return card(e);
+  }
+  function allowThisDoc() {
+    return CardService.newEditorFileScopeActionResponseBuilder().requestFileScopeForActiveDocument().build();
+  }
+  function sendFromPanel(e) {
+    const docId = e.commonEventObject.parameters.docId;
+    const mode = e.commonEventObject.parameters.mode === "copy" ? "copy" : "proof";
+    const picked = e.commonEventObject.formInputs?.folder?.[""]?.stringInputs?.value?.[0];
+    const folder = mode === "copy" ? folderPath(picked).join("/") || void 0 : void 0;
+    const s = panelSettings();
+    const file = DriveApp.getFileById(docId);
+    if (mode === "copy") {
+      const tag = parseTag(file.getDescription());
+      file.setDescription(withTag(file.getDescription(), { mode: "copy", requested: false, folder, updated: tag?.mode === "copy" ? tag.updated : void 0 }));
+    }
+    const request = { op: "send", docId, mode, folder };
+    panelInbox(s).createFile(`panel-${docId}-${Date.now()}.json`, JSON.stringify(request), "application/json");
+    const notice = mode === "proof" ? "Sending a proof. It will be in your proofs folder within a minute; then sync." : `Sending a reading copy to ${folder || "your copies folder"} within a minute; then sync.`;
+    return CardService.newActionResponseBuilder().setNotification(CardService.newNotification().setText(notice)).setNavigation(CardService.newNavigation().updateCard(card(e, notice))).build();
+  }
+
+  // script/main.ts
+  var SCAN_EVERY_MS = 5 * 60 * 1e3;
+  var COPY_QUIET_MS = 30 * 60 * 1e3;
+  var ANSWERS_KEPT_MS = 24 * 60 * 60 * 1e3;
+  var DOC_MIME = "application/vnd.google-apps.document";
+  function setup() {
+    const s = settings();
+    inbox(s);
+    ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "run").forEach((t) => ScriptApp.deleteTrigger(t));
+    ScriptApp.newTrigger("run").timeBased().everyMinutes(1).create();
+    const watching = watcherConfigured() ? "watching the tablet every minute (status shows the folders)" : "not watching the tablet (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
+    const paper = paperConfigured() ? "paper from GitHub every minute" : "no paper from GitHub (no GITHUB_TOKEN and GITHUB_REPO)";
+    console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`);
+    run();
+  }
+  function run() {
+    const lock = LockService.getScriptLock();
+    if (!lock.tryLock(1e3)) return;
+    try {
+      try {
+        watchTablet();
+      } catch (e) {
+        console.log(`watcher: ${message(e)}`);
+      }
+      const s = settings();
+      handleInbox(s);
+      try {
+        pullPaper(s.sent.folderId);
+      } catch (e) {
+        console.log(`paper: ${message(e)}`);
+      }
+      const props3 = PropertiesService.getScriptProperties();
+      const last = Number(props3.getProperty("LAST_SCAN") || 0);
+      if (Date.now() - last >= SCAN_EVERY_MS) {
+        scanTags(s);
+        props3.setProperty("LAST_SCAN", String(Date.now()));
+      }
+    } finally {
+      lock.releaseLock();
+    }
+  }
+  function scanNow() {
+    scanTags(settings());
+  }
+  function status() {
+    const s = settings();
+    console.log(JSON.stringify({
+      settings: s,
+      inbox: inbox(s).getId(),
+      watcher: watcherStatus(),
+      paperFromGitHub: paperConfigured(),
+      tagged: taggedDocs().map((d) => `${d.name}: ${d.description}`),
+      triggers: ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction())
+    }, null, 2));
+  }
+  function dispatchNow() {
+    dispatch();
+    console.log("Asked GitHub to run the workflow.");
+  }
+  function settings() {
+    const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID");
+    if (!id) throw new Error('Set the script property FREEHAND_FOLDER_ID to your Drive "freehand" folder.');
+    const files = DriveApp.getFolderById(id).getFilesByName("settings.json");
+    if (!files.hasNext()) throw new Error("No settings.json in the freehand folder.");
+    return JSON.parse(files.next().getBlob().getDataAsString());
+  }
+  function inbox(s) {
+    if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId);
+    const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "";
+    const parent = DriveApp.getFolderById(id);
+    const found = parent.getFoldersByName("inbox");
+    return found.hasNext() ? found.next() : parent.createFolder("inbox");
+  }
+  function tabletFolder(s, path) {
+    let folder = DriveApp.getFolderById((s.documents || s.copies).folderId);
+    for (const name of path) {
+      const next = folder.getFoldersByName(name);
+      folder = next.hasNext() ? next.next() : folder.createFolder(name);
+    }
+    return folder;
+  }
+  function handleInbox(s) {
+    const folder = inbox(s);
+    const files = folder.getFiles();
+    const waiting2 = [];
+    const answered = {};
+    const now = Date.now();
+    while (files.hasNext()) {
+      const f = files.next();
+      const n = f.getName();
+      if (/\.done\.json$/.test(n)) {
+        answered[n] = true;
+        if (now - f.getDateCreated().getTime() > ANSWERS_KEPT_MS) trashQuietly(f);
+      } else if (/\.json$/.test(n)) {
+        waiting2.push(f);
+      }
+    }
+    for (const file of waiting2) {
+      const name = file.getName();
+      const answerName = name.replace(/\.json$/, ".done.json");
+      if (answered[answerName]) {
+        trashQuietly(file);
+        continue;
+      }
+      let answer;
+      try {
+        const req = JSON.parse(file.getBlob().getDataAsString());
+        answer = { ok: true, ...handle(s, req) };
+      } catch (e) {
+        answer = { ok: false, error: message(e) };
+      }
+      answer.request = name;
+      answer.at = (/* @__PURE__ */ new Date()).toISOString();
+      folder.createFile(answerName, JSON.stringify(answer, null, 2), "application/json");
+      trashQuietly(file);
+      console.log(`${name}: ${answer.ok ? "done" : `failed: ${String(answer.error)}`}`);
+    }
+  }
+  function handle(s, req) {
+    if (req.op === "send") {
+      const file = DriveApp.getFileById(req.docId);
+      const tag = parseTag(file.getDescription());
+      const mode = req.mode || tag?.mode || "proof";
+      const record = sendDoc(s, { docId: req.docId, mode, folder: req.folder ?? tag?.folder }, tag);
+      return { record };
+    }
+    if (req.op === "scan") return { sent: scanTags(s) };
+    if (req.op === "clear") return clearFiles(s, req.fileIds || []);
+    throw new Error(`unknown op: ${req.op}`);
+  }
+  function clearFiles(s, ids) {
+    const cleared = [], refused = [];
+    for (const id of ids) {
+      try {
+        const f = DriveApp.getFileById(id);
+        const parents = f.getParents();
+        let inProofs = false;
+        while (parents.hasNext()) if (parents.next().getId() === s.proofs.folderId) inProofs = true;
+        if (!inProofs || !/\.(pdf|mark)$/i.test(f.getName())) {
+          refused.push(`${f.getName()}: not a proof in the proofs folder`);
+          continue;
+        }
+        f.setTrashed(true);
+        cleared.push(f.getName());
+      } catch (e) {
+        refused.push(`${id}: ${message(e)}`);
+      }
+    }
+    return { cleared, refused };
+  }
+  function taggedDocs() {
+    const drive = need(Drive, "Drive");
+    const out = [];
+    let pageToken;
+    do {
+      const page = drive.Files.list({
+        q: `mimeType = '${DOC_MIME}' and fullText contains 'freehand' and trashed = false`,
+        fields: "nextPageToken, files(id, name, description, modifiedTime)",
+        pageSize: 100,
+        pageToken
+      });
+      for (const f of page.files || []) {
+        if (f.id && f.name && f.modifiedTime && parseTag(f.description)) {
+          out.push({ id: f.id, name: f.name, description: f.description || "", modifiedTime: f.modifiedTime });
+        }
+      }
+      pageToken = page.nextPageToken || void 0;
+    } while (pageToken);
+    return out;
+  }
+  function scanTags(s) {
+    const props3 = PropertiesService.getScriptProperties();
+    const sent = [];
+    for (const doc of taggedDocs()) {
+      const tag = parseTag(doc.description);
+      if (!tag || tag.error) continue;
+      const copyKey = `copy:${doc.id}`;
+      if (tag.mode === "proof" && !tag.requested) continue;
+      if (tag.mode === "copy") {
+        const changed = Date.parse(doc.modifiedTime);
+        if (changed <= Number(props3.getProperty(copyKey) || 0)) continue;
+        if (Date.now() - changed < COPY_QUIET_MS) continue;
+      }
+      try {
+        const record = sendDoc(s, { docId: doc.id, mode: tag.mode, folder: tag.folder }, tag);
+        sent.push(record.name);
+      } catch (e) {
+        const file = DriveApp.getFileById(doc.id);
+        file.setDescription(withTag(file.getDescription(), { ...tag, error: message(e) }));
+        console.log(`${doc.name}: ${message(e)}`);
+      }
+      if (tag.mode === "copy") props3.setProperty(copyKey, String(DriveApp.getFileById(doc.id).getLastUpdated().getTime()));
+    }
+    return sent;
+  }
+  function sendDoc(s, req, tag) {
+    const src = DriveApp.getFileById(req.docId);
+    const title = src.getName();
+    const date = Utilities.formatDate(/* @__PURE__ */ new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const sentFolder = DriveApp.getFolderById(s.sent.folderId);
+    const round = nextRound(title, req.mode, baseNames(sentFolder));
+    const name = recordName(title, req.mode, round, date);
+    const revision = need(Docs, "Docs").Documents.get(req.docId).revisionId || "";
+    const version = `rev ${revision.slice(0, 10)}`;
+    const source = { label: `Google Doc: ${title}`, kind: "google-doc", id: req.docId, revision };
+    const label = footerLabel({ source: source.label, mode: req.mode, round, date, version });
+    const markdown = exportMarkdown(req.docId);
+    const work = src.makeCopy(`${name} (being made)`, sentFolder);
+    try {
+      const doc = DocumentApp.openById(work.getId());
+      const images = layOut(doc, label, req.mode, source.label);
+      doc.saveAndClose();
+      const pdf = work.getAs("application/pdf").setName(pdfName(title, req.mode, round, date));
+      const bytes = pdf.getBytes();
+      const pages = countPdfPages(Utilities.newBlob(bytes).getDataAsString("ISO-8859-1"));
+      const target = req.mode === "proof" ? DriveApp.getFolderById(s.proofs.folderId) : req.folder ? tabletFolder(s, folderPath(req.folder)) : DriveApp.getFolderById(s.copies.folderId);
+      const pdfId = req.mode === "copy" ? writeInPlace(target, pdf) : target.createFile(pdf).getId();
+      const record = buildRecord({
+        title,
+        mode: req.mode,
+        round,
+        date,
+        sentAt: (/* @__PURE__ */ new Date()).toISOString(),
+        source,
+        version,
+        pages,
+        images,
+        sha256: hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)),
+        madeBy: "freehand-script",
+        pdfId
+      });
+      sentFolder.createFile(`${name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
+      sentFolder.createFile(`${name}.md`, snapshot(markdown, images), "text/markdown");
+      const base = tag || { mode: req.mode, requested: false };
+      const next = req.mode === "proof" ? { mode: "proof", requested: false, round, sent: date, folder: base.folder } : { mode: "copy", requested: false, folder: req.folder || base.folder, updated: date };
+      src.setDescription(withTag(src.getDescription(), next));
+      console.log(`sent ${record.pdf} (${pages ?? "?"} pages)`);
+      return record;
+    } finally {
+      work.setTrashed(true);
+    }
+  }
+  function layOut(doc, label, mode, sourceLabel) {
+    const body = doc.getBody();
+    const tags = body.getImages().map((img) => img.getAltTitle() || null);
+    const pt = POINTS_PER_INCH;
+    body.setPageWidth(PAGE.width * pt).setPageHeight(PAGE.height * pt).setMarginTop(PAGE.margin.top * pt).setMarginBottom(PAGE.margin.bottom * pt).setMarginLeft(PAGE.margin.left * pt).setMarginRight(PAGE.margin.right * pt);
+    const width = Math.floor(textWidthPt());
+    for (const img of body.getImages()) {
+      const w = img.getWidth();
+      if (w > width) img.setHeight(Math.round(img.getHeight() * width / w)).setWidth(width);
+    }
+    for (const p of body.getParagraphs()) p.setLineSpacing(PAGE.docLineSpacing);
+    const footer = doc.getFooter() || doc.addFooter();
+    footer.clear();
+    footer.appendParagraph(label).editAsText().setFontSize(7).setForegroundColor("#777777");
+    if (mode === "proof") {
+      body.appendPageBreak();
+      body.appendParagraph(DONE_PAGE.heading).setHeading(DocumentApp.ParagraphHeading.HEADING1);
+      body.appendParagraph(DONE_PAGE.body);
+      const box = body.appendParagraph(`☐  ${DONE_PAGE.box}`);
+      box.setSpacingBefore(36).setSpacingAfter(36);
+      box.editAsText().setFontSize(20).setBold(true).setFontSize(0, 0, 48);
+      body.appendParagraph(DONE_PAGE.hint(sourceLabel)).editAsText().setFontSize(9).setForegroundColor("#444444");
+    }
+    return tags;
+  }
+  function exportMarkdown(docId) {
+    const res = UrlFetchApp.fetch(
+      `https://www.googleapis.com/drive/v3/files/${docId}/export?mimeType=${encodeURIComponent("text/markdown")}`,
+      { headers: { Authorization: `Bearer ${ScriptApp.getOAuthToken()}` }, muteHttpExceptions: true }
+    );
+    if (res.getResponseCode() !== 200) throw new Error(`markdown export failed: HTTP ${res.getResponseCode()}`);
+    return res.getContentText("UTF-8");
+  }
+  function writeInPlace(folder, pdf) {
+    const existing = folder.getFilesByName(pdf.getName() || "");
+    if (!existing.hasNext()) return folder.createFile(pdf).getId();
+    const id = existing.next().getId();
+    need(Drive, "Drive").Files.update({}, id, pdf);
+    return id;
+  }
+  function baseNames(folder) {
+    const names = [];
+    const files = folder.getFiles();
+    while (files.hasNext()) {
+      const n = files.next().getName();
+      if (n.endsWith(".json") && !n.endsWith(".applied.json")) names.push(n.slice(0, -".json".length));
+    }
+    return names;
+  }
+  function need(service, name) {
+    if (!service) throw new Error(`Turn on the ${name} advanced service (Services, +, ${name} API).`);
+    return service;
+  }
+  function hex(bytes) {
+    return bytes.map((b) => ((b + 256) % 256).toString(16).padStart(2, "0")).join("");
+  }
+  function message(e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  function trashQuietly(f) {
+    try {
+      f.setTrashed(true);
+    } catch {
+    }
+  }
+  return __toCommonJS(main_exports);
+})();
+
+function setup(e) { return Freehand.setup(e); }
+function run(e) { return Freehand.run(e); }
+function scanNow(e) { return Freehand.scanNow(e); }
+function status(e) { return Freehand.status(e); }
+function dispatchNow(e) { return Freehand.dispatchNow(e); }
+function onDocsHomepage(e) { return Freehand.onDocsHomepage(e); }
+function onFileScopeGranted(e) { return Freehand.onFileScopeGranted(e); }
+function allowThisDoc(e) { return Freehand.allowThisDoc(e); }
+function sendFromPanel(e) { return Freehand.sendFromPanel(e); }

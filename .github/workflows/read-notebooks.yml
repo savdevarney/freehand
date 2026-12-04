@@ -1,0 +1,150 @@
+# Freehand's notebook reader, shared: your notes repo calls this instead of keeping its own copy, so
+# fixes on Freehand's main reach you without copying anything again. skills/read/supernote.example.yml is
+# the small file that calls it, with the settings to fill in; skills/read/SKILL.md says what it does.
+#
+# It downloads only the notebooks that changed in Drive, records every page's state (nothing about
+# what pages say) and, given an ANTHROPIC_API_KEY secret, has Claude read the waiting pages with the
+# freehand-read skill. Then it commits the state and the notes to the calling repo.
+#
+# Called with `secrets: inherit`, it uses the caller's GOOGLE_SERVICE_ACCOUNT_JSON (unless keyless
+# sign-in is set), ANTHROPIC_API_KEY (optional) and FREEHAND_TOKEN (only while Freehand, or your
+# fork of it, is private). The caller grants `contents: write` and `id-token: write`.
+name: read notebooks
+
+on:
+  workflow_call:
+    inputs:
+      notebooks-folder-id:
+        description: "The Drive id of the notebooks folder (Supernote/Note)"
+        type: string
+        required: true
+      state:
+        description: "The state folder in the calling repo"
+        type: string
+        default: freehand/pages
+      notes:
+        description: "Where transcriptions and notes go in the calling repo"
+        type: string
+        default: notes
+      exclude:
+        description: "Notebooks never to read, comma-separated"
+        type: string
+        default: ""
+      all:
+        description: "Download every notebook again"
+        type: boolean
+        default: false
+      gcp-workload-identity-provider:
+        description: "Keyless sign-in to Google: the provider's full name"
+        type: string
+        default: ""
+      gcp-service-account:
+        description: "Keyless sign-in to Google: the service account's email"
+        type: string
+        default: ""
+      freehand-repo:
+        description: "Where to get Freehand's scripts: change it with the uses: line for a fork"
+        type: string
+        default: savdevarney/freehand
+      freehand-ref:
+        description: "Which version of Freehand's scripts: keep it the same as the uses: line's @ref"
+        type: string
+        default: main
+    secrets:
+      GOOGLE_SERVICE_ACCOUNT_JSON:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
+      FREEHAND_TOKEN:
+        required: false
+    outputs:
+      changed:
+        description: "true when Drive had new or changed notebooks"
+        value: ${{ jobs.read.outputs.changed }}
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.fetch.outputs.changed }}
+    env:
+      STATE: ${{ inputs.state }}
+      NOTES: ${{ inputs.notes }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get Freehand
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.freehand-repo }}
+          ref: ${{ inputs.freehand-ref }}
+          token: ${{ secrets.FREEHAND_TOKEN || github.token }}
+          path: .freehand
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: pip install -r .freehand/skills/read/requirements.txt -r .freehand/skills/read/requirements-fetch.txt
+
+      - name: Sign in to Google (keyless)
+        if: inputs.gcp-workload-identity-provider != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ inputs.gcp-workload-identity-provider }}
+          service_account: ${{ inputs.gcp-service-account }}
+
+      # Downloads only what changed; when nothing did, every later step is skipped.
+      - name: Download changed notebooks and record their pages
+        id: fetch
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          FOLDER: ${{ inputs.notebooks-folder-id }}
+          EXCLUDE: ${{ inputs.exclude }}
+        run: |
+          python3 .freehand/skills/read/fetch-notebooks.py --folder "$FOLDER" --state "$STATE" \
+            --out "$RUNNER_TEMP/notebooks" --exclude "$EXCLUDE" \
+            ${{ inputs.all && '--all' || '' }} > "$RUNNER_TEMP/downloaded.txt"
+          if [ -s "$RUNNER_TEMP/downloaded.txt" ]; then
+            xargs -d '\n' python3 .freehand/skills/read/read-pages.py --state "$STATE" scan --out "$RUNNER_TEMP/pages" \
+              < "$RUNNER_TEMP/downloaded.txt" > "$RUNNER_TEMP/scan.json"
+            python3 .freehand/skills/read/read-pages.py --state "$STATE" status
+          fi
+
+      # Optional: Claude reads the waiting pages. A failure here never loses the scan: the state is
+      # committed below either way, and the pages stay waiting for the next run or a session.
+      - name: Read the pages with Claude
+        if: steps.fetch.outputs.changed == 'true' && env.ANTHROPIC_API_KEY != ''
+        continue-on-error: true
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude -p "Follow the freehand-read skill in .freehand/skills/read/SKILL.md. The scan already ran: \
+          $RUNNER_TEMP/scan.json lists the waiting pages and their pictures. The state folder is $STATE \
+          (run .freehand/skills/read/read-pages.py with --state $STATE to set statuses). Notes go in $NOTES: \
+          transcribe each waiting page there, then file what is obvious and list the rest as questions \
+          in $NOTES/inbox.md. Change nothing outside $STATE and $NOTES." \
+            --permission-mode acceptEdits \
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(python3 .freehand/skills/read/read-pages.py:*)"
+
+      - name: Commit
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          git config user.name "freehand-read"
+          git config user.email "freehand-read@users.noreply.github.com"
+          git add "$STATE"
+          [ -d "$NOTES" ] && git add "$NOTES"
+          if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+          git commit -q -m "freehand: read pages $(date -u +%F)"
+          # main may have moved during the run: replay this commit on top and try again
+          for i in 1 2 3; do
+            if git pull -q --rebase origin "${GITHUB_REF_NAME}"; then
+              git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            else
+              git rebase --abort 2>/dev/null || true
+            fi
+            sleep 5
+          done
+          exit 1

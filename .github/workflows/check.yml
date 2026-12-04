@@ -1,0 +1,34 @@
+# Types, the built Apps Script being current, and the tests, on every push and pull request.
+name: check
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  # Ask Agent, the Supernote plugin, is its own React Native project with its own packages.
+  ask-agent:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ask-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ask-agent/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx eslint src
+      - run: npx jest

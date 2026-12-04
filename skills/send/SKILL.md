@@ -1,0 +1,143 @@
+---
+name: freehand-send
+description: Send a Google Doc or a markdown file to a handwriting tablet (a Supernote, or any tablet that syncs a Google Drive folder) as a PDF to mark up by hand. A proof's marks become edits to the source; a copy is a reading copy whose marks become notes. Use when someone says "send this to my Supernote", "send this to my tablet", "proof this", "print this for me to mark up", or when a repo's paper.yml lists files to send.
+---
+
+# freehand-send
+
+Turns one source into pages for a pen, and keeps a record of exactly what was sent, so that when the marks come back (freehand-apply) they land on the right words.
+
+**Proof or copy.** A **proof** is one round of edits: it ends with a Done page, and once its box is ticked the marks are applied to the source. Every round is a new file, `<title> - proof <n>.pdf`, so nothing the person is marking is ever replaced; the round comes last because a tablet's file list cuts long names in the middle. A **copy** is for reading: its PDF keeps one name and is rewritten in place when the source changes, it has no Done page, and its marks become notes, never edits.
+
+**Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
+- **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
+- **Markdown:** `render.ts` here, with Node and Playwright's Chromium.
+
+Both follow `../../src/core.ts`, so every PDF is named, labelled, laid out and recorded the same way.
+
+To move words between formats first (markdown to a Doc, a Doc to markdown, a .docx), see freehand-convert (`../convert/SKILL.md`). What each connector can and can't do, with test dates: `../../docs/connectors.md`.
+
+## What you need
+
+- The **Google Drive connector** (settings, records, uploads, the script's inbox).
+- **Markdown:** Node 22.18+ and Playwright's Chromium; `npm install` at the repo root.
+- **Settings:** `freehand/settings.json` in the person's Drive (below). If it isn't there, run freehand-setup, or ask the person the questions it asks and write it yourself.
+
+## Where things go
+
+Three levels. Nothing is required beyond the first, and each level is written by asking the person once, never by making them edit a file.
+
+**1. Once per person: `freehand/settings.json` in Drive.** Which tablet, the tablet's documents folder, and where proofs, copies and records go. Docs-only people need nothing else.
+
+```json
+{
+  "freehand": 1,
+  "tablet": "supernote",
+  "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
+  "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
+  "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
+  "sent":   { "folder": "freehand/sent", "folderId": "<id>" }
+}
+```
+
+**2. A Google Doc: its tag.** One line in the Doc's **Drive description** (Drive: the file's Details, Description). It's the one way a Doc gets sent: the person types it, the menu writes it, or you set it with the Drive connector (`update_file`, `description`, keeping the other lines). The connector can only change files it created (tested 2026-11-30: "The request's OAuth scopes do not allow updating this file"), so for any other Doc use the inbox (below): the script writes the tag itself once it has sent. The script reads it every five minutes, acts, and writes back what it did, so the line always shows the state:
+
+```
+freehand: proof                                 send one round now
+freehand: proof 2 sent 2026-11-30               round 2 went out
+freehand: copy                                  keep a reading copy current
+freehand: copy, folder: study/papers, updated 2026-11-30
+freehand: proof, error: <what went wrong>       skipped until someone edits the line
+```
+
+A folder is a path under the tablet's documents folder; proofs always go to the proofs folder, so every open proof is in one place.
+
+**3. A git repo: `paper.yml` at the root.** Standing rules for copies (globs), a queue of proofs to send (each line removed once sent), files to follow, and how edits come back:
+
+```yaml
+copies:                  # kept current on the tablet; marks become notes
+  - docs/deep-dives/*.md
+proofs:                  # send one round each, then the line is removed
+  - docs/plans/launch.md
+follow:                  # a new proof round whenever the file has moved on (below)
+  - docs/science/research-plan.md
+edits: pull-request      # how a proof's edits come back: pull-request (default) or main
+folder: study/my-repo    # optional: where this repo's copies land, under the tablet's documents folder
+```
+
+Folders can be full Drive paths with their IDs, in a `drive:` block (the tablet's documents folder as `root`, the `proofs` folder, other known `folders`); a copy goes into the nearest known folder, making any missing below it. With `placed_by: workflow`, a "Send to paper" GitHub workflow renders on every push and leaves the PDFs as a workflow artifact, and the freehand script places them within a minute (`../../script/paper.ts`). That workflow isn't part of Freehand yet: until it is, send from a session with `render.ts`.
+
+A repo with no `paper.yml` still works: send what the person asks for, as a proof, with edits back as a pull request.
+
+**Following a file** (`follow:`, opt-in per file: not every edit is worth paper). Check each followed file once a day (for example in a scheduled agent run that has the repos attached), and send the next proof round only when all of these hold:
+1. **The last round is closed:** its edits were applied (`<name>.applied.json`) and their pull request is merged or the push landed, or it was cleared unmarked. Never while a round is out or being marked.
+2. **The file moved on after that round's edits landed:** compare against the commit where its pull request merged (kept in `.applied.json`), not the commit it was printed from, so a round's own edits never send the next one. No change, no round.
+3. **It has settled:** no commits to the file for a day, so a burst of edits makes one round, not five.
+
+A **copy** follows its file anyway: when the file changes and has settled, the copy is rewritten in place.
+
+**Offer a proof after an edit.** When you edit a Google Doc whose description has a `freehand: proof` line, end by asking once whether to send a new round (and mention any round still out). A `freehand: copy` refreshes itself; say so instead.
+
+**Encourage, don't require.** When a source has no rule and the person hasn't said, send it as a proof and ask one question afterwards ("Keep this as a reading copy instead?"). Save the answer where the source lives: the Doc's tag, or a line in `paper.yml`.
+
+## Send a Google Doc
+
+**Right now (about a minute):** drop a request into the script's inbox (Drive `freehand/inbox/`) with the Drive connector, as a `.json` file:
+
+```json
+{"op": "send", "docId": "<doc id>", "mode": "proof"}
+```
+
+(`mode` and `folder` are optional; the Doc's tag, then `proof`, fill them in.) Within a minute the answer appears beside it as `<name>.done.json`: `{"ok": true, "record": {...}}`, or `{"ok": false, "error": "..."}`. The script files the PDF, the record and the snapshot, and updates the tag. Read the answer, trash your request if it's still there (the script trashes it when it can), then tell the person. **Write as the account the script runs as:** use the Drive connection signed in as the Google account that owns the person's Docs and runs the freehand script. Then the script owns your requests and cleans them up; written as another account, they stay until you trash them.
+
+**Whenever:** set the tag (`freehand: proof`) and the script sends it within five minutes. For a copy, set `freehand: copy` once; the script keeps it current after each writing session.
+
+**No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
+
+## Send markdown
+
+1. **Read the settings.** Note the open rounds of the same title (records in `sent/` with no `.applied.json` beside them).
+2. **The version:** for git, commit first, so the version is a commit; any other file is versioned by its date.
+3. **The round:** one more than the highest round of this title and mode in `sent/` (`nextRound` in `src/core.ts`).
+4. **Render:**
+   ```sh
+   node skills/send/render.ts <file.md> --mode proof --title "<title>" --source "<label>" --version "<short version>" \
+     --source-ref '<json>' [--images four-steps,pipeline] --round <n> --date <the person's local date> --out <scratch dir>
+   ```
+   - `--title`: the piece's name. For a repo, start with the repo's name ("my-app launch plan"), so the tablet's folder sorts by where proofs came from.
+   - `--source`: what a person reads in the footer: `my-app: docs/plans/launch.md`.
+   - `--version`: short: `commit 38a4c40`, `rev AbC12dEf34`.
+   - `--source-ref`: `{"kind":"git","repo":"owner/name","path":"<path>","commit":"<sha>","edits":"pull-request"}`, `{"kind":"google-doc","id":"<doc id>","revision":"<revision id>"}` or `{"kind":"file","path":"<path>"}`.
+5. **Look at two or three pages** (`pdftoppm -r 60 -png`): images present, nothing cut off, tables whole.
+6. **Upload** with the Drive connector (`create_file`, `application/pdf`, no conversion): the PDF to the proofs folder (a proof) or its copies folder (a copy); then the `.json` record and `.md` snapshot to `sent/`. A copy already on the tablet is rewritten in place, not replaced: upload the new PDF anywhere and ask google-doc-images for `update-file` (the old copy's ID, the upload's ID), so the tablet keeps the marks.
+7. **Tell the person:** the name, the page count, "sync your tablet". If an older round is still open, say so: both stay, applied oldest first.
+
+## Send a web article
+
+A reading copy of an article, in the tablet's articles folder (on a Supernote, `Document/articles`). Marks on it come back as notes, like book notes, never edits.
+
+1. **Clip it:** `node skills/send/clip.ts <url> --out <scratch dir> --date <the person's local date>`. It loads the page with an ad blocker, pulls out the article with Defuddle, saves its images beside the markdown, and writes `<slug>.md` (with a citation header) and `page.png` (what a reader sees). It prints a summary:
+   - `blocked`: the site showed a bot check or an error. Never try to get past one. Read the page through the person's own signed-in browser instead (Claude in Chrome, on their computer): save the page's HTML (`document.documentElement.outerHTML`) to a file, or ask them to save it (Chrome: Save Page As, Webpage, HTML Only), then clip that with `--html <file>` (the url stays the article's address).
+   - `looks_truncated`: a paywall or sign-up wall cut it short. Same fix: their signed-in browser, or a gift link. Never use text the page hides from its reader.
+2. **Check it** against `page.png` and the page: remove leftovers the extraction kept (newsletter boxes, "Related", "Advertisement", share buttons, audio-player text), keep figures with their captions, and never change the article's own words. Images that couldn't be downloaded are marked in the text; say so.
+3. **Render it as a copy:**
+   ```sh
+   node skills/send/render.ts <slug>.md --mode copy --title "<article title>" --source "<publication>: <article title>" \
+     --version "clipped <date>" --source-ref '{"kind":"web","url":"<url>","retrieved":"<date>"}' --round 1 --date <date> --out <dir>
+   ```
+   Links stay tappable in the PDF. Look at two or three pages.
+4. **Place it:** the PDF in the articles folder, the record and snapshot in `sent/`. With the Drive connector, upload them. On a Mac with Google Drive for desktop, copy them into `~/Library/CloudStorage/GoogleDrive-*/My Drive/Supernote/Document/articles/` and `.../My Drive/freehand/sent/` (the Google Drive app must be running to upload).
+5. **Tell the person** the title and page count, and to sync.
+
+## The record
+
+One JSON file per send, in `sent/`, named `<title> (<mode> <n>, <date>).json` (`SentRecord` in `src/core.ts`). It's what freehand-apply reads to map a mark back to the words it was made on: the source and its exact version, the PDF's name, page count and Done page, the images' tags in order, the snapshot's name and the PDF's hash.
+
+The **snapshot** (`<same name>.md`) is the words exactly as the pages show them, each image as `{{image:<tag>}}`. Marks are always read against the snapshot, never against the source as it is now. Records are never changed: applying a proof writes `<name>.applied.json` beside it.
+
+## Rules
+
+- **Never replace, rename or move a proof** once it's on the tablet: the tablet ties the person's marks to the file's name. A new round is a new proof.
+- **Every page names its source, round and version** (the footer), so a mark always maps back.
+- **Private stays private.** The snapshot holds the full text. `sent/` lives in the person's own Drive; never put records anywhere public, and never send to a shared folder unless the person asked.
+- **Edits come back only once the Done box is ticked** (freehand-apply). Until then, the proof is the person's.
