@@ -1,0 +1,136 @@
+# Extending Freehand: more devices, formats and places
+
+Freehand is one loop: **words go out to paper, the pen comes back, and an AI hands it back as edits
+and notes.** Everything that differs between one person's setup and another's sits at a few seams.
+To support something new, you add a piece at one seam and leave the loop alone.
+
+| Seam | Today | Add one to support | Start in |
+|---|---|---|---|
+| [**A device**](#a-device) | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/core.ts` `PAGE`, `src/watch.ts`, `cli/init.ts` `DEVICES`, `skills/read/`, `skills/apply/` |
+| [**A way in**](#a-way-in-what-you-send) | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
+| [**A page**](#a-page-how-it-looks-on-paper) | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
+| [**A place**](#a-place-how-files-reach-the-device) | Google Drive (in the cloud, or synced to disk) | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
+| [**A trigger**](#a-trigger-noticing-and-acting) | Drive's change list, a synced folder, a git push | file events, webhooks, a phone shortcut | `cli/watcher.ts` `Source` and `Action` |
+| [**A way back**](#a-way-back-where-the-pen-lands) | a pull request, a Doc's edits, notes in markdown | Obsidian, Notion, a Google Doc, another AI agent | `skills/apply/`, `skills/read/` |
+
+Every seam is a small interface or a file contract with tests beside it. Nothing needs a framework.
+
+## What every piece keeps
+
+Whatever you add, the loop relies on these. A change that breaks one breaks it for everyone:
+
+- **A proof is never replaced.** Each round is a new file, `<title> - proof <n>.pdf`, because e-ink
+  devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is
+  rewritten in place, so the marks stay beside it.
+- **Every page names its source, round and version** in its footer, so every mark maps back.
+- **The record and snapshot are written once** (`SentRecord` in `src/core.ts`, and `<record>.md`).
+  Marks are read against the snapshot.
+- **Nothing is applied until the Done box is ticked.**
+- **Private stays private.** Pictures of handwriting are temporary; state holds nothing the pages say.
+
+## A device
+
+A device is a handful of facts, spread over a few files today:
+
+| What | Where | For a Supernote |
+|---|---|---|
+| The page: size, margins, line spacing | `PAGE` in `src/core.ts` | 6 × 8 in, a wide right margin |
+| Its folders inside the synced drive | `DEVICES` in `cli/init.ts`, and `settings.json` | `Supernote/Note`, `Supernote/Document` |
+| Which synced files mean "new ink" | `wantedFile` in `src/watch.ts` | `.note` notebooks, `.mark` files beside PDFs |
+| Reading a notebook's pages | `skills/read/read-pages.py` | supernotelib |
+| Reading the marks on a PDF | `skills/apply/read-marks.py` | supernotelib, the `.mark` beside the PDF |
+
+**To add one:**
+
+1. **Learn how it syncs.** Which folder it syncs to, what a notebook and a marked PDF look like on
+   disk, and whether marks live inside the PDF or beside it. Write it in `docs/connectors.md` with the date.
+2. **Readers first.** A pages reader and a marks reader beside the Supernote ones
+   (`read-pages-<device>.py`, `read-marks-<device>.py`). They must print the same JSON as the
+   Supernote ones, so every skill after them works unchanged:
+   - marks: one entry per page with `picture`, `page_text`, `marked` and `handwriting`;
+   - pages: the same state folder and statuses (`new`, `changed`, `read`, `filed`), holding nothing the pages say.
+
+   Many devices export an annotated PDF. Then a marks reader only needs a picture of each page.
+3. **Its folders and files:** an entry in `DEVICES`, and its file types in `wantedFile`.
+4. **Its page,** if it isn't 6 × 8 in.
+5. **Tests** beside each piece (`*.test.ts`, or a small sample file for a reader), and one real
+   round on the device: send a proof, mark it, tick Done, sync, apply. A device isn't supported
+   until a mark made on it lands in the source.
+
+**The next step, and a good first big contribution: one device profile.** Today those facts are
+spread out, and `PAGE` is Supernote-shaped. They should become one object per device, chosen by
+`settings.json`'s `tablet`:
+
+```ts
+// src/devices.ts (proposed)
+export interface Device {
+  name: string                      // 'supernote'
+  page: Page                        // what PAGE holds today
+  folders: { notebooks: string; documents: string }
+  inkFiles: (name: string) => boolean   // what wantedFile checks today
+  readers: { pages: string; marks: string } // the scripts that turn its files into the shared JSON
+}
+```
+
+Every piece already takes these facts from one place each, so the profile is a refactor with no
+change in behaviour, and the Supernote's tests prove it. Open an issue first, so two people don't
+build it at once.
+
+## A way in: what you send
+
+Everything is sent as **markdown** or a **Google Doc**. A new source only has to arrive at one of them:
+
+- **A conversion** (Notion, Word, a CMS): a new route in `skills/convert/SKILL.md`, ending in
+  markdown or a Doc. Keep its images: tags (alt titles) are how they're found again.
+- **A web page:** `skills/send/clip.ts` already turns an article into clean markdown with its images.
+- **A tool** (`freehand clip`, say) when a route needs code. Add it to `COMMANDS` in `cli/freehand.ts`.
+
+Then freehand-send takes it from there, with rounds, records and snapshots for free.
+
+## A page: how it looks on paper
+
+`skills/send/render.ts` turns markdown into Freehand's PDF. A repo can name its own renderer per
+mode in `paper.yml` (`renderers:`). It runs your command and you print
+`{"pdf": "<path>", "pages": <n>}` as your last line. Freehand still names, places and records the
+PDF. A layout everyone could use (a book layout, a two-column paper) can come upstream as a renderer
+beside `render.ts`, picked by a setting.
+
+## A place: how files reach the device
+
+Placing a PDF follows one set of rules (`src/place.ts`), written against a **`Store`**: find a
+folder, find or make a child, find a file, create, replace, copy. Two stores exist:
+
+- **`driveStore`** in `script/paper.ts`: Google Drive, from the freehand script.
+- **`diskStore`** in `cli/place.ts`: a folder on disk. This already covers **any sync app**
+  (Dropbox, OneDrive, iCloud Drive, Syncthing) as long as it keeps the device's folders on your
+  computer: `freehand init --drive <that folder>`.
+
+A new store (a device's own cloud, say) implements `Store` and runs the same tests as the disk one
+(`cli/place.test.ts`): a proof is a new file, a copy goes over its old one, a marked copy is kept first.
+
+## A trigger: noticing and acting
+
+`freehand watch` is three small interfaces in `cli/watcher.ts`: a **`Source`** lists what changed, a
+**`Watcher`** decides when (the shared rules in `src/watch.ts`: wait for the folder to go quiet,
+never act twice), and an **`Action`** does the work. A new trigger is a new `Source` (file-system
+events, a webhook) or a new `Action` (a different agent, a notification). Wire it in `cli/watch.ts`,
+and test it with the fakes the existing tests use.
+
+## A way back: where the pen lands
+
+- **Marks on a proof** become edits through freehand-apply (`skills/apply/SKILL.md`): a pull request,
+  a Doc edited in place, or a file. What marks mean is in `skills/apply/marks.md`; add a section for
+  your own conventions rather than changing the shared ones.
+- **Notebook pages** become notes through freehand-read (`skills/read/SKILL.md`). Its step 3 says how
+  a notes system files a note, a todo and a link. Obsidian, Notion or a Google Doc is a new
+  description there, not new code.
+- **Another AI agent:** the skills are plain [Agent Skills](https://agentskills.io) folders.
+  `node tools/link-skills.ts --to <its skills folder>`.
+
+## Upstream or in your fork?
+
+Upstream, if it helps others: a device, a source, a store, a notes system. Keep it to new files and
+a setting that picks them, with tests, the table at the top of this page, and a line in
+`docs/connectors.md`. Your own taste (your marks, your folders, your page) stays in your fork or your
+settings. [`CONTRIBUTING.md`](../CONTRIBUTING.md) has the steps; the freehand-adapt skill walks an
+AI agent through a change.

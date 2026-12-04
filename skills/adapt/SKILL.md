@@ -26,7 +26,7 @@ git switch -c adapt/<what-changes>
 |---|---|---|
 | **The page** (another e-ink device's screen, margins, line spacing) | `PAGE` in `src/core.ts`; then `npm run build` so the Apps Script gets it too | Both renderers read it, so Docs and markdown stay alike. Measure the e-ink device's screen in inches; keep a wide margin for notes |
 | **The words on the pages** (the footer, the Done page) | `src/core.ts` | The footer must still name the source, round and version |
-| **Which synced files wake the AI** | `wantedFile` in `script/watch.ts` | Add the new device's file types. Keep the quiet wait, so a sync still uploading isn't caught half-done |
+| **Which synced files wake the AI** | `wantedFile` in `src/watch.ts` (both watchers use it) | Add the new device's file types. Keep the quiet wait, so a sync still uploading isn't caught half-done |
 | **Reading marks on a PDF** from another device | a new reader beside `skills/apply/read-marks.py` | It must print the same JSON: pages with `picture`, `page_text`, `marked`, `handwriting`. Many e-ink devices can export an annotated PDF, which only needs the picture of each page |
 | **Reading notebook pages** from another device | a new reader beside `skills/read/read-pages.py` | Keep its state format and statuses, and keep the rule that state holds nothing the pages say |
 | **Where notes go** (Obsidian, Notion, a Google Doc, a folder) | `pages.notes` in settings, and step 3 of `skills/read/SKILL.md` | Describe how their system files a note, a todo and a link |
