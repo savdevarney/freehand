@@ -165,19 +165,42 @@ var Freehand = (() => {
   }
 
   // src/watch.ts
+  var LATE_SYNC_MS = 48 * 60 * 60 * 1e3;
   function wantedFile(name, exclude) {
     const n = name.toLowerCase();
     return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_") && !exclude.includes(n);
   }
-  function nextStep(lastSeen, changes, now, quietMs) {
-    if (!lastSeen) return { kind: "start", lastSeen: new Date(now).toISOString() };
+  function nextStep(lastSeen, changes, now, quietMs, seen) {
+    if (!lastSeen) {
+      const from = new Date(now).toISOString();
+      return { kind: "start", lastSeen: from, seen: recent({}, changes, from) };
+    }
     const since = Date.parse(lastSeen);
-    const changed = changes.filter((c) => Date.parse(c.modifiedTime) > since);
+    const counts = (c) => {
+      const at = Date.parse(c.modifiedTime);
+      if (at > since) return true;
+      return seen !== void 0 && at > since - LATE_SYNC_MS && seen[c.name] !== c.modifiedTime;
+    };
+    const changed = changes.filter(counts);
     if (!changed.length) return { kind: "none" };
-    const newest = changed.map((c) => c.modifiedTime).reduce((a, b) => Date.parse(a) >= Date.parse(b) ? a : b);
-    const quietFor = now - Date.parse(newest);
+    const newestChange = latest(changed.map((c) => c.modifiedTime));
+    const quietFor = now - Date.parse(newestChange);
     if (quietFor < quietMs) return { kind: "wait", changed, quietLeftMs: quietMs - quietFor };
-    return { kind: "run", changed, newest };
+    const newest = latest([newestChange, lastSeen]);
+    return { kind: "run", changed, newest, seen: recent(seen ?? {}, changes, newest) };
+  }
+  function lookbackFrom(lastSeen, now) {
+    return new Date((lastSeen ? Date.parse(lastSeen) : now) - LATE_SYNC_MS).toISOString();
+  }
+  function latest(times) {
+    return times.reduce((a, b) => Date.parse(a) >= Date.parse(b) ? a : b);
+  }
+  function recent(seen, changes, lastSeen) {
+    const from = Date.parse(lastSeen) - LATE_SYNC_MS;
+    const next = {};
+    for (const [name, at] of Object.entries(seen)) if (Date.parse(at) > from) next[name] = at;
+    for (const c of changes) if (Date.parse(c.modifiedTime) > from) next[c.name] = c.modifiedTime;
+    return next;
   }
   var ALIVE_FILE = "freehand-watcher.json";
   var ALIVE_EVERY_MS = 2 * 60 * 1e3;
@@ -227,10 +250,11 @@ var Freehand = (() => {
   function watchTablet(computerIsWatching2 = () => false) {
     if (!watcherConfigured()) return;
     const last = props().getProperty("LAST_SEEN");
-    const step = nextStep(last, last ? changedFiles(last) : [], Date.now(), Number(setting("QUIET_MINUTES")) * 6e4);
+    const now = Date.now();
+    const step = nextStep(last, changedFiles(lookbackFrom(last, now)), now, Number(setting("QUIET_MINUTES")) * 6e4, savedSeen());
     if (step.kind === "none") return;
     if (step.kind === "start") {
-      props().setProperty("LAST_SEEN", step.lastSeen);
+      remember(step.lastSeen, step.seen);
       console.log("watcher: first check, watching from now.");
       return;
     }
@@ -239,13 +263,26 @@ var Freehand = (() => {
       return;
     }
     if (computerIsWatching2()) {
-      props().setProperty("LAST_SEEN", step.newest);
+      remember(step.newest, step.seen);
       console.log(`watcher: ${step.changed.length} changed file(s) left to the watcher on your computer (its ${ALIVE_FILE} is fresh).`);
       return;
     }
     dispatch(step.changed);
-    props().setProperty("LAST_SEEN", step.newest);
+    remember(step.newest, step.seen);
     console.log(`watcher: started the reading for ${step.changed.length} changed file(s): ${step.changed.map((f) => f.name).join(", ")}`);
+  }
+  function savedSeen() {
+    const saved = props().getProperty("SEEN");
+    if (!saved) return void 0;
+    try {
+      return JSON.parse(saved);
+    } catch {
+      return void 0;
+    }
+  }
+  function remember(lastSeen, seen) {
+    props().setProperty("SEEN", JSON.stringify(seen));
+    props().setProperty("LAST_SEEN", lastSeen);
   }
   function changedFiles(since) {
     const drive = Drive;
@@ -384,8 +421,8 @@ var Freehand = (() => {
     const folderId = props2().getProperty("FREEHAND_FOLDER_ID");
     if (folderId) {
       try {
-        const files = DriveApp.getFolderById(folderId).getFilesByName("repos.json");
-        if (files.hasNext()) (JSON.parse(files.next().getBlob().getDataAsString()).repos || []).forEach(add);
+        const file = firstLive(DriveApp.getFolderById(folderId).getFilesByName("repos.json"));
+        if (file) (JSON.parse(file.getBlob().getDataAsString()).repos || []).forEach(add);
       } catch (e) {
         console.log(`paper: repos.json: ${e instanceof Error ? e.message : String(e)}`);
       }
@@ -493,8 +530,8 @@ var Freehand = (() => {
   function driveStore() {
     return {
       folder: (id) => DriveApp.getFolderById(id),
-      child: (folder, name) => first(folder.getFoldersByName(name)) || folder.createFolder(name),
-      file: (folder, name) => first(folder.getFilesByName(name)),
+      child: (folder, name) => firstLive(folder.getFoldersByName(name)) || folder.createFolder(name),
+      file: (folder, name) => firstLive(folder.getFilesByName(name)),
       idOf: (file) => file.getId(),
       create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
       replace: (file, pdf) => {
@@ -509,9 +546,8 @@ var Freehand = (() => {
   }
   function placeEntry2(e, pdf, folders) {
     const store = driveStore();
-    const top = DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || "");
     const kept = { get id() {
-      return store.child(top, "kept").getId();
+      return store.child(DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || ""), "kept").getId();
     } };
     const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
     const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept() {
@@ -530,21 +566,25 @@ var Freehand = (() => {
     sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
     sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
   }
-  function first(it) {
-    return it.hasNext() ? it.next() : null;
+  function firstLive(it) {
+    while (it.hasNext()) {
+      const x = it.next();
+      if (!x.isTrashed()) return x;
+    }
+    return null;
   }
 
   // script/panel.ts
   function panelSettings() {
     const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "";
-    const files = DriveApp.getFolderById(id).getFilesByName("settings.json");
-    return JSON.parse(files.next().getBlob().getDataAsString());
+    const file = firstLive(DriveApp.getFolderById(id).getFilesByName("settings.json"));
+    if (!file) throw new Error("No settings.json in the freehand folder.");
+    return JSON.parse(file.getBlob().getDataAsString());
   }
   function panelInbox(s) {
     if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId);
     const parent = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "");
-    const found = parent.getFoldersByName("inbox");
-    return found.hasNext() ? found.next() : parent.createFolder("inbox");
+    return firstLive(parent.getFoldersByName("inbox")) || parent.createFolder("inbox");
   }
   function tabletFolders(s) {
     if (!s.documents) return [];
@@ -693,8 +733,8 @@ var Freehand = (() => {
   }
   function computerIsWatching() {
     try {
-      const files = inbox(settings()).getFilesByName(ALIVE_FILE);
-      return files.hasNext() && handedOff(files.next().getBlob().getDataAsString(), Date.now());
+      const alive = firstLive(inbox(settings()).getFilesByName(ALIVE_FILE));
+      return alive !== null && handedOff(alive.getBlob().getDataAsString(), Date.now());
     } catch {
       return false;
     }
@@ -705,22 +745,20 @@ var Freehand = (() => {
   function settings() {
     const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID");
     if (!id) throw new Error('Set the script property FREEHAND_FOLDER_ID to your Drive "freehand" folder.');
-    const files = DriveApp.getFolderById(id).getFilesByName("settings.json");
-    if (!files.hasNext()) throw new Error("No settings.json in the freehand folder.");
-    return JSON.parse(files.next().getBlob().getDataAsString());
+    const file = firstLive(DriveApp.getFolderById(id).getFilesByName("settings.json"));
+    if (!file) throw new Error("No settings.json in the freehand folder.");
+    return JSON.parse(file.getBlob().getDataAsString());
   }
   function inbox(s) {
     if (s.inbox) return DriveApp.getFolderById(s.inbox.folderId);
     const id = PropertiesService.getScriptProperties().getProperty("FREEHAND_FOLDER_ID") || "";
     const parent = DriveApp.getFolderById(id);
-    const found = parent.getFoldersByName("inbox");
-    return found.hasNext() ? found.next() : parent.createFolder("inbox");
+    return firstLive(parent.getFoldersByName("inbox")) || parent.createFolder("inbox");
   }
   function tabletFolder(s, path) {
     let folder = DriveApp.getFolderById((s.documents || s.copies).folderId);
     for (const name of path) {
-      const next = folder.getFoldersByName(name);
-      folder = next.hasNext() ? next.next() : folder.createFolder(name);
+      folder = firstLive(folder.getFoldersByName(name)) || folder.createFolder(name);
     }
     return folder;
   }
@@ -920,9 +958,9 @@ var Freehand = (() => {
     return res.getContentText("UTF-8");
   }
   function writeInPlace(folder, pdf) {
-    const existing = folder.getFilesByName(pdf.getName() || "");
-    if (!existing.hasNext()) return folder.createFile(pdf).getId();
-    const id = existing.next().getId();
+    const existing = firstLive(folder.getFilesByName(pdf.getName() || ""));
+    if (!existing) return folder.createFile(pdf).getId();
+    const id = existing.getId();
     need(Drive, "Drive").Files.update({}, id, pdf);
     return id;
   }

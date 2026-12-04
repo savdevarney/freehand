@@ -35,7 +35,8 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     nodes.set(node.id, node)
     return node
   }
-  const live = (pred: (x: Node) => boolean) => [...nodes.values()].filter((x) => !x.trashed && pred(x))
+  const all = (pred: (x: Node) => boolean) => [...nodes.values()].filter(pred)
+  const live = (pred: (x: Node) => boolean) => all((x) => !x.trashed && pred(x))
   const iter = <T>(items: T[]) => { let i = 0; return { hasNext: () => i < items.length, next: () => items[i++] } }
   const blob = (content: string, name = '') => ({
     content, name,
@@ -57,6 +58,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     getDateCreated: () => new Date(node.created),
     getLastUpdated: () => new Date(node.updated),
     setTrashed: (t: boolean) => { node.trashed = t },
+    isTrashed: () => node.trashed,
     makeCopy: (name: string, folder: { getId(): string }) => {
       const copy = add(name, folder.getId(), { mime: node.mime, content: node.content })
       const d = docs.get(node.id)
@@ -73,8 +75,10 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   const folderApi = (node: Node): Record<string, unknown> => ({
     getId: () => node.id,
     getFiles: () => iter(live((x) => x.parent === node.id && !x.folder).map(fileApi)),
-    getFilesByName: (nm: string) => iter(live((x) => x.parent === node.id && !x.folder && x.name === nm).map(fileApi)),
-    getFoldersByName: (nm: string) => iter(live((x) => x.parent === node.id && x.folder && x.name === nm).map(folderApi)),
+    // Like DriveApp, the by-name lookups include files and folders in the trash.
+    getFilesByName: (nm: string) => iter(all((x) => x.parent === node.id && !x.folder && x.name === nm).map(fileApi)),
+    getFoldersByName: (nm: string) => iter(all((x) => x.parent === node.id && x.folder && x.name === nm).map(folderApi)),
+    isTrashed: () => node.trashed,
     getFolders: () => iter(live((x) => x.parent === node.id && x.folder).map(folderApi)),
     getName: () => node.name,
     createFolder: (nm: string) => folderApi(add(nm, node.id, { folder: true })),
@@ -346,6 +350,18 @@ test('watcher: new pages, quiet for 3 minutes: the workflow starts once and LAST
   assert.equal(g.dispatches.length, 1, 'nothing new since')
 })
 
+test('watcher: a notebook that syncs late, older than one already read, still starts the workflow', () => {
+  const g = watching()
+  g.watched.push({ name: 'Later.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 5) })
+  g.call('run')
+  g.watched.push({ name: 'Earlier.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 30) })
+  g.call('run')
+  assert.equal(g.dispatches.length, 2)
+  assert.equal(g.props.get('LAST_SEEN'), ago(g.now, 5), 'and LAST_SEEN does not move back')
+  g.call('run')
+  assert.equal(g.dispatches.length, 2, 'once')
+})
+
 test('watcher: a sync still uploading waits', () => {
   const g = watching()
   g.watched.push({ name: 'Ideas.note', parent: 'NOTEBOOKS', modifiedTime: ago(g.now, 1) })
@@ -555,6 +571,23 @@ test('paper: if GitHub will not delete, the PDFs stay placed and the next run do
   assert.ok(g.log.some((l) => /would not delete it \(403\): the token needs Actions read and write/.test(l)))
   g.call('run')
   assert.equal(g.live((x) => x.parent === g.folders.proofs.id).length, 1, 'one proof, not two')
+})
+
+test('paper: a proof deleted on Drive is sent again, not taken for "already there"', () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const proof = (id: number, name: string) => ({ id, name, created_at: '2026-12-01T20:00:00Z',
+    files: batchOf(name, [entry('001.pdf', 'proof', g.folders.proofs.id, [], 'p (proof 2026-12-01).pdf')], { '001.pdf': `%PDF ${id}` }) })
+  artifacts.push(proof(8, 'paper-ddddddd-1'))
+  g.call('run')
+  const first = g.live((x) => x.parent === g.folders.proofs.id)[0]
+  first.trashed = true
+  artifacts.push(proof(9, 'paper-eeeeeee-1'))
+  g.call('run')
+  const placed = g.live((x) => x.parent === g.folders.proofs.id)
+  assert.equal(placed.length, 1)
+  assert.notEqual(placed[0].id, first.id, 'a new file, not the one in the trash')
 })
 
 test('paper: without the GitHub settings nothing is fetched, and a bad path is refused', () => {

@@ -27,8 +27,10 @@
  *   QUIET_MINUTES  optional: wait this long after the newest change (default 3)
  *   EXCLUDE        optional: file names to ignore (none; for example private.note,journal.note)
  *   LAST_SEEN      managed: the newest change already handled
+ *   SEEN           managed: the files dealt with in the last two days, so one that syncs late is
+ *                  still read (src/watch.ts, LATE_SYNC_MS)
  */
-import { ALIVE_FILE, changedText, nextStep, wantedFile, type Change } from '../src/watch.ts'
+import { ALIVE_FILE, changedText, lookbackFrom, nextStep, wantedFile, type Change, type Seen } from '../src/watch.ts'
 
 export { wantedFile }
 
@@ -71,10 +73,11 @@ export function watcherConfigured(): boolean {
 export function watchTablet(computerIsWatching: () => boolean = () => false): void {
   if (!watcherConfigured()) return
   const last = props().getProperty('LAST_SEEN')
-  const step = nextStep(last, last ? changedFiles(last) : [], Date.now(), Number(setting('QUIET_MINUTES')) * 60000)
+  const now = Date.now()
+  const step = nextStep(last, changedFiles(lookbackFrom(last, now)), now, Number(setting('QUIET_MINUTES')) * 60000, savedSeen())
   if (step.kind === 'none') return
   if (step.kind === 'start') {
-    props().setProperty('LAST_SEEN', step.lastSeen)
+    remember(step.lastSeen, step.seen)
     console.log('watcher: first check, watching from now.')
     return
   }
@@ -83,13 +86,25 @@ export function watchTablet(computerIsWatching: () => boolean = () => false): vo
     return
   }
   if (computerIsWatching()) {
-    props().setProperty('LAST_SEEN', step.newest)
+    remember(step.newest, step.seen)
     console.log(`watcher: ${step.changed.length} changed file(s) left to the watcher on your computer (its ${ALIVE_FILE} is fresh).`)
     return
   }
   dispatch(step.changed)
-  props().setProperty('LAST_SEEN', step.newest) // only after the target accepted it, so a failure is retried
+  remember(step.newest, step.seen) // only after the target accepted it, so a failure is retried
   console.log(`watcher: started the reading for ${step.changed.length} changed file(s): ${step.changed.map((f) => f.name).join(', ')}`)
+}
+
+/** The files already dealt with (src/watch.ts's Seen); none saved yet reads as undefined. */
+function savedSeen(): Seen | undefined {
+  const saved = props().getProperty('SEEN')
+  if (!saved) return undefined
+  try { return JSON.parse(saved) as Seen } catch { return undefined }
+}
+
+function remember(lastSeen: string, seen: Seen): void {
+  props().setProperty('SEEN', JSON.stringify(seen))
+  props().setProperty('LAST_SEEN', lastSeen)
 }
 
 function changedFiles(since: string): Change[] {

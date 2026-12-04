@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Change, type WatchStep } from '../src/watch.ts'
+import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Change, type Seen, type WatchStep } from '../src/watch.ts'
 
 // The three parts of a watcher (src/watch.ts), as interfaces, so the decision logic is the same
 // whatever notices the changes or acts on them. The ones below are for a folder on disk and a
@@ -20,7 +20,7 @@ export interface Source { list(): Change[] }
  */
 export interface Action { run(changed: readonly Change[], signal?: AbortSignal): Promise<void> }
 /** Where the watcher remembers what it has handled. */
-export interface State { lastSeen: string | null; failedAt?: string }
+export interface State { lastSeen: string | null; seen?: Seen; failedAt?: string }
 export interface StateStore { load(): State; save(s: State): void }
 /** Optional: tells the freehand script that this watcher is on. */
 export interface Heartbeat { beat(now: number): void }
@@ -149,9 +149,9 @@ export class Watcher {
 
   private async checkOnce(now: number, signal?: AbortSignal): Promise<CheckResult> {
     const state = this.store.load()
-    const step = nextStep(state.lastSeen, this.source.list(), now, this.quietMs)
+    const step = nextStep(state.lastSeen, this.source.list(), now, this.quietMs, state.seen)
     if (step.kind === 'start') {
-      this.store.save({ lastSeen: step.lastSeen })
+      this.store.save({ lastSeen: step.lastSeen, seen: step.seen })
       this.log('watch: first check, watching from now.')
     } else if (step.kind === 'wait') {
       this.log(`watch: ${step.changed.length} file(s) changed; waiting for the folder to be quiet.`)
@@ -164,11 +164,11 @@ export class Watcher {
         // A stop (or anything unexpected) passes through with nothing saved: only a command that
         // ran and failed is remembered as failed.
         if (!(e instanceof CommandFailed)) throw e
-        this.store.save({ lastSeen: state.lastSeen, failedAt: new Date(now).toISOString() })
+        this.store.save({ lastSeen: state.lastSeen, seen: state.seen, failedAt: new Date(now).toISOString() })
         this.log(`watch: the command failed: ${e.reason}; trying again in ${RETRY_MS / 60000} minutes.`)
         return 'failed'
       }
-      this.store.save({ lastSeen: step.newest }) // only once it worked, so a failure is retried
+      this.store.save({ lastSeen: step.newest, seen: step.seen }) // only once it worked, so a failure is retried
     }
     return step.kind
   }

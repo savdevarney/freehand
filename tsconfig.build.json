@@ -1,6 +1,6 @@
 {
   // The build for installing from npm: Node runs .ts files directly, but not inside node_modules,
-  // so an installed copy runs dist/ instead (npm run build:cli; also run by prepare). Imports are
+  // so an installed copy runs dist/ instead (npm run build:cli; also run by prepack, so a packed or published copy has it). Imports are
   // rewritten from .ts to .js; the code is the same.
   "extends": "./tsconfig.json",
   "compilerOptions": {
