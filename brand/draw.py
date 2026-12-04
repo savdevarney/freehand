@@ -138,28 +138,38 @@ def svg(w: int, h: int, body: str, title: str) -> str:
 
 
 # ---------------------------------------------------------------------------------------------
-# The mark: G, the writing ✦. Ask Agent's ✦ with its bottom point drawn out into a pen nib, slit
-# and breather hole cut through it. Freehand writes; Ask Agent (the plain ✦) answers.
+# The mark: the writing ✦. Ask Agent's ✦ with its bottom point drawn out into a pen nib, slit and
+# breather hole cut through it, coloured in with the same zigzag as Ask Agent's: the plain ✦ answers,
+# the nib ✦ writes. The outline is true curves, so every point gets the same rounding (half the
+# stroke) and nothing facets at any size.
 
-def quad(a: tuple[float, float], c: tuple[float, float], b: tuple[float, float], n: int = 10) -> list[tuple[float, float]]:
-    """Points along a quadratic curve from a to b, pulled toward c."""
-    return [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1])
-            for t in (i / n for i in range(n))]
+C = (60, 50)                                          # the centre the sides bow toward
+TIPS = [(60, 10), (101, 50), (60, 114), (19, 50)]     # top, right, the nib's tip, left
+BOWS = [0.16, 0.38, 0.38, 0.16]                       # the ✦'s top sides curve in; the nib's run nearly straight
+HOLE, HOLE_R = (60, 61), 6
+ZIGZAG_STEP = 0.2 * (TIPS[1][0] - C[0])            # rows 0.2 of the half-width, as Ask Agent's (ask-agent/src/domain/sparkle.ts)
 
 
-def nib_star(cx: float = 60, cy: float = 48) -> list[tuple[float, float]]:
-    """Four points, the bottom one long. Each side bows in toward the centre, more on the nib's sides."""
-    tips = [(cx, cy - 40), (cx + 42, cy), (cx, cy + 68), (cx - 42, cy)]
-    bows = [0.13, 0.22, 0.22, 0.13]
-    pts: list[tuple[float, float]] = []
-    for i, k in enumerate(bows):
-        a, b = tips[i], tips[(i + 1) % 4]
-        pts += quad(a, (cx + (a[0] + b[0] - 2 * cx) * k, cy + (a[1] + b[1] - 2 * cy) * k), b)
-    return pts + [tips[0]]
+def control(a: tuple[float, float], b: tuple[float, float], k: float) -> tuple[float, float]:
+    """A side's curve is pulled toward the centre: k = 0.5 is a straight line, smaller bows in more."""
+    return (C[0] + (a[0] + b[0] - 2 * C[0]) * k, C[1] + (a[1] + b[1] - 2 * C[1]) * k)
+
+
+SIDES = [(TIPS[i], control(TIPS[i], TIPS[(i + 1) % 4], BOWS[i]), TIPS[(i + 1) % 4]) for i in range(4)]
+STAR_D = f'M{TIPS[0][0]} {TIPS[0][1]}' + ''.join(f' Q{c[0]:.2f} {c[1]:.2f} {b[0]} {b[1]}' for _, c, b in SIDES) + ' Z'
+
+
+def star_points(n: int = 40) -> list[tuple[float, float]]:
+    """The same outline as points, for working out where the colouring in turns."""
+    pts = []
+    for a, c, b in SIDES:
+        pts += [((1 - t) ** 2 * a[0] + 2 * (1 - t) * t * c[0] + t * t * b[0], (1 - t) ** 2 * a[1] + 2 * (1 - t) * t * c[1] + t * t * b[1])
+                for t in (i / n for i in range(n))]
+    return pts + [TIPS[0]]
 
 
 def zigzag(poly: list[tuple[float, float]], step: float) -> list[tuple[float, float]]:
-    """Colouring in, the way a pen does: back and forth across the shape, top to bottom."""
+    """Colouring in, the way Ask Agent's ✦ is: back and forth across the shape, top to bottom."""
     def span(y: float) -> tuple[float, float] | None:
         xs = [ax + (y - ay) / (by - ay) * (bx - ax) for (ax, ay), (bx, by) in zip(poly, poly[1:]) if (ay <= y < by) or (by <= y < ay)]
         return (min(xs), max(xs)) if len(xs) >= 2 else None
@@ -174,25 +184,26 @@ def zigzag(poly: list[tuple[float, float]], step: float) -> list[tuple[float, fl
     return pts
 
 
-def path(pts: list[tuple[float, float]], close: bool = False) -> str:
-    return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts) + (' Z' if close else '')
+def path(pts: list[tuple[float, float]]) -> str:
+    return 'M' + ' L'.join(f'{x:.1f} {y:.1f}' for x, y in pts)
 
 
-STAR = nib_star()
-# The slit and the hole are cut out with a mask rather than painted white, so the dark versions
-# (no paper, light ink) show the background through them too.
-MARK_DEFS = ('<mask id="nib-cut"><rect width="120" height="120" fill="#fff"/>'
-             '<path d="M60 56 L60 112" stroke="#000" stroke-width="7"/><circle cx="60" cy="50" r="7.5" fill="#000"/></mask>'
-             '<mask id="nib-cut-small"><rect width="120" height="120" fill="#fff"/>'
-             '<path d="M60 56 L60 106" stroke="#000" stroke-width="6" stroke-linecap="round"/><circle cx="60" cy="50" r="6.5" fill="#000"/></mask>')
+# The colouring stops short of the hole and the slit; the small mark's slit and hole are cut out.
+# Both are masks rather than white paint, so the dark versions show the background through them.
+MARK_DEFS = ('<mask id="nib-clear"><rect x="-10" y="-10" width="140" height="140" fill="#fff"/>'
+             f'<circle cx="{HOLE[0]}" cy="{HOLE[1]}" r="{HOLE_R + 3.5}" fill="#000"/>'
+             f'<path d="M60 {HOLE[1]} L60 {TIPS[2][1]}" stroke="#000" stroke-width="9"/></mask>'
+             '<mask id="nib-cut"><rect x="-10" y="-10" width="140" height="140" fill="#fff"/>'
+             f'<circle cx="{HOLE[0]}" cy="{HOLE[1]}" r="6.5" fill="#000"/>'
+             f'<path d="M60 {HOLE[1]} L60 {TIPS[2][1] + 6}" stroke="#000" stroke-width="5"/></mask>')
 MARK_BODY = (
-    f'<g mask="url(#nib-cut)"><path d="{path(STAR, True)}" fill="{PAPER}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>'
-    f'<path d="{path(zigzag(STAR, 8))}" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></g>'
-    f'<path d="M60 58 L60 110" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
-    f'<circle cx="60" cy="50" r="7.5" fill="none" stroke="{INK}" stroke-width="4"/>'
+    f'<path d="{path(zigzag(star_points(), ZIGZAG_STEP))}" fill="none" stroke="{INK}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" mask="url(#nib-clear)"/>'
+    f'<path d="{STAR_D}" fill="none" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>'
+    f'<circle cx="{HOLE[0]}" cy="{HOLE[1]}" r="{HOLE_R}" fill="none" stroke="{INK}" stroke-width="3.5"/>'
+    f'<path d="M60 {HOLE[1] + HOLE_R + 1.75} L{TIPS[2][0]} {TIPS[2][1]}" stroke="{INK}" stroke-width="3.5" stroke-linecap="round"/>'
 )
-# Small sizes fill the ✦ solid: the colouring in would close up at 16px, the slit and hole still read.
-MARK_SMALL = f'<path d="{path(STAR, True)}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut-small)"/>'
+# 40px and under: the ✦ solid, the slit and hole cut through. The zigzag would close up.
+MARK_SMALL = f'<path d="{STAR_D}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut)"/>'
 
 
 def mark() -> str:
