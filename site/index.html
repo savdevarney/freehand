@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>freehand · pen first, AI second</title>
+<meta name="description" content="Read, think and edit by hand on your e-ink device. Your AI reads it all and hands it back as edits, notes and drafts. Open source.">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<meta property="og:title" content="freehand · pen first, AI second">
+<meta property="og:description" content="Read, think and edit by hand on your e-ink device. Your AI reads it all and hands it back as edits, notes and drafts.">
+<meta property="og:image" content="https://freehand.sh/images/og.png">
+<meta property="og:url" content="https://freehand.sh/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/SavHand-Black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="wrap nav">
+  <a class="brand" href="./" aria-label="freehand, home"><img src="images/mark.svg" alt="" width="40" height="40">freehand</a>
+  <nav aria-label="Site">
+    <a href="#loop">how it works</a>
+    <a href="#start">start local</a>
+    <a href="#extend">extend it</a>
+    <a href="https://github.com/savdevarney/freehand">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div class="hero-words">
+      <h1>pen first,<br>AI second.</h1>
+      <p class="lede">Read, think and edit by hand on your e-ink device. Your AI reads it all and hands it back as edits, notes and drafts.</p>
+      <div class="doors">
+        <a class="sk button ink" href="#start">start local in 10 minutes</a>
+        <a class="sk button" href="https://github.com/savdevarney/freehand">see it on GitHub</a>
+      </div>
+    </div>
+    <img class="device" src="images/device.svg" width="420" height="540"
+         alt="An e-ink device showing a proof, marked by pen: a caret asking for something tighter, a line struck through, a word circled, and a question written at the bottom.">
+  </section>
+
+  <section class="wrap" id="loop" aria-labelledby="loop-title">
+    <h2 id="loop-title" class="hidden">the loop</h2>
+    <img class="diagram" src="images/loop.svg" width="1440" height="850" loading="lazy"
+         alt="The Freehand loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF; pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.">
+  </section>
+
+  <section class="wrap three" aria-label="What it does">
+    <div>
+      <h2>send anything</h2>
+      <p>A Google Doc, a markdown file, a web article: a PDF made for a pen, with room in the margin.</p>
+    </div>
+    <div>
+      <h2>the pen comes back</h2>
+      <p>Marks on a proof become edits. Notebook pages become notes, in your words.</p>
+    </div>
+    <div>
+      <h2><span aria-hidden="true">✦</span> ask from the page</h2>
+      <p>Lasso a question you wrote and talk it through with Claude, right beside it.</p>
+    </div>
+  </section>
+
+  <section class="wrap start" id="start" aria-labelledby="start-title">
+    <div>
+      <h2 id="start-title">ten minutes, no cloud setup</h2>
+      <p>Your computer and your sync app do it all. You need Node 22.18 or later, <a href="https://docs.astral.sh/uv/">uv</a> to read pages, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).</p>
+      <p>To keep it running with the laptop shut, <a href="https://github.com/savdevarney/freehand#install-everything-about-20-minutes">install everything</a> later.</p>
+    </div>
+    <pre class="sk terminal" tabindex="0"><code><span class="prompt">$</span> npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz
+<span class="prompt">$</span> freehand init
+<span class="aside"># finds your drive, writes the config, sends a test page</span>
+<span class="prompt">$</span> freehand watch --install
+<span class="aside"># checks every minute in the background (macOS)</span></code></pre>
+  </section>
+
+  <section class="wrap extend" id="extend" aria-labelledby="extend-title">
+    <div class="extend-head">
+      <h2 id="extend-title">make it work with yours</h2>
+      <a class="sk button" href="https://github.com/savdevarney/freehand/blob/main/CONTRIBUTING.md">contribute</a>
+    </div>
+    <p>Add a piece at one seam; the loop in the middle never changes.</p>
+    <ul class="seams">
+      <li><a class="sk first" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a device</a></li>
+      <li><a class="sk" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a way in</a></li>
+      <li><a class="sk" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a page</a></li>
+      <li><a class="sk" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a place</a></li>
+      <li><a class="sk" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a trigger</a></li>
+      <li><a class="sk" href="https://github.com/savdevarney/freehand/blob/main/docs/extending.md">a way back</a></li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>freehand · open source, MIT</span>
+  <a href="https://github.com/savdevarney/freehand">github.com/savdevarney/freehand</a>
+</footer>
+
+</body>
+</html>
