@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AliveFile, CommandAction, FolderSource, JsonStateStore, RETRY_MS, Watcher } from './watcher.ts'
-import { launchAgent } from './watch.ts'
+import { launchAgent, stopCode, watchLoop } from './watch.ts'
+import { Stopped } from './watcher.ts'
 import { COMMANDS, invocation } from './freehand.ts'
 import { ALIVE_FILE } from '../src/watch.ts'
 
@@ -103,4 +104,75 @@ test('watch: the command line checks its folders', () => {
   const once = spawnSync(process.execPath, [CLI, 'watch', notes, '--run', 'true', '--state', state, '--once'], { encoding: 'utf8' })
   assert.equal(once.status, 0, once.stderr)
   assert.match(once.stdout, /first check, watching from now/)
+})
+
+/** A temp config whose marks `then:` records its scratch folder and pid, then sleeps. */
+function sleepyConfig(): { config: string; state: string; seen: string; pidFile: string; before: object } {
+  const top = mkdtempSync(join(tmpdir(), 'freehand-term-'))
+  const marks = join(top, 'marks')
+  mkdirSync(marks)
+  writeFileSync(join(marks, 'Doc.pdf.mark'), 'ink') // no PDF beside it: skipped, so no Python is needed
+  utimesSync(join(marks, 'Doc.pdf.mark'), minutesAgo(10), minutesAgo(10))
+  const [seen, pidFile, state, config] = ['scratch.txt', 'pid.txt', 'state.json', 'config.yml'].map((f) => join(top, f))
+  const before = { marks: { lastSeen: minutesAgo(60).toISOString() } }
+  writeFileSync(state, JSON.stringify(before))
+  writeFileSync(config, `marks: [${marks}]\nstate: ${state}\nevery_seconds: 1\non:\n  marks:\n    then: printf '%s' "$FREEHAND_MARKS" > '${seen}'; echo $$ > '${pidFile}'; sleep 60\n`)
+  return { config, state, seen, pidFile, before }
+}
+
+async function untilRunning(pidFile: string): Promise<void> {
+  for (let i = 0; i < 200 && !(existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim()); i++) await new Promise((r) => setTimeout(r, 50))
+}
+
+test('watch: SIGTERM mid-check exits 143, ends the command, removes the scratch folder and saves nothing', async () => {
+  const t = sleepyConfig()
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'watch.ts'), '--config', t.config], { stdio: 'ignore' })
+  const exited = new Promise<[number | null, string | null]>((done) => child.on('exit', (code, sig) => done([code, sig])))
+  await untilRunning(t.pidFile)
+  const scratch = readFileSync(t.seen, 'utf8')
+  const pid = Number(readFileSync(t.pidFile, 'utf8'))
+  assert.ok(existsSync(scratch), 'the check is running, with its scratch folder')
+  child.kill('SIGTERM')
+  assert.deepEqual(await exited, [143, null])
+  assert.ok(!existsSync(scratch), 'the scratch folder is gone')
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, 'the command was stopped, not left running')
+  assert.deepEqual(JSON.parse(readFileSync(t.state, 'utf8')), t.before, 'the unfinished check saved nothing')
+})
+
+test('watch: SIGINT exits 130', async () => {
+  const t = sleepyConfig()
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'watch.ts'), '--config', t.config], { stdio: 'ignore' })
+  const exited = new Promise<number | null>((done) => child.on('exit', done))
+  await untilRunning(t.pidFile)
+  child.kill('SIGINT')
+  assert.equal(await exited, 130)
+})
+
+test('freehand watch: the wrapper passes SIGTERM on to its child, and exits with the child\'s code', async () => {
+  const t = sleepyConfig()
+  const child = spawn(process.execPath, [CLI, 'watch', '--config', t.config], { stdio: 'ignore' })
+  const exited = new Promise<number | null>((done) => child.on('exit', done))
+  await untilRunning(t.pidFile)
+  const pid = Number(readFileSync(t.pidFile, 'utf8'))
+  child.kill('SIGTERM') // only to the wrapper
+  assert.equal(await exited, 143)
+  assert.throws(() => process.kill(pid, 0), /ESRCH/, 'the child, and its command, were stopped')
+})
+
+test('watch: the wait between checks ends at once on abort, and so does a check under way', async () => {
+  const stop = new AbortController()
+  let checks = 0
+  const looping = watchLoop({ everyMs: 60_000, check: async () => { checks++ } }, stop.signal)
+  await new Promise((r) => setTimeout(r, 50))
+  const t0 = Date.now()
+  stop.abort(new Stopped('SIGTERM'))
+  await looping
+  assert.ok(Date.now() - t0 < 1000, 'did not sit out the minute')
+  assert.equal(checks, 1)
+  assert.equal(stopCode(stop.signal), 143)
+
+  const second = new AbortController()
+  const stuck = watchLoop({ everyMs: 60_000, check: (s) => new Promise((_, no) => s?.addEventListener('abort', () => no(new Stopped()))) }, second.signal)
+  second.abort()
+  await stuck
 })

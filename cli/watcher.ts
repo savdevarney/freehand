@@ -3,7 +3,7 @@
  * on them, where it remembers what it handled, and the heartbeat the freehand script listens for.
  * cli/watch.ts puts them together from a command line or a config; cli/steps.ts has the steps.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Change, type WatchStep } from '../src/watch.ts'
@@ -14,13 +14,104 @@ import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Cha
 
 /** Notice: the e-ink device's files, each with when it last changed. */
 export interface Source { list(): Change[] }
-/** Act: start the reading. Resolves true once it has been handled. */
-export interface Action { run(changed: readonly Change[]): Promise<boolean> }
+/**
+ * Act: start the reading. Resolves once it has been handled; throws CommandFailed if it could not
+ * be, and Stopped if `signal` aborted it. (Every long thing here takes a `signal`: see runProcess.)
+ */
+export interface Action { run(changed: readonly Change[], signal?: AbortSignal): Promise<void> }
 /** Where the watcher remembers what it has handled. */
 export interface State { lastSeen: string | null; failedAt?: string }
 export interface StateStore { load(): State; save(s: State): void }
 /** Optional: tells the freehand script that this watcher is on. */
 export interface Heartbeat { beat(now: number): void }
+
+// ---------------------------------------------------------------------------------------------
+// Failures with names, only the ones a caller or a log line tells apart.
+
+/** A command ran and did not succeed. `reason` is what the log says: "exited 3", "was stopped by SIGKILL". */
+export class CommandFailed extends Error {
+  readonly command: string
+  readonly code: number | null
+  readonly signal: string | null
+  constructor(command: string, code: number | null, signal: string | null = null, couldNotStart?: string) {
+    const reason = couldNotStart ? `could not start (${couldNotStart})` : signal ? `was stopped by ${signal}` : `exited ${code}`
+    super(reason)
+    this.name = 'CommandFailed'
+    this.command = command
+    this.code = code
+    this.signal = signal
+  }
+  get reason(): string { return this.message }
+}
+
+/** A folder that should be a git repo is not one. */
+export class NotARepo extends Error {
+  readonly folder: string
+  constructor(folder: string) {
+    super(`${folder} is not a git repo`)
+    this.name = 'NotARepo'
+    this.folder = folder
+  }
+}
+
+/** The watcher was asked to stop (Ctrl-C, SIGTERM), so this work was cut short. Not a failure to retry. */
+export class Stopped extends Error {
+  /** Which signal asked, if one did; main turns it into the exit code. */
+  readonly signalName: 'SIGINT' | 'SIGTERM' | null
+  constructor(signalName: 'SIGINT' | 'SIGTERM' | null = null) {
+    super(signalName ? `stopped by ${signalName}` : 'stopped')
+    this.name = 'Stopped'
+    this.signalName = signalName
+  }
+}
+
+/** Why an AbortSignal aborted, as a Stopped (a bare abort() has some other reason). */
+export function stoppedFor(signal: AbortSignal): Stopped {
+  return signal.reason instanceof Stopped ? signal.reason : new Stopped()
+}
+
+/** How long a command gets to end after being asked to, before it is killed outright. */
+const KILL_AFTER_MS = 10_000
+
+/**
+ * Runs a program with its output shown as it goes; resolves if it exited 0.
+ *
+ * The AbortSignal pattern, in the one place it is written out: whoever owns the stop (main) holds
+ * the AbortController and passes only its `signal` down. Anything that waits on something else
+ * (a child process here, a timer in the watch loop) listens for `abort` and ends that wait, then
+ * throws Stopped, so each caller's `finally` can clean up on the way out.
+ *
+ * The program runs in its own process group so that a stop reaches what it started too (a
+ * `then:` is `sh -c`, which often starts others), and so that Ctrl-C at a terminal reaches the
+ * watcher alone, which stops everything in order instead of everything dying at once.
+ */
+export function runProcess(program: string, args: readonly string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; signal?: AbortSignal; label?: string } = {}): Promise<void> {
+  const { signal } = opts
+  const label = opts.label ?? [program, ...args].join(' ')
+  return new Promise((done, fail) => {
+    if (signal?.aborted) return fail(stoppedFor(signal))
+    const child = spawn(program, args, { stdio: 'inherit', cwd: opts.cwd, env: opts.env, detached: true })
+    const killGroup = (sig: NodeJS.Signals): void => { try { if (child.pid) process.kill(-child.pid, sig) } catch { /* already gone */ } }
+    let killTimer: NodeJS.Timeout | undefined
+    const onAbort = (): void => {
+      killGroup('SIGTERM')
+      killTimer = setTimeout(() => killGroup('SIGKILL'), KILL_AFTER_MS)
+      killTimer.unref()
+    }
+    signal?.addEventListener('abort', onAbort, { once: true })
+    const end = (error?: Error): void => {
+      signal?.removeEventListener('abort', onAbort)
+      clearTimeout(killTimer)
+      if (error) fail(error); else done()
+    }
+    child.on('error', (e) => end(new CommandFailed(label, null, null, e.message)))
+    child.on('close', (code, sig) => {
+      if (signal?.aborted) end(stoppedFor(signal))
+      else if (code === 0) end()
+      else end(new CommandFailed(label, code, sig))
+    })
+  })
+}
 
 /** After a failed run, wait this long before trying the same changes again. */
 export const RETRY_MS = 5 * 60 * 1000
@@ -47,7 +138,7 @@ export class Watcher {
   }
 
   /** One check, as the freehand script does every minute. */
-  async check(now = Date.now()): Promise<CheckResult> {
+  async check(now = Date.now(), signal?: AbortSignal): Promise<CheckResult> {
     this.heartbeat?.beat(now)
     const state = this.store.load()
     const step = nextStep(state.lastSeen, this.source.list(), now, this.quietMs)
@@ -59,9 +150,14 @@ export class Watcher {
     } else if (step.kind === 'run') {
       if (state.failedAt && now - Date.parse(state.failedAt) < RETRY_MS) return 'retry-later'
       this.log(`watch: ${changedText(step.changed)}`)
-      if (!(await this.action.run(step.changed))) {
+      try {
+        await this.action.run(step.changed, signal)
+      } catch (e) {
+        // A stop (or anything unexpected) passes through with nothing saved: only a command that
+        // ran and failed is remembered as failed.
+        if (!(e instanceof CommandFailed)) throw e
         this.store.save({ lastSeen: state.lastSeen, failedAt: new Date(now).toISOString() })
-        this.log(`watch: the command failed; trying again in ${RETRY_MS / 60000} minutes.`)
+        this.log(`watch: the command failed: ${e.reason}; trying again in ${RETRY_MS / 60000} minutes.`)
         return 'failed'
       }
       this.store.save({ lastSeen: step.newest }) // only once it worked, so a failure is retried
@@ -98,16 +194,21 @@ export class FolderSource implements Source {
 export class CommandAction implements Action {
   private readonly command: string
   constructor(command: string) { this.command = command }
-  run(changed: readonly Change[]): Promise<boolean> {
-    return new Promise((done) => {
-      const child = spawn('/bin/sh', ['-c', this.command], {
-        stdio: 'inherit',
-        env: { ...process.env, FREEHAND_CHANGED: JSON.stringify(changed.map((c) => c.name)), FREEHAND_TEXT: changedText(changed) },
-      })
-      child.on('error', () => done(false))
-      child.on('exit', (code) => done(code === 0))
+  run(changed: readonly Change[], signal?: AbortSignal): Promise<void> {
+    return runProcess('/bin/sh', ['-c', this.command], {
+      signal,
+      label: this.command,
+      env: { ...process.env, FREEHAND_CHANGED: JSON.stringify(changed.map((c) => c.name)), FREEHAND_TEXT: changedText(changed) },
     })
   }
+}
+
+/** Writes a file whole or not at all: a stop or a crash mid-write never leaves half a state file. */
+function writeFileWhole(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true })
+  const tmp = `${file}.${process.pid}.tmp`
+  writeFileSync(tmp, text)
+  renameSync(tmp, file)
 }
 
 export class JsonStateStore implements StateStore {
@@ -118,8 +219,7 @@ export class JsonStateStore implements StateStore {
     return { lastSeen: null, ...(JSON.parse(readFileSync(this.file, 'utf8')) as Partial<State>) }
   }
   save(s: State): void {
-    mkdirSync(dirname(this.file), { recursive: true })
-    writeFileSync(this.file, JSON.stringify(s, null, 2) + '\n')
+    writeFileWhole(this.file, JSON.stringify(s, null, 2) + '\n')
   }
 }
 
@@ -140,8 +240,7 @@ export class KeyedStateStore<T> {
     return { ...this.empty, ...((this.all()[this.key] ?? {}) as Partial<T>) }
   }
   save(value: T): void {
-    mkdirSync(dirname(this.file), { recursive: true })
-    writeFileSync(this.file, JSON.stringify({ ...this.all(), [this.key]: value }, null, 2) + '\n')
+    writeFileWhole(this.file, JSON.stringify({ ...this.all(), [this.key]: value }, null, 2) + '\n')
   }
 }
 

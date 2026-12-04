@@ -77,7 +77,7 @@ The quickest way in: everything runs on your computer, and your sync app carries
 1. **Install the command:** `npm install -g https://github.com/savdevarney/freehand/releases/download/v0.2.0/freehand-0.2.0.tgz`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
 3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
-4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled.
+4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).
 
 It stops while the computer is off. To keep sending and reading with the laptop shut, install everything below. A repo moves to CI by changing `placed_by: local` back to `workflow`.
 
