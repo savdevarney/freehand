@@ -326,12 +326,57 @@ def device() -> str:
             b += f'<path d="M166 {y - 12} C 190 {y - 20}, 254 {y - 16}, 256 {y} C 258 {y + 14}, 196 {y + 16}, 170 {y + 10} C 156 {y + 6}, 160 {y - 10}, 180 {y - 13}" fill="none" stroke="{INK}" stroke-width="3" stroke-linecap="round"/>'
         else:
             b += rule(x0, x1, y, 10 + i)
-    b += hand('why does this work?', 78, 486, 25)
-    qx = 78 + text_width('why does this work?', 25) + 4             # Ask Agent's ✦ goes just after the question
-    b += f'<g transform="translate({qx:.1f} 460) scale(.26)"><path d="{STAR_D}" fill="{INK}" stroke="{INK}" stroke-width="9" stroke-linejoin="round" mask="url(#nib-cut)"/></g>'
+    b += hand('why does this work?', 78, 486, 23)
+    qx = 78 + text_width('why does this work?', 23) + 22            # Ask Agent's ✦ goes just after the question
+    b += spark(qx, 477, 12)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 540" width="420" height="540" role="img" '
             f'aria-label="An e-ink device showing a proof, marked by pen: a caret asking to make it flow better, a line struck through, a word circled, and a question written at the bottom.">'
             f'<defs>{HATCH}{MARK_DEFS}</defs>{b}</svg>\n')
+
+
+def spark(cx: float, cy: float, r: float, solid: bool = True, stroke: float = 3) -> str:
+    """Ask Agent's ✦: the plain one, four even points, no nib. It answers; Freehand's nib writes."""
+    tips = [(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)]
+    d = f'M{tips[0][0]:.1f} {tips[0][1]:.1f}'
+    for a, b in zip(tips, tips[1:] + tips[:1]):
+        c = (cx + 0.16 * (a[0] + b[0] - 2 * cx), cy + 0.16 * (a[1] + b[1] - 2 * cy))
+        d += f' Q{c[0]:.1f} {c[1]:.1f} {b[0]:.1f} {b[1]:.1f}'
+    fill = INK if solid else 'none'
+    return f'<path d="{d} Z" fill="{fill}" stroke="{INK}" stroke-width="{stroke}" stroke-linejoin="round"/>'
+
+
+def ask_device() -> str:
+    """Ask Agent on the site: a notebook page with a question lassoed, Claude answering beside it."""
+    b = box(14, 14, 792, 472, 310, stroke=3.2, fill='url(#hatch)')
+    b += box(44, 44, 732, 412, 311, stroke=2.4)
+    # the page: notes written earlier, then the question
+    for i, (x0, x1) in enumerate([(78, 300), (78, 440), (78, 380), (78, 420), (78, 250)]):
+        b += rule(x0, x1, 92 + i * 30, 60 + i, GREY, 6)
+    q1, q2 = "what's the strongest", 'case against this?'
+    b += hand(q1, 92, 286, 28) + hand(q2, 92, 322, 28)
+    right = 92 + max(text_width(q1, 28), text_width(q2, 28))                    # where the words end
+    b += (f'<path d="M78 258 C 130 234, {right + 10:.0f} 236, {right + 24:.0f} 268 C {right + 38:.0f} 300, {right + 20:.0f} 342, {right - 70:.0f} 346 '
+          f'C 200 350, 80 348, 72 314 C 66 290, 74 270, 100 258" fill="none" stroke="{INK}" stroke-width="2.4" '
+          'stroke-dasharray="8 7" stroke-linecap="round"/>')                      # the lasso, a little open where it began
+    b += spark(right + 22, 236, 13, solid=False, stroke=3)                        # the ✦ Ask leaves on the page
+    for i, (x0, x1) in enumerate([(78, 420), (78, 350)]):
+        b += rule(x0, x1, 384 + i * 30, 70 + i, GREY, 6)
+    # the panel beside it
+    b += line([(500, 46), (502, 250), (500, 454)], 312, stroke=2.4)
+    b += spark(530, 82, 12) + hand('Ask', 550, 92, 28, 700)
+    b += box(520, 116, 236, 48, 313, stroke=1.8)
+    small = fit(f'{q1} {q2}', 18, 400, 212)
+    b += hand(f'{q1} {q2}', 532, 147, small)
+    b += mono('The best case against it is', 522, 198, 14, INK)
+    b += mono('the cost of keeping it up:', 522, 218, 14, INK)
+    for i, x1 in enumerate([748, 724, 742, 690, 616]):
+        b += rule(522, x1, 244 + i * 22, 80 + i, GREY, 6)
+    b += f'<rect x="626" y="325" width="8" height="14" fill="{INK}"/>'           # still writing
+    b += box(520, 392, 236, 44, 314, stroke=1.8)
+    b += mono('follow up…', 534, 419, 14)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 500" width="820" height="500" role="img" '
+            f'aria-label="An e-ink device on its side. On the notebook page, a handwritten question, what\'s the strongest case against this?, is lassoed, with a ✦ beside it. In a panel beside the page, Claude is answering, with a box below to follow up.">'
+            f'<defs>{HATCH}</defs>{b}</svg>\n')
 
 
 def favicon() -> str:
@@ -357,6 +402,7 @@ if __name__ == '__main__':
         ROOT / 'docs' / 'images' / 'loop.svg': loop(),
         ROOT / 'docs' / 'images' / 'seams.svg': seams(),
         ROOT / 'site' / 'images' / 'device.svg': device(),
+        ROOT / 'site' / 'images' / 'ask.svg': ask_device(),
         ROOT / 'site' / 'favicon.svg': favicon(),
         ROOT / 'site' / 'images' / 'og.svg': og(),
     }
