@@ -474,6 +474,8 @@ test('paper: artifacts are placed oldest first, copies in place, proofs as new f
       entry('003.pdf', 'proof', g.folders.proofs.id, [], 'piece (proof 2026-12-01).pdf'),
     ], { '001.pdf': '%PDF v2', '002.pdf': '%PDF intro', '003.pdf': '%PDF proof' }) },
     { id: 3, name: 'something-else', created_at: '2026-12-01T19:00:00Z', files: {} },
+    // Another workflow's artifact that only starts like ours: left alone, and it holds nothing up.
+    { id: 4, name: 'paper-bench-manifest', created_at: '2026-12-01T18:00:00Z', files: { 'manifest.json': '{}' } },
   )
   g.call('run')
 
@@ -485,7 +487,7 @@ test('paper: artifacts are placed oldest first, copies in place, proofs as new f
   assert.equal(g.nodes.get(course.parent!)!.name, 'courses')
   assert.equal(g.live((x) => x.parent === course.id)[0].content, '%PDF intro')
   assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name), ['piece (proof 2026-12-01).pdf'])
-  assert.deepEqual(artifacts.map((a) => [a.name, !!a.deleted]), [['paper-bbbbbbb-1', true], ['paper-aaaaaaa-1', true], ['something-else', false]])
+  assert.deepEqual(artifacts.map((a) => [a.name, !!a.deleted]), [['paper-bbbbbbb-1', true], ['paper-aaaaaaa-1', true], ['something-else', false], ['paper-bench-manifest', false]])
   const rec = JSON.parse(g.live((x) => x.name === `notes paper-aaaaaaa-1 (placed ${TODAY}).json`)[0].content)
   assert.deepEqual(rec.entries.map((r: { mode: string; created?: boolean }) => [r.mode, !!r.created]), [['copy', false], ['copy', true], ['proof', true]])
   assert.equal(g.props.get('PAPER_1'), undefined, 'progress cleared once deleted')
@@ -507,8 +509,8 @@ test('paper: without the GitHub settings nothing is fetched, and a bad path is r
   const g = google({ artifacts: [] })
   g.call('run') // no token: no fetch (the fake would assert on a missing Authorization header)
   g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
-  const artifacts: FakeArtifact[] = [{ id: 9, name: 'paper-d-1', created_at: '2026-12-01T20:00:00Z',
-    files: batchOf('paper-d-1', [entry('001.pdf', 'copy', g.folders.documents.id, ['..'], 'x.pdf')], { '001.pdf': '%PDF' }) }]
+  const artifacts: FakeArtifact[] = [{ id: 9, name: 'paper-ddddddd-1', created_at: '2026-12-01T20:00:00Z',
+    files: batchOf('paper-ddddddd-1', [entry('001.pdf', 'copy', g.folders.documents.id, ['..'], 'x.pdf')], { '001.pdf': '%PDF' }) }]
   const g2 = google({ artifacts })
   g2.props.set('GITHUB_TOKEN', 't'); g2.props.set('GITHUB_REPO', 'me/notes')
   g2.call('run')
@@ -526,9 +528,9 @@ test('paper: a batch with no Drive IDs goes to the settings folders, and each re
     { ...entry('002.pdf', 'copy', '', ['papers'], 'Paper.pdf'), folder: { path: 'Supernote/Document', id: '', setting: 'documents' }, ...sent('002.pdf', 'Paper (copy 1, 2026-12-03)') },
     { ...entry('003.pdf', 'proof', '', [], 'notes plan - proof 1.pdf'), folder: { path: 'proofs', id: '', setting: 'proofs' }, ...sent('003.pdf', 'notes plan (proof 1, 2026-12-03)') },
   ]
-  const files: Record<string, string> = { 'paper-batch.json': JSON.stringify({ paper: 1, artifact: 'paper-e-1', commit: 'abc1234', created: '2026-12-03T20:00:00Z', entries }) }
+  const files: Record<string, string> = { 'paper-batch.json': JSON.stringify({ paper: 1, artifact: 'paper-eeeeeee-2-1', commit: 'abc1234', created: '2026-12-03T20:00:00Z', entries }) }
   for (const n of ['001', '002', '003']) Object.assign(files, { [`${n}.pdf`]: `%PDF ${n}`, [`${n}.json`]: JSON.stringify({ freehand: 1, name: n }), [`${n}.md`]: `words ${n}\n` })
-  artifacts.push({ id: 11, name: 'paper-e-1', created_at: '2026-12-03T20:00:00Z', files })
+  artifacts.push({ id: 11, name: 'paper-eeeeeee-2-1', created_at: '2026-12-03T20:00:00Z', files })
   g.call('run')
 
   assert.deepEqual(g.live((x) => x.parent === g.folders.study.id && !x.folder).map((x) => x.name), ['Reading.pdf'])
@@ -547,13 +549,13 @@ test('paper: every repo in repos.json, each with its owner\'s token; one failing
     files: { 'paper-batch.json': JSON.stringify({ paper: 1, artifact, commit: 'abc1234', created: 'x', entries: [
       { ...entry('001.pdf', 'proof', '', [], `${artifact} - proof 1.pdf`), folder: { path: 'proofs', id: '', setting: 'proofs' } }] }), '001.pdf': '%PDF' } })
   const auth: string[] = []
-  const artifacts = [pdf('paper-a-1', 'org/notes', 1), pdf('paper-b-1', 'other/site', 2), pdf('paper-c-1', 'org/broken', 3)]
+  const artifacts = [pdf('paper-aaaaaaa-1', 'org/notes', 1), pdf('paper-bbbbbbb-1', 'other/site', 2), pdf('paper-ccccccc-1', 'org/broken', 3)]
   const g = google({ artifacts, auth, denied: ['org/broken'] })
   g.nodes.set('repos', { id: 'repos', name: 'repos.json', parent: g.folders.freehand.id, folder: false, trashed: false, description: '',
     content: JSON.stringify({ repos: ['org/broken', 'org/notes', 'other/site', 'not a repo'] }), created: 0, updated: 0, mime: 'application/json' })
   g.props.set('GITHUB_TOKEN', 'org-token'); g.props.set('GITHUB_TOKEN_OTHER', 'other-token')
   g.call('run')
-  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name).sort(), ['paper-a-1 - proof 1.pdf', 'paper-b-1 - proof 1.pdf'])
+  assert.deepEqual(g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name).sort(), ['paper-aaaaaaa-1 - proof 1.pdf', 'paper-bbbbbbb-1 - proof 1.pdf'])
   assert.ok(auth.includes('other/site Bearer other-token') && auth.includes('org/notes Bearer org-token'), 'each owner\'s own token')
   assert.ok(g.log.some((l) => /paper: listing artifacts: GitHub says 403 .*\(org\/broken\)/.test(l)))
   assert.deepEqual(artifacts.map((a) => !!a.deleted), [true, true, false])

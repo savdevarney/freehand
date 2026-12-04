@@ -76,12 +76,13 @@ jobs:
 
       # The script deletes an artifact once it has placed it. One still here after a day means the
       # script has stopped picking them up (not installed, token expired): fail, so GitHub emails you.
+      # Only names Send to paper makes (script/paper.ts, PAPER_ARTIFACT), not other paper-* artifacts.
       - name: Is the freehand script picking them up?
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           old=$(gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" \
-            --jq "[.artifacts[] | select(.name | startswith(\"paper-\")) | select(.expired | not) | select(.created_at < \"$(date -u -d '1 day ago' +%FT%TZ)\") | .name] | join(\", \")")
+            --jq "[.artifacts[] | select(.name | test(\"^paper-[0-9a-f]{7,40}(-[0-9]+)?-[0-9]+$\")) | select(.expired | not) | select(.created_at < \"$(date -u -d '1 day ago' +%FT%TZ)\") | .name] | join(\", \")")
           if [ -n "$old" ]; then
             echo "::error::Waiting for the freehand script for over a day: $old. Check its executions log in Apps Script, and its GITHUB_TOKEN and GITHUB_REPO."
             exit 1
