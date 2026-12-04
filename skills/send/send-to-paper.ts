@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * send-to-paper: markdown in git to the tablet, with no computer on. The "Send to paper" workflow
+ * send-to-paper: markdown in git to the e-ink device, with no computer on. The "Send to paper" workflow
  * (.github/workflows/send-to-paper.yml) runs this from the root of the repo it was called for. It reads
  * that repo's paper.yml, finds the reading copies whose words, pictures or renderer changed since they
  * were last sent and the proofs waiting in the queue, renders each with render.ts, and writes batch
@@ -41,7 +41,7 @@ export const MAX_BATCHES = 4
 
 /** A Drive folder: its full path from My Drive, and its ID when paper.yml knows it. */
 export interface FolderRef { path: string; id: string }
-/** A copy rule: the files it matches, and the folder under the tablet's documents folder they go to. */
+/** A copy rule: the files it matches, and the folder under the e-ink device's documents folder they go to. */
 export interface CopyRule { glob: string; folder: string | null }
 /** A queued proof: one markdown file, and the title to send it under (else one is made). */
 export interface ProofLine { index: number; file: string; title: string | null }
@@ -218,7 +218,7 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
   for (const p of paper.proofs) {
     const path = trimPath(p.file)
     if (!existsSync(join(repo, path))) throw new Error(`paper.yml: no file ${path} to proof`)
-    // A repo's proofs start with its name, so the tablet's proofs folder sorts by where they came from.
+    // A repo's proofs start with its name, so the e-ink device's proofs folder sorts by where they came from.
     const title = p.title ?? `${repoName} ${titleOf(readFileSync(join(repo, path), 'utf8'), path)}`
     const round = next('proof', title)
     due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index })

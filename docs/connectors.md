@@ -1,6 +1,6 @@
 # What the tools can do (and when we last checked)
 
-Freehand's skills lean on Google's connectors, Apps Script and a tablet that syncs a Drive folder. Each of them has limits that aren't in its documentation, and most were found by trying. This page is the one place they're written down, each with the date it was last tested, so the skills can say "see connectors.md" instead of repeating them, and so a limit that goes away is fixed in one place.
+Freehand's skills lean on Google's connectors, Apps Script and an e-ink device that syncs a Drive folder. Each of them has limits that aren't in its documentation, and most were found by trying. This page is the one place they're written down, each with the date it was last tested, so the skills can say "see connectors.md" instead of repeating them, and so a limit that goes away is fixed in one place.
 
 **When something here stops being true,** change this page and its date, then check the skills that link to it. A test that fails differently from what's written here is worth a line too.
 
@@ -23,7 +23,7 @@ Freehand's skills lean on Google's connectors, Apps Script and a tablet that syn
 | Export a Doc (`download_file_content`): `text/markdown` (images inline, shrunk to about 600px) or `application/zip` (HTML plus full-size images) | | 2026-12-01 |
 | Change a file's name, folder, star, lock or description (`update_file`), **only on files it created** | change any other file's description ("The request's OAuth scopes do not allow updating this file"): ask the freehand script through its inbox | 2026-11-30 |
 | | **rewrite a file's contents.** A fresh PDF is a new file, so to keep a reading copy's marks, swap the contents in place with google-doc-images' `update-file` | 2026-11-29 |
-| Trash a file **it created** | trash anything else (the tablet's own `.mark` files, a PDF the script made as another account) | 2026-12-02 |
+| Trash a file **it created** | trash anything else (the e-ink device's own `.mark` files, a PDF the script made as another account) | 2026-12-02 |
 
 **Write as the account the scripts run as.** Every file you create is owned by the account you write through, and in My Drive only the owner can trash a file. Use the Drive connection signed in as the Google account that runs the freehand script and google-doc-images, so they can clean up your requests and uploads. Written as another account, the scripts answer "Access denied: DriveApp" when they try, and an older google-doc-images redoes the request every minute until you trash it. (Learned 2026-12-02, when a swap ran about 40 times.)
 
@@ -38,7 +38,7 @@ Freehand's skills lean on Google's connectors, Apps Script and a tablet that syn
 
 **Inboxes.** Each script answers `.json` requests in its Drive inbox with `<name>.done.json`. Read the answer, then trash your request if it's still there. Send one at a time if the script's deployed copy might be older than the repo: the old google-doc-images handled one request a minute, newest first, and redid each until it was trashed. **Before asking someone to paste script code, name the Apps Script project:** pasting the image code into the freehand project once left two projects racing on the same inbox (2026-12-02).
 
-## The tablet (Supernote)
+## The e-ink device (Supernote)
 
 | It does | Tested |
 |---|---|

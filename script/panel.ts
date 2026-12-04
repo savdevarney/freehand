@@ -3,7 +3,7 @@
  * installed for yourself from the script editor: Deploy, Test deployments, Install).
  *
  * It shows what the Doc's tag says and what was last sent, and sends the Doc as a proof or a
- * reading copy, with a folder on the tablet for copies. A click drops a request into the inbox,
+ * reading copy, with a folder on the e-ink device for copies. A click drops a request into the inbox,
  * so the send itself runs in the every-minute job (a panel action must finish in seconds; making a
  * PDF can take half a minute). The tag line is still the record: the job writes it once sent.
  */
@@ -27,7 +27,7 @@ function panelInbox(s: PanelSettings): GoogleAppsScript.Drive.Folder {
   return found.hasNext() ? found.next() : parent.createFolder('inbox')
 }
 
-/** Folders on the tablet a copy can go to: the documents folder's subfolders, two levels deep. */
+/** Folders on the e-ink device a copy can go to: the documents folder's subfolders, two levels deep. */
 function tabletFolders(s: PanelSettings): string[] {
   if (!s.documents) return []
   const out: string[] = []
@@ -60,7 +60,7 @@ function lastSent(s: PanelSettings, title: string): { proof?: string; copy?: str
 }
 
 function card(e: Event, notice?: string): GoogleAppsScript.Card_Service.Card {
-  const header = CardService.newCardHeader().setTitle('Freehand').setSubtitle('Pen first: send this Doc to your tablet')
+  const header = CardService.newCardHeader().setTitle('Freehand').setSubtitle('Pen first: send this Doc to your e-ink device')
   const builder = CardService.newCardBuilder().setHeader(header)
   const doc = e.docs
   if (!doc || !doc.id) {
@@ -84,12 +84,12 @@ function card(e: Event, notice?: string): GoogleAppsScript.Card_Service.Card {
     .addWidget(CardService.newTextParagraph().setText('A round of edits: mark it up, tick Done, and your edits come back into this Doc.'))
     .addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText('Send as a proof').setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))))
 
-  const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName('folder').setTitle('Folder on the tablet')
+  const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName('folder').setTitle('Folder on the e-ink device')
   const current = tag?.folder || ''
   for (const f of tabletFolders(s)) folders.addItem(f, f, f === current)
   const sendCopy = CardService.newAction().setFunctionName('sendFromPanel').setParameters({ docId: doc.id, mode: 'copy' })
   builder.addSection(CardService.newCardSection().setHeader('Reading copy')
-    .addWidget(CardService.newTextParagraph().setText('Kept current on the tablet; your marks become notes, never edits.'))
+    .addWidget(CardService.newTextParagraph().setText('Kept current on the e-ink device; your marks become notes, never edits.'))
     .addWidget(folders)
     .addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText('Send as a reading copy').setOnClickAction(sendCopy))))
   return builder.build()

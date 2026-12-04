@@ -1,13 +1,13 @@
 /**
  * freehand: the one Apps Script everyone installs. It runs as you, in your Google account.
  *
- * Every minute it checks the tablet's folders for new pages and marks and hands them to your AI
+ * Every minute it checks the e-ink device's folders for new pages and marks and hands them to your AI
  * (the watcher, watch.ts), and does the requests waiting in its inbox. Every five minutes it looks
  * for Google Docs tagged with a "freehand:" line in their Drive description and sends the ones that
  * need it.
  *
  * Sending a Doc is deterministic, so it happens here, not in an AI: copy the Doc, lay the copy
- * out for the tablet (page, margins, spacing, images scaled to fit, a footer naming the source
+ * out for the e-ink device (page, margins, spacing, images scaled to fit, a footer naming the source
  * and round, a Done page on a proof), export it with Google's own PDF export, file the PDF, the
  * record and the snapshot, update the tag, and trash the copy. Your Doc itself is never changed,
  * except for its description line. Google's Docs API can't resize images that are already in a
@@ -72,8 +72,8 @@ export function setup(): void {
     .forEach((t) => ScriptApp.deleteTrigger(t))
   ScriptApp.newTrigger('run').timeBased().everyMinutes(1).create()
   const watching = watcherConfigured()
-    ? 'watching the tablet every minute (status shows the folders)'
-    : 'not watching the tablet (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)'
+    ? 'watching the e-ink device every minute (status shows the folders)'
+    : 'not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)'
   const paper = paperConfigured() ? 'paper from GitHub every minute' : 'no paper from GitHub (no GITHUB_TOKEN and GITHUB_REPO)'
   console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`)
   run()
@@ -150,7 +150,7 @@ function inbox(s: Settings): GoogleAppsScript.Drive.Folder {
   return found.hasNext() ? found.next() : parent.createFolder('inbox')
 }
 
-/** A folder under the tablet's documents folder, made if missing ("study/papers"). */
+/** A folder under the e-ink device's documents folder, made if missing ("study/papers"). */
 function tabletFolder(s: Settings, path: string[]): GoogleAppsScript.Drive.Folder {
   let folder = DriveApp.getFolderById((s.documents || s.copies).folderId)
   for (const name of path) {
@@ -340,7 +340,7 @@ function sendDoc(s: Settings, req: Required<Pick<SendRequest, 'docId' | 'mode'>>
 }
 
 /**
- * Lays the working copy out for the tablet and returns its images' tags, in order. A tag is an
+ * Lays the working copy out for the e-ink device and returns its images' tags, in order. A tag is an
  * image's alt title (google-doc-images sets them), so a note beside an image maps to its source.
  */
 function layOut(doc: GoogleAppsScript.Document.Document, label: string, mode: Mode, sourceLabel: string): (string | null)[] {
@@ -384,7 +384,7 @@ function exportMarkdown(docId: string): string {
   return res.getContentText('UTF-8')
 }
 
-/** A copy keeps its Drive file (and so the tablet keeps its marks): new pages, same file. */
+/** A copy keeps its Drive file (and so the e-ink device keeps its marks): new pages, same file. */
 function writeInPlace(folder: GoogleAppsScript.Drive.Folder, pdf: GoogleAppsScript.Base.Blob): string {
   const existing = folder.getFilesByName(pdf.getName() || '')
   if (!existing.hasNext()) return folder.createFile(pdf).getId()

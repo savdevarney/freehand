@@ -1,17 +1,17 @@
 ---
 name: freehand-convert
-description: "The one way that works for each conversion Freehand needs, given what Google's connectors and Apps Script can and can't do: markdown to a Google Doc (with its images), a Google Doc to markdown, a .docx to a Doc, a diagram into a Doc, and anything to paper (a PDF on the tablet). Use before turning a file from one format into another, when someone says 'put this in a Google Doc', 'turn this Doc into markdown', 'move this to Docs', 'send this to paper', or when a conversion came out with broken images or a Doc the script can't open."
+description: "The one way that works for each conversion Freehand needs, given what Google's connectors and Apps Script can and can't do: markdown to a Google Doc (with its images), a Google Doc to markdown, a .docx to a Doc, a diagram into a Doc, and anything to paper (a PDF on the e-ink device). Use before turning a file from one format into another, when someone says 'put this in a Google Doc', 'turn this Doc into markdown', 'move this to Docs', 'send this to paper', or when a conversion came out with broken images or a Doc the script can't open."
 ---
 
 # freehand-convert
 
 Most ways of converting between markdown, Google Docs and PDFs *look* like they work and then fail later: images show as broken boxes, the freehand script can't open the Doc, a reading copy loses its marks. This skill gives the one route for each conversion that has been tested end to end, and what not to try. The reasons are in `../../docs/connectors.md`. Read it when a route fails or a tool might have changed.
 
-**Paper** means the tablet, as in `paper.yml`: *to paper* is a PDF made for a pen, and *from paper* is the pages and marks that come back. Conversions to paper all end in freehand-send. The others are **between sources**: moving words from one place you edit to another.
+**Paper** means the e-ink device, as in `paper.yml`: *to paper* is a PDF made for a pen, and *from paper* is the pages and marks that come back. Conversions to paper all end in freehand-send. The others are **between sources**: moving words from one place you edit to another.
 
 ## To paper
 
-Every route ends with a PDF in the tablet's folder and a record in `sent/`. That's freehand-send's job (`../send/SKILL.md`). This table only says which route to use.
+Every route ends with a PDF in the e-ink device's folder and a record in `sent/`. That's freehand-send's job (`../send/SKILL.md`). This table only says which route to use.
 
 | From | Route | Don't |
 |---|---|---|

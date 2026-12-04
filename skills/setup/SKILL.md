@@ -13,8 +13,8 @@ What each piece is: the repo's `README.md`. What the connectors can and can't do
 
 Ask only what you can't find yourself, and offer the usual answer for each:
 
-1. **Which tablet?** A Supernote, or another tablet that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
-2. **Which Google account does the tablet sync to?** The script runs most simply in that same account. If they keep scripts in another account, the tablet's account must share its tablet folder and the `freehand` folder with it as an editor.
+1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
+2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
 3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs Python.
 4. **Where should reading copies go by default?** For example `Supernote/Document/study`.
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
@@ -27,13 +27,13 @@ Find each folder with the Drive connector (`search_files` by name and parent), o
 
 | Folder | Usually | Needed for |
 |---|---|---|
-| The tablet's documents folder | `Supernote/Document` | everything sent to paper |
+| The e-ink device's documents folder | `Supernote/Document` | everything sent to paper |
 | `proofs` inside it | `Supernote/Document/proofs` | proofs |
 | A reading-copies folder inside it | `Supernote/Document/study` | copies |
 | `freehand` in My Drive, with `sent` inside it | `freehand/`, `freehand/sent/` | settings, records, the script's inbox |
 | The notebooks folder | `Supernote/Note` | reading pages |
 
-The tablet makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the tablet and sync once. Then look again, rather than making a `Supernote` folder yourself.
+The e-ink device makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the e-ink device and sync once. Then look again, rather than making a `Supernote` folder yourself.
 
 ## 3. Write the settings
 
@@ -87,7 +87,7 @@ If they use clasp, `npm run scripts:create` replaces steps 1's pasting.
 When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
-2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the tablet. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
+2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
 3. **Reading, if they asked for it:** `python3 skills/read/read-pages.py --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
 
 ## 7. Write down where things are

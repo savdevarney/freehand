@@ -446,7 +446,7 @@ var Freehand = (() => {
     return out;
   }
   function card(e, notice) {
-    const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your tablet");
+    const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your e-ink device");
     const builder = CardService.newCardBuilder().setHeader(header);
     const doc = e.docs;
     if (!doc || !doc.id) {
@@ -464,11 +464,11 @@ var Freehand = (() => {
     builder.addSection(status2);
     const sendProof = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "proof" });
     builder.addSection(CardService.newCardSection().setHeader("Proof").addWidget(CardService.newTextParagraph().setText("A round of edits: mark it up, tick Done, and your edits come back into this Doc.")).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a proof").setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))));
-    const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the tablet");
+    const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the e-ink device");
     const current = tag?.folder || "";
     for (const f of tabletFolders(s)) folders.addItem(f, f, f === current);
     const sendCopy = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "copy" });
-    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the tablet; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
+    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the e-ink device; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
     return builder.build();
   }
   function onDocsHomepage(e) {
@@ -507,7 +507,7 @@ var Freehand = (() => {
     inbox(s);
     ScriptApp.getProjectTriggers().filter((t) => t.getHandlerFunction() === "run").forEach((t) => ScriptApp.deleteTrigger(t));
     ScriptApp.newTrigger("run").timeBased().everyMinutes(1).create();
-    const watching = watcherConfigured() ? "watching the tablet every minute (status shows the folders)" : "not watching the tablet (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
+    const watching = watcherConfigured() ? "watching the e-ink device every minute (status shows the folders)" : "not watching the e-ink device (no GITHUB_TOKEN, GITHUB_REPO and FOLDER_IDS)";
     const paper = paperConfigured() ? "paper from GitHub every minute" : "no paper from GitHub (no GITHUB_TOKEN and GITHUB_REPO)";
     console.log(`freehand is set up: ${watching}; ${paper}; inbox every minute; tagged Docs every 5 minutes.`);
     run();

@@ -1,13 +1,13 @@
 ---
 name: freehand-send
-description: Send a Google Doc or a markdown file to a handwriting tablet (a Supernote, or any tablet that syncs a Google Drive folder) as a PDF to mark up by hand. A proof's marks become edits to the source; a copy is a reading copy whose marks become notes. Use when someone says "send this to my Supernote", "send this to my tablet", "proof this", "print this for me to mark up", or when a repo's paper.yml lists files to send.
+description: Send a Google Doc or a markdown file to an e-ink device (a Supernote, or any e-ink device that syncs a Google Drive folder) as a PDF to mark up by hand. A proof's marks become edits to the source; a copy is a reading copy whose marks become notes. Use when someone says "send this to my Supernote", "send this to my e-ink device", "proof this", "print this for me to mark up", or when a repo's paper.yml lists files to send.
 ---
 
 # freehand-send
 
 Turns one source into pages for a pen, and keeps a record of exactly what was sent, so that when the marks come back (freehand-apply) they land on the right words.
 
-**Proof or copy.** A **proof** is one round of edits: it ends with a Done page, and once its box is ticked the marks are applied to the source. Every round is a new file, `<title> - proof <n>.pdf`, so nothing the person is marking is ever replaced; the round comes last because a tablet's file list cuts long names in the middle. A **copy** is for reading: its PDF keeps one name and is rewritten in place when the source changes, it has no Done page, and its marks become notes, never edits.
+**Proof or copy.** A **proof** is one round of edits: it ends with a Done page, and once its box is ticked the marks are applied to the source. Every round is a new file, `<title> - proof <n>.pdf`, so nothing the person is marking is ever replaced; the round comes last because an e-ink device's file list cuts long names in the middle. A **copy** is for reading: its PDF keeps one name and is rewritten in place when the source changes, it has no Done page, and its marks become notes, never edits.
 
 **Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
 - **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
@@ -27,7 +27,7 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 
 Three levels. Nothing is required beyond the first, and each level is written by asking the person once, never by making them edit a file.
 
-**1. Once per person: `freehand/settings.json` in Drive.** Which tablet, the tablet's documents folder, and where proofs, copies and records go. Docs-only people need nothing else.
+**1. Once per person: `freehand/settings.json` in Drive.** Which e-ink device, the e-ink device's documents folder, and where proofs, copies and records go. Docs-only people need nothing else.
 
 ```json
 {
@@ -50,19 +50,19 @@ freehand: copy, folder: study/papers, updated 2026-11-30
 freehand: proof, error: <what went wrong>       skipped until someone edits the line
 ```
 
-A folder is a path under the tablet's documents folder; proofs always go to the proofs folder, so every open proof is in one place.
+A folder is a path under the e-ink device's documents folder; proofs always go to the proofs folder, so every open proof is in one place.
 
 **3. A git repo: `paper.yml` at the root.** Standing rules for copies (globs), a queue of proofs to send (each line removed once sent), files to follow, and how edits come back:
 
 ```yaml
-copies:                  # kept current on the tablet; marks become notes
+copies:                  # kept current on the e-ink device; marks become notes
   - docs/deep-dives/*.md
 proofs:                  # send one round each, then the line is removed
   - docs/plans/launch.md
 follow:                  # a new proof round whenever the file has moved on (below)
   - docs/science/research-plan.md
 edits: pull-request      # how a proof's edits come back: pull-request (default) or main
-folder: study/my-repo    # optional: where this repo's copies land, under the tablet's documents folder
+folder: study/my-repo    # optional: where this repo's copies land, under the e-ink device's documents folder
 ```
 
 A proof line can also give its title: `- {file: docs/plans/launch.md, title: "launch plan"}`. Otherwise a repo's proof is called `<repo name> <the file's title>`.
@@ -106,17 +106,17 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
    node skills/send/render.ts <file.md> --mode proof --title "<title>" --source "<label>" --version "<short version>" \
      --source-ref '<json>' [--images four-steps,pipeline] --round <n> --date <the person's local date> --out <scratch dir>
    ```
-   - `--title`: the piece's name. For a repo, start with the repo's name ("my-app launch plan"), so the tablet's folder sorts by where proofs came from.
+   - `--title`: the piece's name. For a repo, start with the repo's name ("my-app launch plan"), so the e-ink device's folder sorts by where proofs came from.
    - `--source`: what a person reads in the footer: `my-app: docs/plans/launch.md`.
    - `--version`: short: `commit 38a4c40`, `rev AbC12dEf34`.
    - `--source-ref`: `{"kind":"git","repo":"owner/name","path":"<path>","commit":"<sha>","edits":"pull-request"}`, `{"kind":"google-doc","id":"<doc id>","revision":"<revision id>"}` or `{"kind":"file","path":"<path>"}`.
 5. **Look at two or three pages** (`pdftoppm -r 60 -png`): images present, nothing cut off, tables whole.
-6. **Upload** with the Drive connector (`create_file`, `application/pdf`, no conversion): the PDF to the proofs folder (a proof) or its copies folder (a copy); then the `.json` record and `.md` snapshot to `sent/`. A copy already on the tablet is rewritten in place, not replaced: upload the new PDF anywhere and ask google-doc-images for `update-file` (the old copy's ID, the upload's ID), so the tablet keeps the marks.
-7. **Tell the person:** the name, the page count, "sync your tablet". If an older round is still open, say so: both stay, applied oldest first.
+6. **Upload** with the Drive connector (`create_file`, `application/pdf`, no conversion): the PDF to the proofs folder (a proof) or its copies folder (a copy); then the `.json` record and `.md` snapshot to `sent/`. A copy already on the e-ink device is rewritten in place, not replaced: upload the new PDF anywhere and ask google-doc-images for `update-file` (the old copy's ID, the upload's ID), so the e-ink device keeps the marks.
+7. **Tell the person:** the name, the page count, "sync your e-ink device". If an older round is still open, say so: both stay, applied oldest first.
 
 ## Send a web article
 
-A reading copy of an article, in the tablet's articles folder (on a Supernote, `Document/articles`). Marks on it come back as notes, like book notes, never edits.
+A reading copy of an article, in the e-ink device's articles folder (on a Supernote, `Document/articles`). Marks on it come back as notes, like book notes, never edits.
 
 1. **Clip it:** `node skills/send/clip.ts <url> --out <scratch dir> --date <the person's local date>`. It loads the page with an ad blocker, pulls out the article with Defuddle, saves its images beside the markdown, and writes `<slug>.md` (with a citation header) and `page.png` (what a reader sees). It prints a summary:
    - `blocked`: the site showed a bot check or an error. Never try to get past one. Read the page through the person's own signed-in browser instead (Claude in Chrome, on their computer): save the page's HTML (`document.documentElement.outerHTML`) to a file, or ask them to save it (Chrome: Save Page As, Webpage, HTML Only), then clip that with `--html <file>` (the url stays the article's address).
@@ -139,7 +139,7 @@ The **snapshot** (`<same name>.md`) is the words exactly as the pages show them,
 
 ## Rules
 
-- **Never replace, rename or move a proof** once it's on the tablet: the tablet ties the person's marks to the file's name. A new round is a new proof.
+- **Never replace, rename or move a proof** once it's on the e-ink device: the device ties the person's marks to the file's name. A new round is a new proof.
 - **Every page names its source, round and version** (the footer), so a mark always maps back.
 - **Private stays private.** The snapshot holds the full text. `sent/` lives in the person's own Drive; never put records anywhere public, and never send to a shared folder unless the person asked.
 - **Edits come back only once the Done box is ticked** (freehand-apply). Until then, the proof is the person's.

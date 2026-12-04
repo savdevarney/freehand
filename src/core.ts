@@ -12,7 +12,7 @@
 
 export type Mode = 'proof' | 'copy'
 
-/** The tablet page, in inches: 3:4 (a Supernote's screen), with a wide right margin for notes. */
+/** The e-ink device page, in inches: 3:4 (a Supernote's screen), with a wide right margin for notes. */
 export const PAGE = {
   width: 6,
   height: 8,
@@ -32,11 +32,11 @@ export function textWidthPt(): number {
 // Names and rounds
 //
 // Every send has a record named "<title> (<mode> <n>, <date>)". A proof's PDF is "<title> - proof
-// <n>.pdf": each round is a new file, so the tablet never loses marks to a replaced file, and the
-// round comes last because a tablet's file list cuts long names in the middle, keeping the start
+// <n>.pdf": each round is a new file, so the e-ink device never loses marks to a replaced file, and the
+// round comes last because an e-ink device's file list cuts long names in the middle, keeping the start
 // and the end (two proofs of one Doc otherwise both read "freehand (pro ...6-11-29).pdf"). The date is
 // on every page's footer and in the record. A copy's PDF keeps the bare title, so it can be
-// rewritten in place and the tablet keeps its marks; its records still count up.
+// rewritten in place and the e-ink device keeps its marks; its records still count up.
 
 export function recordName(title: string, mode: Mode, round: number, date: string): string {
   return `${title} (${mode} ${round}, ${date})`

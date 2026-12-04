@@ -1,6 +1,6 @@
 ---
 name: freehand-adapt
-description: "Change a fork of Freehand to fit someone's own setup: another tablet or page size, another notes system, another source of documents, another AI agent, their own marks and folders. Knows where each choice lives in the code, what every part relies on and must not break, and how to test a change on the real device. Use when someone says 'make Freehand work with my reMarkable / Boox / Kindle Scribe', 'change Freehand to…', 'fork Freehand', or 'adapt this for me'."
+description: "Change a fork of Freehand to fit someone's own setup: another e-ink device or page size, another notes system, another source of documents, another AI agent, their own marks and folders. Knows where each choice lives in the code, what every part relies on and must not break, and how to test a change on the real device. Use when someone says 'make Freehand work with my reMarkable / Boox / Kindle Scribe', 'change Freehand to…', 'fork Freehand', or 'adapt this for me'."
 ---
 
 # freehand-adapt
@@ -24,10 +24,10 @@ git switch -c adapt/<what-changes>
 
 | To change | Where it lives | Notes |
 |---|---|---|
-| **The page** (another tablet's screen, margins, line spacing) | `PAGE` in `src/core.ts`; then `npm run build` so the Apps Script gets it too | Both renderers read it, so Docs and markdown stay alike. Measure the tablet's screen in inches; keep a wide margin for notes |
+| **The page** (another e-ink device's screen, margins, line spacing) | `PAGE` in `src/core.ts`; then `npm run build` so the Apps Script gets it too | Both renderers read it, so Docs and markdown stay alike. Measure the e-ink device's screen in inches; keep a wide margin for notes |
 | **The words on the pages** (the footer, the Done page) | `src/core.ts` | The footer must still name the source, round and version |
 | **Which synced files wake the AI** | `wantedFile` in `script/watch.ts` | Add the new device's file types. Keep the quiet wait, so a sync still uploading isn't caught half-done |
-| **Reading marks on a PDF** from another device | a new reader beside `skills/apply/read-marks.py` | It must print the same JSON: pages with `picture`, `page_text`, `marked`, `handwriting`. Many tablets can export an annotated PDF, which only needs the picture of each page |
+| **Reading marks on a PDF** from another device | a new reader beside `skills/apply/read-marks.py` | It must print the same JSON: pages with `picture`, `page_text`, `marked`, `handwriting`. Many e-ink devices can export an annotated PDF, which only needs the picture of each page |
 | **Reading notebook pages** from another device | a new reader beside `skills/read/read-pages.py` | Keep its state format and statuses, and keep the rule that state holds nothing the pages say |
 | **Where notes go** (Obsidian, Notion, a Google Doc, a folder) | `pages.notes` in settings, and step 3 of `skills/read/SKILL.md` | Describe how their system files a note, a todo and a link |
 | **What their marks mean** (hashtags, colours, a symbol for "idea") | a section of their own in `skills/apply/marks.md` | Add to the table; don't change the general meanings |
@@ -39,7 +39,7 @@ git switch -c adapt/<what-changes>
 
 Every part relies on these, so a change that breaks one breaks the loop:
 
-- **A proof is never replaced.** Each round is a new file named `<title> - proof <n>.pdf`. Tablets tie marks to a file's name.
+- **A proof is never replaced.** Each round is a new file named `<title> - proof <n>.pdf`. E-ink devices tie marks to a file's name.
 - **Every page names its source, round and version** in the footer, so every mark maps back.
 - **The record and the snapshot** (`SentRecord` in `src/core.ts`, and `<record>.md`) are written once and never changed. Marks are read against the snapshot.
 - **Nothing is applied until the Done box is ticked.** Applying writes `<record>.applied.json`.
@@ -54,4 +54,4 @@ Every part relies on these, so a change that breaks one breaks the loop:
 
 ## 5. Share it back
 
-If the change would help others (a new tablet's reader, a notes system, a source), offer it upstream as a pull request: `gh pr create --repo savdevarney/freehand`. Keep it to the new files and a setting to pick them, with the README's table updated and a line in `docs/connectors.md`. Changes that are only about their own taste stay in their fork.
+If the change would help others (a reader for another e-ink device, a notes system, a source), offer it upstream as a pull request: `gh pr create --repo savdevarney/freehand`. Keep it to the new files and a setting to pick them, with the README's table updated and a line in `docs/connectors.md`. Changes that are only about their own taste stay in their fork.

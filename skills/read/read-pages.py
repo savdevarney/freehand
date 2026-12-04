@@ -7,17 +7,17 @@
 
 `--state` is a folder you keep, for example in your notes repo. It holds one small JSON file per
 notebook with each page's id, creation date, a fingerprint of its ink and its status, and nothing
-about what the page says, so it's safe to commit. The pictures and the tablet's handwriting
+about what the page says, so it's safe to commit. The pictures and the e-ink device's handwriting
 recognition are only ever written to `--out`, a scratch folder (by default a new temporary one),
 for your AI to read and then delete.
 
 `scan` records every page and draws each page still waiting to be read, new or changed, as
 `<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it (keywords, titles and handwriting
-recognition from the tablet). It prints JSON: every notebook, its counts, and the pages waiting.
+recognition from the e-ink device). It prints JSON: every notebook, its counts, and the pages waiting.
 
 Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
 A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
-again. `blank` pages need nothing. `removed` pages were deleted on the tablet. `archived` and
+again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
 `skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
 scan of an old notebook.
 

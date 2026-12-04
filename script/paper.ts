@@ -8,7 +8,7 @@
  * artifact. Deleting is the acknowledgement: an artifact still there was not placed, and is tried
  * again next minute. The workflow fails (and GitHub emails you) if one waits for over a day.
  *
- * Placing: a reading copy goes over its old file (same Drive file, so the tablet keeps the marks
+ * Placing: a reading copy goes over its old file (same Drive file, so the e-ink device keeps the marks
  * beside it), found by name in its folder, or is created; before a copy with marks is rewritten,
  * the old PDF and its .mark are kept in freehand/kept/<name>/<time>/. A proof is always a new file
  * in the proofs folder: a proof is never replaced. Folders are found by the IDs paper.yml gives, or
@@ -149,7 +149,7 @@ export function placeEntry(e: PaperEntry, pdf: GoogleAppsScript.Base.Blob, folde
   if (!old) return { fileId: folder.createFile(pdf).getId(), created: true }
   const kept = keepMarked(folder, old, e.name)
   if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
-  Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the tablet keeps the .mark beside it
+  Drive.Files.update({}, old.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
   return { fileId: old.getId(), kept }
 }
 

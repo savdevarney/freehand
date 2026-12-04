@@ -227,7 +227,7 @@ test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
   const snap = g.live((x) => x.name.endsWith('.md') && x.parent === g.folders.sent.id)[0].content
   assert.equal(snap, '# Title\n\n{{image:four-steps}}\n\nWords.\n')
 
-  // the working copy was laid out for the tablet, then trashed
+  // the working copy was laid out for the e-ink device, then trashed
   const work = [...g.nodes.values()].find((x) => x.name.endsWith('(being made)'))!
   assert.ok(work.trashed)
   const laid = g.docs.get(work.id)!.laidOut!

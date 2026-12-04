@@ -7,7 +7,7 @@ Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Not
 one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
 ones that changed into `--out`. It prints each downloaded path, one per line, records the new
 times, and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
-steps can be skipped. `--all` downloads every notebook again. Conflict copies the tablet makes
+steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
 (`_CONFLICT_` in the name) are skipped.
 
 Credentials, read-only: a Google service account that the notebooks folder is shared with (as a
