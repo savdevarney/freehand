@@ -302,6 +302,50 @@ def loop() -> str:
                'pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.')
 
 
+def loop_mobile() -> str:
+    """The loop for a phone: the same steps stacked down the page, with the way round again up the
+    left edge. Drawn at 720 wide so it shows at half size on a phone, where the wide one's words
+    would be a quarter size and too small to read."""
+    W, cx, cw = 720, 380, 460          # the sheet, and the column of cards: centre and width
+    left = cx - cw / 2
+    b = hand('the loop', 48, 92, 64, 900)
+    b += mono('out to paper, the pen comes back,', 48, 136, 22)
+    b += mono('your AI hands it back', 48, 166, 22)
+    b += card(left, 210, cw, 140, [('your writing', 38, 700), ('a Google Doc or markdown', 28, 400)], 10)
+    b += line([(cx, 350), (cx, 418)], 31, head=True)
+    b += card(left, 420, cw, 140, [('freehand', 50, 900), ('lays it out for a pen', 30, 400)], 40, stroke=3)
+    b += line([(cx, 560), (cx, 658)], 41, head=True)
+    b += hand('a PDF', cx + 20, 606, 28, 700) + mono('via your sync app', cx + 20, 636, 18)
+    # the device sits left of centre, so Ask Agent fits beside it
+    dcx, dw = 320, 250
+    dh = dw * 444 / 340
+    dtop = 660
+    b += device_card(dcx, dtop + dh / 2, dw, [('your e-ink device', 30, 700), ('read, mark, write', 26, 400)], 50)
+    b += line([(dcx + dw / 2, dtop + dh / 2), (500, dtop + dh / 2)], 51, dashed=True)
+    b += card(500, dtop + dh / 2 - 60, 196, 120, [('Ask Agent', 30, 700), ('ask from', 24, 400), ('the page', 24, 400)], 52, dashed=True)
+    y = dtop + dh                       # the device's bottom edge
+    b += line([(dcx, y), (dcx, y + 40), (cx, y + 40), (cx, y + 118)], 60, head=True)
+    b += hand('pages and marks,', cx + 20, y + 76, 26) + hand('when you sync', cx + 20, y + 104, 26)
+    y += 120
+    b += card(left, y, cw, 150, [('your AI', 42, 700), ('reads the pen, links', 30, 400), ('what you know', 30, 400)], 61)
+    y += 150
+    b += line([(cx, y), (cx, y + 88)], 62, head=True)
+    b += hand('hands it back', cx + 20, y + 52, 26)
+    y += 90
+    b += card(left, y, cw, 140, [('back in the source', 38, 700), ('edits, notes, drafts', 30, 400)], 63)
+    # round again: out of the source's left side, up the margin, into your writing
+    gx = 70
+    b += line([(left, y + 70), (gx, y + 70), (gx, 280), (left - 2, 280)], 64, head=True, dashed=True)
+    mid = (y + 70 + 280) / 2
+    b += f'<g transform="rotate(-90 {gx - 14} {mid})">' + hand('and round again', gx - 14, mid, 26, 400, 'middle') + '</g>'
+    y += 140
+    b += mono('Start on your computer:', 48, y + 70, 20)
+    b += mono('freehand init, then freehand watch.', 48, y + 100, 20)
+    H = int(y + 140)
+    return svg(W, H, b, 'The Freehand loop: your writing, a Google Doc or markdown, goes through freehand to your e-ink device as a PDF; '
+               'pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.')
+
+
 # ---------------------------------------------------------------------------------------------
 # Where things plug in: docs/extending.md
 
@@ -484,6 +528,7 @@ if __name__ == '__main__':
         HERE / 'freehand-wordmark.svg': wordmark(),
         ROOT / 'docs' / 'images' / 'loop.svg': loop(),
         ROOT / 'docs' / 'images' / 'seams.svg': seams(),
+        ROOT / 'site' / 'images' / 'loop-mobile.svg': loop_mobile(),
         ROOT / 'site' / 'images' / 'device.svg': device(),
         ROOT / 'site' / 'images' / 'ask.svg': ask_device(),
         ROOT / 'site' / 'images' / 'shell.svg': shell(),

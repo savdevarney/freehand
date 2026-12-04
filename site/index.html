@@ -52,8 +52,12 @@
 
   <section class="wrap" id="loop" aria-labelledby="loop-title">
     <h2 id="loop-title" class="hidden">the loop</h2>
-    <img class="diagram" src="images/loop.svg" width="1440" height="850" loading="lazy"
-         alt="The Freehand loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF; pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.">
+    <!-- On a phone the wide drawing's words shrink to a quarter size; the portrait one stacks the steps. -->
+    <picture>
+      <source media="(max-width: 640px)" srcset="images/loop-mobile.svg" width="720" height="1626">
+      <img class="diagram" src="images/loop.svg" width="1440" height="850" loading="lazy"
+           alt="The Freehand loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF; pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.">
+    </picture>
   </section>
 
   <section class="wrap ask" id="ask" aria-labelledby="ask-title">
