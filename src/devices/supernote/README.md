@@ -57,11 +57,17 @@ is newer, and a written file only counts as right once a device has opened it:
   (Main over Layer 1) lasts only until the panel is used. To keep a picture under the pen's ink,
   `LAYERINFO` has to say so the device's way, which needs a notebook where the device itself moved
   Layer 1 below the Main Layer.
-- **Not known yet:** what the lasso does to a picture on the main layer, whether the device draws
-  a page by `LAYERSEQ` before the panel is used, and anything at all on a Manta or an A6 X. And one thing made after that trial: on a layer or the main layer, an image's
-  own white is stored as the device's white ink (`0x65`) inside the image's rectangle, so a
-  template's dots don't show through it. The trial's pictures had see-through white on a white
-  template; no device has shown the white-ink kind over dots yet.
+- **Adding to the device's own notebook** (a Nomad, 2026-12-05): the Nomad took a notebook that
+  had two pages added on the drive, one at the end and one after page 1, and showed all five
+  pages, the new ones on the notebook's dotted template. Pen ink over a picture on Layer 1 shows
+  on top, and still does after the layer is hidden and shown, and after Layer 1 is moved below the
+  Main Layer in the panel: for ink over a picture, the order of the two makes no difference to see.
+- **White is see-through, whatever its code.** Those two pictures stored their own white as the
+  device's white ink (`0x65`) to cover the dots. The Nomad showed the dots through it all the same,
+  so that was taken out: white is the see-through code, and what is read here matches the device.
+- **Not known yet:** what the lasso does to a picture on the main layer, what the device does when
+  a notebook changed on the drive and on the device between syncs, and anything at all on a Manta
+  or an A6 X.
 
 Each pattern in `write.ts` says which real file it was taken from and whether a device has opened
 what it makes. When one has, say so there. `--like <a notebook from the device>` takes the pattern
@@ -86,9 +92,9 @@ from the device's own file, which is the surest match after a device update.
   record and layers, byte for byte. A difference is an error and nothing is saved.
 - **The command keeps a copy first** (`~/.freehand/backups`), and won't save if the notebook
   changed while it worked. It writes over the same file, so a drive keeps its history of it.
-- **Not known until a device syncs one:** whether the device takes a notebook that changed on the
-  drive, and what it does when the same notebook was also written in on the device since its last
-  sync. So: sync before adding, and sync again before writing in that notebook.
+- **A Nomad takes a notebook that changed on the drive** (2026-12-05, above). Not known: what it
+  does when the same notebook was also written in on the device since its last sync. So: sync
+  before adding, and sync again before writing in that notebook.
 
 Two rules for anything added here: what the device wrote is never changed or moved, only added
 to; and a pattern comes from a real file, never from a guess.

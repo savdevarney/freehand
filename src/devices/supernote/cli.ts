@@ -25,9 +25,9 @@
  *
  *   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
  *             pattern from a notebook your own device wrote instead: the surest match.
- *   --as      where the image goes. `layer` (default): on a layer of its own, under the main layer
- *             and over the page's template, to hide when you like. `ink`: on the main layer, with
- *             your ink. `template`: as the page's template, in place of the one it would have had.
+ *   --as      where the image goes. `layer` (default): on a layer of its own, over the page's
+ *             template, to hide when you like. `ink`: on the main layer, with your ink.
+ *             `template`: as the page's template, in place of the one it would have had.
  *   --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
  *             `fill`: over the whole page.
  *
@@ -89,7 +89,7 @@ export async function note(argv: string[]): Promise<{ notebook: string; device: 
   const [where, placing] = [values.as as Where, values.place as Placing]
   const pages: NewPage[] = []
   for (const image of images) {
-    try { pages.push({ ...await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
+    try { pages.push({ picture: await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
   }
   writeFileSync(values.out, writeNotebook(pages, { pattern }))
   return { notebook: values.out, device: pattern.name, pages: images.map((image) => ({ image, as: where, place: placing })) }
@@ -125,7 +125,7 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
     const screen = parse(before)
     const pages: NewPage[] = []
     for (const image of images) {
-      try { pages.push({ ...await imagePage(readFileSync(image), screen, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
+      try { pages.push({ picture: await imagePage(readFileSync(image), screen, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
     }
     result = addPages(before, pages, { after: values.after === undefined ? undefined : Number(values.after), now })
   } catch (e) {

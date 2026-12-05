@@ -14,7 +14,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import type { Gray } from '../../ink/raster.ts'
-import { one, parse, type Rect } from './format.ts'
+import { one, parse } from './format.ts'
 
 /** What a device writes at the top of its own notebooks, and so what a notebook for it starts with. */
 export interface Pattern {
@@ -94,7 +94,7 @@ export function patternFrom(notebook: Uint8Array, name = 'like'): Pattern {
   }
 }
 
-const BLACK = 0x61, CLEAR = 0x62, WHITE = 0x65
+const BLACK = 0x61, CLEAR = 0x62
 
 /**
  * The code a layer stores for a grey. Paper is see-through, so what is under the layer shows;
@@ -118,22 +118,17 @@ export function storedGrey(value: number): number {
  * 16,384 is (code, 0xff); anything between is two pairs, the first holding the count of 128s with
  * its top bit set. The same choices the device makes: a blank page packs to the device's own bytes.
  *
- * Inside `solid`, paper is the device's white ink and not see-through: an image's own white covers
- * what is under its layer (a notebook's dots or lines), and the page around it still shows.
+ * Paper stays see-through even inside an image. Storing an image's white as the device's white
+ * ink (0x65) was tried: a Nomad still shows a template's dots through it, so it only made what is
+ * read here differ from what the device shows.
  */
-export function encodeRle(picture: Gray, solid?: Rect): Uint8Array {
+export function encodeRle(picture: Gray): Uint8Array {
   const out: number[] = []
-  const { data, width } = picture
-  const codes = Uint8Array.from(data, greyCode)
-  if (solid) {
-    const [left, top] = [Math.max(0, solid[0]), Math.max(0, solid[1])]
-    const [right, bottom] = [Math.min(width, solid[0] + solid[2]), Math.min(picture.height, solid[1] + solid[3])]
-    for (let y = top; y < bottom; y++) for (let i = y * width + left; i < y * width + right; i++) if (codes[i] === CLEAR) codes[i] = WHITE
-  }
-  for (let i = 0; i < codes.length;) {
-    const code = codes[i]
+  const { data } = picture
+  for (let i = 0; i < data.length;) {
+    const code = greyCode(data[i])
     let run = 1
-    while (i + run < codes.length && codes[i + run] === code) run++
+    while (i + run < data.length && greyCode(data[i + run]) === code) run++
     i += run
     for (; run >= 0x4000; run -= 0x4000) out.push(code, 0xff)
     if (run > 128) out.push(code, 0x80 | (((run - 1) >> 7) - 1), code, (run - 1) & 0x7f)
@@ -144,7 +139,7 @@ export function encodeRle(picture: Gray, solid?: Rect): Uint8Array {
 
 /** Where a page's picture goes. */
 export type Where =
-  /** On a layer of its own, under the main layer and over the page's template. It can be hidden. */
+  /** On a layer of its own, over the page's template, which shows through its white. It can be hidden. */
   | 'layer'
   /** On the main layer, with the pen's ink. */
   | 'ink'
@@ -167,11 +162,6 @@ export interface NewPage {
   /** The picture, the size of the device's screen: dark on white. Leave out for a blank page. */
   picture?: Gray
   where?: Where
-  /**
-   * The image's rectangle in the picture. On a layer, white inside it is white and covers the
-   * template; outside it the template shows. Left out, all the picture's white is see-through.
-   */
-  box?: Rect
   /** The template the page has, when not plain white. A picture placed as the template replaces it. */
   background?: Background
 }
@@ -301,7 +291,7 @@ export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, sty
 
   return pages.map((page, i) => {
     const where = page.where ?? PLACED
-    const picture = page.picture && where !== 'template' ? encodeRle(page.picture, page.box) : undefined
+    const picture = page.picture && where !== 'template' ? encodeRle(page.picture) : undefined
     const main = blocks.add(layerRecord('MAINLAYER', blocks.add(picture && where === 'ink' ? picture : blank)))
     const layer1 = picture && where === 'layer' ? blocks.add(layerRecord('LAYER1', blocks.add(picture))) : 0
     const background = blocks.add(templates[i].record)
