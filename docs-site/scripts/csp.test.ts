@@ -1,6 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { docsRules, inlineScriptHashes, problems, withDocsRules } from './csp.ts'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { ANALYTICS, docsRules, inlineScriptHashes, problems, withDocsRules } from './csp.ts'
 
 const page = '<script type="module" src="/docs/_astro/a.js"></script><script>(()=>1)()</script><script type="module">var a=1</script>'
 
@@ -20,6 +23,18 @@ test('the docs policy allows scripts by hash and never by unsafe-inline', () => 
   assert.match(rules, /script-src 'self' 'wasm-unsafe-eval' 'sha256-abc='/)
   assert.doesNotMatch(rules.split('\n').find((l) => l.includes('Content-Security-Policy:'))!, /script-src[^;]*unsafe-inline/)
   assert.match(rules, /^ {2}! Content-Security-Policy$/m)
+})
+
+test('both policies let Cloudflare Web Analytics load and report, and nothing else from outside', () => {
+  const outside = (policy: string): string[] => [...policy.matchAll(/https?:\/\/[^\s;]+/g)].map((m) => m[0]).sort()
+  const allowed = [ANALYTICS.report, ANALYTICS.script].sort()
+  const docs = docsRules(["'sha256-abc='"]).split('\n').find((l) => l.includes('Content-Security-Policy:'))!
+  assert.deepEqual(outside(docs), allowed)
+  assert.match(docs, new RegExp(`script-src [^;]*${ANALYTICS.script}(;|$)`))
+  assert.match(docs, new RegExp(`connect-src 'self' ${ANALYTICS.report}(;|$)`))
+  const headers = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'site', '_headers'), 'utf8')
+  const landing = headers.slice(headers.indexOf('/*\n')).split('\n').find((l) => l.includes('Content-Security-Policy:'))!
+  assert.deepEqual(outside(landing), allowed)
 })
 
 test('the block replaces itself in place and leaves the landing page\'s rules alone', () => {

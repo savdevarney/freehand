@@ -22,6 +22,14 @@ const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const BEGIN = '# BEGIN docs policy (docs-site/scripts/csp.ts writes this block)'
 const END = '# END docs policy'
 
+/**
+ * Cloudflare Web Analytics, the one thing here from somewhere else. Cloudflare adds its script to a
+ * page as it serves it (it is turned on in the dashboard), so the policy has to name the script's
+ * host and the address it reports a visit to. The landing page's policy, in site/_headers, names
+ * the same two.
+ */
+export const ANALYTICS = { script: 'https://static.cloudflareinsights.com', report: 'https://cloudflareinsights.com' }
+
 /** Every .html file under a folder. */
 export function htmlFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? htmlFiles(join(dir, e.name)) : e.name.endsWith('.html') ? [join(dir, e.name)] : []))
@@ -45,7 +53,8 @@ export function problems(html: string): string[] {
 export function docsRules(hashes: readonly string[]): string {
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')}`, // 'wasm-unsafe-eval': Pagefind's search runs as WebAssembly
+    `script-src 'self' 'wasm-unsafe-eval' ${hashes.join(' ')} ${ANALYTICS.script}`, // 'wasm-unsafe-eval': Pagefind's search runs as WebAssembly
+    `connect-src 'self' ${ANALYTICS.report}`,
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'", // Starlight sizes icons with style="" attributes; attributes only, never <style> elements
     "img-src 'self' data:", // the code blocks' copy button and frame dots are data: images
