@@ -73,26 +73,22 @@ main > section { padding-block: clamp(32px, 5vw, 56px); }
   clip-path: inset(0 -100vmax);
   padding-block: 16px 12px;
 }
-html { scroll-padding-top: 96px; }
 
-/* The links keep to one row. They sit beside the name while the row fits and wrap under it, whole,
-   when it doesn't (scrolling sideways if even that is too narrow), so the header is never more than
-   two lines tall. No breakpoint: the row wraps where it actually runs out of room. */
+/* Each link is a small drawn picture over a one-word label (images/nav-*.svg, from brand/draw.py),
+   at every width. They sit beside the name while there's room; on a phone they wrap under it and
+   spread across the screen, so the header is never more than two lines tall. */
 .brand { font-size: clamp(28px, 2.6vw, 34px); line-height: 1; }
 .brand img { width: clamp(32px, 3vw, 40px); height: auto; }
-.nav nav { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; gap: clamp(14px, 1.8vw, 24px); padding-bottom: 4px; }
-.nav nav a { white-space: nowrap; }
-@media (max-width: 1120px) { .nav { gap: 6px 28px; padding-block: 12px 10px; } html { scroll-padding-top: 112px; } }
-/* Where the words won't fit in one row, each link is a small drawn picture over a one-word label
-   (images/nav-*.svg, from brand/draw.py), spread across the screen. Only one of the two labels shows,
-   so a screen reader reads the one on screen. */
-.nav .icon, .nav .short { display: none; }
-@media (max-width: 820px) {
-  .nav nav { width: 100%; justify-content: space-between; gap: 4px; overflow: visible; padding-bottom: 0; }
-  .nav nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 44px; padding: 2px 0 0; background: none; font-size: 16px; line-height: 1; }
-  .nav .icon { display: block; width: 28px; height: 28px; }
-  .nav .long { display: none; }
-  .nav .short { display: inline; }
+.nav nav { flex-wrap: nowrap; gap: clamp(8px, 2.4vw, 32px); }
+.nav nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; padding: 2px 0 0; background: none; font-size: 17px; line-height: 1; white-space: nowrap; }
+.nav nav a:hover .icon { opacity: 0.6; }
+.nav .icon { display: block; width: 30px; height: 30px; }
+html { scroll-padding-top: 88px; }
+@media (max-width: 680px) {
+  .nav { gap: 6px 28px; padding-block: 12px 10px; }
+  .nav nav { width: 100%; justify-content: space-between; gap: 4px; }
+  .nav nav a { font-size: 16px; gap: 3px; }
+  .nav .icon { width: 28px; height: 28px; }
   html { scroll-padding-top: 132px; }
 }
 @media (max-width: 360px) {
