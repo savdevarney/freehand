@@ -133,7 +133,7 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 
 ## Send a web article
 
-A reading copy of an article, in the e-ink device's articles folder (on a Supernote, `Document/articles`). Marks on it come back as notes, like book notes, never edits.
+A web page is markdown with one step in front: clip it, then render the markdown as a reading copy. It's always a copy, never a proof: it isn't the person's page, so marks on it come back as notes, like book notes, never edits. It goes in the articles folder (on a Supernote, `Document/articles`) by convention only; any folder works.
 
 1. **Clip it:** `node skills/send/clip.ts <url> --out <scratch dir> --date <the person's local date>`. It loads the page with an ad blocker, pulls out the article with Defuddle, saves its images beside the markdown, and writes `<slug>.md` (with a citation header) and `page.png` (what a reader sees). It prints a summary:
    - `blocked`: the site showed a bot check or an error. Never try to get past one. Read the page through the person's own signed-in browser instead (Claude in Chrome, on their computer): save the page's HTML (`document.documentElement.outerHTML`) to a file, or ask them to save it (Chrome: Save Page As, Webpage, HTML Only), then clip that with `--html <file>` (the url stays the article's address).

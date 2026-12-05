@@ -13,7 +13,7 @@ Freehand is one loop. Words go out to paper, your pen comes back, and your AI ha
 
 The loop is three jobs, each of which you can start by hand or have started for you:
 
-1. **Send.** Something to read or edit (a Google Doc, a markdown file, a web article) becomes a PDF in your device's folder. It's a **proof** if you're editing it, and a **reading copy** if you're reading it. [Send a Doc, a file or an article](/docs/how-to/send-a-doc-or-file/) shows how.
+1. **Send.** Something to read or edit (a Google Doc, a markdown file, a web page) becomes a PDF in your device's folder. It's a **proof** if you're editing it, and a **reading copy** if you're reading it. [Send a Doc, a file or a web page](/docs/how-to/send-a-doc-or-file/) shows how.
 2. **Notice.** When you sync, new notebook pages and new marks arrive on your drive, and something has to see them.
 3. **Read and apply.** Your AI reads the pages and the marks, files notes, and applies edits to the source.
 

@@ -1,11 +1,11 @@
 ---
-title: Send a Google Doc, a markdown file or an article
+title: Send a Google Doc, a markdown file or a web page
 description: Get one document onto your e-ink device as a PDF, as a proof to edit or a reading copy to read and annotate.
 sidebar:
   order: 2
 ---
 
-Pick what you're sending, and whether you want a **proof** or a **reading copy**:
+Two choices: where it comes from (a Google Doc, a markdown file or a web page), and what you want on paper, a **proof** or a **reading copy**:
 
 - A **proof** is one round of edits. It ends with a Done page, and every round is a new file. Your marks become edits to the source.
 - A **reading copy** is for reading. It keeps one name and is rewritten in place when the source changes, so your marks stay beside it. Your marks become notes, never edits.
@@ -44,15 +44,15 @@ For a proof of the second round, add `--round 2`, so it's a new file. The comman
 
 Without a synced drive, leave out `--place` and use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the device yourself.
 
-## Send a web article
+## Send a web page
 
-An article is a reading copy. First clip it into clean markdown:
+A web page is markdown with one step in front: clip it, then send the markdown as a reading copy. It's never a proof, because it isn't your page and your marks can't become edits to it.
 
 ```sh
 freehand clip https://example.com/some-article --out ./clip
 ```
 
-`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy into the device's articles folder:
+`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy. Any folder works; this one keeps articles together:
 
 ```sh
 freehand render clip/<slug>.md --mode copy --title "<article title>" --source "<publication>: <article title>" \
@@ -68,6 +68,7 @@ If `clip` reports **`blocked`** (a bot check or an error) or **`looks_truncated`
 |---|---|---|
 | A proof | `proofs/<title> - proof <n>.pdf` | edits to the source, once you tick Done |
 | A reading copy | your copies folder, or the folder you named | notes |
-| An article | the articles folder | notes |
+
+Both get the same page: the same size and the same wide right margin for notes.
 
 Next: [apply a proof's marks](/docs/how-to/apply-a-proof/), or [keep a whole repo on paper](/docs/how-to/keep-a-repo-on-paper/).
