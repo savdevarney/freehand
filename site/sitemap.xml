@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The page only. The docs carry their own sitemap (docs/sitemap-index.xml, built by Starlight); robots.txt names both. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+	<url><loc>https://freehand.sh/</loc></url>
+</urlset>
