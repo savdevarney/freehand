@@ -51,21 +51,23 @@ jobs:
       PAPER_TIME_ZONE: ${{ inputs.time-zone }}
     steps:
       # The branch as it is now, not the commit that started the run: a run that waited sends the latest.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
 
       - name: Get Freehand
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.freehand-repo }}
           ref: ${{ inputs.freehand-ref }}
           token: ${{ secrets.FREEHAND_TOKEN || github.token }}
           path: .freehand
 
-      - uses: actions/setup-node@v4
+      # This runs in the caller's repo, so never cache from whatever package.json it may have.
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
+          package-manager-cache: false
 
       - name: Install
         run: (cd .freehand && npm ci --omit=dev --silent)
@@ -104,16 +106,16 @@ jobs:
 
       # One artifact per batch (each under 30 MB, so the script can fetch it in one go); send-to-paper
       # makes at most four a run and leaves the rest for the next.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.render.outputs.batches >= 1
         with: {name: "${{ steps.render.outputs.prefix }}-1", path: "${{ runner.temp }}/paper/1/", retention-days: 14, compression-level: 0}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.render.outputs.batches >= 2
         with: {name: "${{ steps.render.outputs.prefix }}-2", path: "${{ runner.temp }}/paper/2/", retention-days: 14, compression-level: 0}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.render.outputs.batches >= 3
         with: {name: "${{ steps.render.outputs.prefix }}-3", path: "${{ runner.temp }}/paper/3/", retention-days: 14, compression-level: 0}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.render.outputs.batches >= 4
         with: {name: "${{ steps.render.outputs.prefix }}-4", path: "${{ runner.temp }}/paper/4/", retention-days: 14, compression-level: 0}
 
