@@ -74,26 +74,28 @@ jobs:
       NOTES: ${{ inputs.notes }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Get Freehand
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ inputs.freehand-repo }}
           ref: ${{ inputs.freehand-ref }}
           token: ${{ secrets.FREEHAND_TOKEN || github.token }}
           path: .freehand
 
-      - uses: actions/setup-node@v4
+      # This runs in the caller's repo, so never cache from whatever package.json it may have.
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
+          package-manager-cache: false
 
       - name: Install
         run: (cd .freehand && npm ci --omit=dev --silent)
 
       - name: Sign in to Google (keyless)
         if: inputs.gcp-workload-identity-provider != ''
-        uses: google-github-actions/auth@v2
+        uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: ${{ inputs.gcp-workload-identity-provider }}
           service_account: ${{ inputs.gcp-service-account }}
