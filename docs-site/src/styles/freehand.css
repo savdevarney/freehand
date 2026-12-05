@@ -1,6 +1,7 @@
 /*
- * The docs, in the site's own look (site/style.css, brand/README.md): black ink on white paper,
- * boxes drawn a little off, handwriting for titles, a monospace for anything a computer would say.
+ * The docs, in the site's own look (site/style.css, brand/README.md): black ink on white paper, or
+ * light ink on dark paper when the reader's system is dark, boxes drawn a little off, handwriting for
+ * titles, a monospace for anything a computer would say.
  * No colour: where Starlight reaches for a hue, this gives it ink, or the grey of a pencil line.
  *
  * Sav Hand is Sav DeVarney's handwriting and isn't in the repo. The site gets it at deploy
@@ -18,6 +19,10 @@
   --paper: #ffffff;
   --rule: #d8d8d4;
   --wash: #f0f0ec;
+  --ink-1: #262625;
+  --pencil: #6a6a66;
+  --wash-2: #f7f7f4;
+  --overlay: rgb(10 10 10 / 0.5);
   --hand: 'Sav Hand', 'Bradley Hand', 'Segoe Print', cursive;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   /* Corners a little off, like a box drawn by hand. */
@@ -26,12 +31,12 @@
   /* Starlight's palette, in ink. Its names run from the text colour ("white") to the page ("black"). */
   --sl-color-white: var(--ink);
   --sl-color-gray-1: var(--ink);
-  --sl-color-gray-2: #262625;
+  --sl-color-gray-2: var(--ink-1);
   --sl-color-gray-3: var(--ink-2);
-  --sl-color-gray-4: #6a6a66;
+  --sl-color-gray-4: var(--pencil);
   --sl-color-gray-5: var(--rule);
   --sl-color-gray-6: var(--wash);
-  --sl-color-gray-7: #f7f7f4;
+  --sl-color-gray-7: var(--wash-2);
   --sl-color-black: var(--paper);
   --sl-color-accent-low: var(--wash);
   --sl-color-accent: var(--ink);
@@ -47,7 +52,7 @@
   --sl-color-hairline-light: var(--rule);
   --sl-color-hairline-shade: var(--rule);
   --sl-color-bg-accent: var(--ink);
-  --sl-color-backdrop-overlay: rgb(10 10 10 / 0.5);
+  --sl-color-backdrop-overlay: var(--overlay);
   /* Asides keep to ink and pencil: what kind of note it is comes from its label. */
   --sl-color-blue-low: var(--wash);   --sl-color-blue: var(--ink);   --sl-color-blue-high: var(--ink);
   --sl-color-green-low: var(--wash);  --sl-color-green: var(--ink);  --sl-color-green-high: var(--ink);
@@ -59,7 +64,24 @@
   --sl-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --sl-font-mono: var(--mono);
   --sl-text-body: 1.0625rem;
-  color-scheme: light;
+  color-scheme: light dark;
+}
+
+/* Dark: the same pairs as site/style.css and brand/draw.py's DARK. Starlight's own theme switch is
+   left out (astro.config.ts), so the reader's system decides, as on the site. Printing stays white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root,
+  :root[data-theme] {
+    --ink: #f0f0ec;
+    --ink-2: #a3a39e;
+    --paper: #141413;
+    --rule: #3a3a37;
+    --wash: #262624;
+    --ink-1: #d8d8d4;
+    --pencil: #8a8a86;
+    --wash-2: #1c1c1b;
+    --overlay: rgb(0 0 0 / 0.6);
+  }
 }
 
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }

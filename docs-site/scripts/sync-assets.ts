@@ -2,9 +2,12 @@
  * Copies the brand's pictures into the docs project before it builds, so the docs use the repo's
  * own files and never a second copy to keep current. What it writes is git-ignored.
  *
- *   brand/freehand-mark-small.svg  ->  public/mark.svg                         the logo
+ *   site/images/mark-small.svg     ->  public/mark.svg                         the logo
  *   site/favicon.svg               ->  public/favicon.svg                      the tab icon
- *   docs/images/*.svg              ->  src/assets/                             the loop and the seams
+ *   site/images/{loop,seams}.svg   ->  src/assets/                             the loop and the seams
+ *
+ * The site's copies, not brand/ or docs/images: they carry a stylesheet that turns them light on
+ * dark when the reader's system is dark (brand/draw.py, themed()). The README's stay on white.
  */
 import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -18,6 +21,6 @@ function copy(from: string, to: string): void {
   copyFileSync(join(repo, from), join(here, to))
 }
 
-copy('brand/freehand-mark-small.svg', 'public/mark.svg')
+copy('site/images/mark-small.svg', 'public/mark.svg')
 copy('site/favicon.svg', 'public/favicon.svg')
-for (const name of readdirSync(join(repo, 'docs/images')).filter((f) => f.endsWith('.svg'))) copy(`docs/images/${name}`, `src/assets/${name}`)
+for (const name of readdirSync(join(repo, 'docs/images')).filter((f) => f.endsWith('.svg'))) copy(`site/images/${name}`, `src/assets/${name}`)

@@ -1,14 +1,20 @@
-/* freehand.sh: black ink on white paper, drawn by hand (brand/README.md). */
+/* freehand.sh: black ink on white paper, drawn by hand (brand/README.md), or light ink on dark
+   paper when the reader's system is dark. */
 
 @font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Black.woff2) format('woff2'); font-weight: 900; font-display: swap; }
 
 :root {
+  color-scheme: light dark;
   --ink: #0a0a0a;
   --ink-2: #4a4a48;
   --paper: #ffffff;
   --rule: #d8d8d4;
+  --wash: #f0f0ec;          /* a button under the pointer */
+  --term: #0a0a0a;          /* the terminal: the one block of ink on the page */
+  --term-ink: #ffffff;
+  --term-dim: #8a8a86;
   /* The font is Sav's handwriting, added when the site is deployed (it's not in the repo).
      Without it, the page falls back to a system hand. */
   --hand: 'Sav Hand', 'Bradley Hand', 'Segoe Print', cursive;
@@ -16,6 +22,24 @@
   /* Corners a little off, like a box drawn by hand. */
   --drawn: 14px 6px 16px 5px / 6px 15px 5px 14px;
   --gutter: clamp(16px, 5vw, 64px);
+}
+
+/* Dark: light ink on dark paper. The same pairs as brand/draw.py's DARK, which the drawings carry
+   in their own stylesheets, so a drawing and the page around it change together. The terminal
+   stays a block of near-black, inside its drawn light edge. Printing stays on white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f0f0ec;
+    --ink-2: #a3a39e;
+    --paper: #141413;
+    --rule: #3a3a37;
+    --wash: #262624;
+    --term: #0a0a0a;
+    --term-ink: #f0f0ec;
+    --term-dim: #7a7a76;
+  }
+  /* The real screens and the photo are bright white e-ink; dimmed a little so they don't glare. */
+  .shell img, .nib img { filter: brightness(0.86); }
 }
 
 * { box-sizing: border-box; }
@@ -109,7 +133,7 @@ h1 span { display: inline-block; white-space: nowrap; }   /* two lines, each kep
 .today b { color: var(--ink); font-weight: 600; }
 .doors { display: flex; flex-wrap: wrap; gap: 14px; }
 .button { display: inline-block; padding: 12px 22px; font-size: clamp(20px, 5vw, 24px); text-decoration: none; }
-.button:hover { background: #f0f0ec; color: var(--ink); }
+.button:hover { background: var(--wash); color: var(--ink); }
 .button.ink { background: var(--ink); color: var(--paper); }
 .button.ink:hover { background: var(--ink-2); color: var(--paper); }
 
@@ -165,11 +189,11 @@ main > .halves { padding-top: 0; }
 .terminal {
   margin: 0; padding: 22px 26px;
   white-space: pre-wrap; overflow-wrap: anywhere;   /* the install link wraps rather than hiding off the edge */
-  background: var(--ink); color: var(--paper);
+  background: var(--term); color: var(--term-ink);
   font: 15px/2 var(--mono);
 }
-.terminal .prompt { color: #8a8a86; user-select: none; }
-.terminal .aside { color: #8a8a86; }
+.terminal .prompt { color: var(--term-dim); user-select: none; }
+.terminal .aside { color: var(--term-dim); }
 
 /* ---- extend ---- */
 /* The call to action: what Freehand runs on, then three ways in, each a drawn card with its reason

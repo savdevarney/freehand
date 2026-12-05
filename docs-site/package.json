@@ -11,7 +11,7 @@
     "predev": "npm run sync",
     "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "prebuild": "npm run sync",
-    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build --force",
     "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
     "postbuild": "node scripts/csp.ts && node scripts/check-links.ts"
   },

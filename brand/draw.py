@@ -27,7 +27,12 @@ from fontTools.ttLib import TTFont
 HERE = Path(__file__).parent
 ROOT = HERE.parent
 INK, INK2, PAPER = '#0a0a0a', '#4a4a48', '#ffffff'
+RULE, PENCIL, GREY = '#d8d8d4', '#9a9a96', '#c9c9c5'   # a box's faint edge, a darker pencil line, a line of type
 DARK_INK = '#f0f0ec'
+# Dark mode: light ink on dark paper. Each colour has its partner, with about the same contrast
+# against its paper, so a drawing reads the same in both. site/style.css and the docs' freehand.css
+# use the same values.
+DARK = {INK: DARK_INK, INK2: '#a3a39e', PAPER: '#141413', RULE: '#3a3a37', PENCIL: '#6e6e6a', GREY: '#41413e'}
 MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
 FONTS = {w: TTFont(HERE / 'fonts' / f'SavHand-{n}.woff2') for w, n in ((400, 'Regular'), (700, 'Bold'), (900, 'Black'))}
 
@@ -179,7 +184,7 @@ def svg(w: int, h: int, body: str, title: str) -> str:
     """A sheet of paper: white, so it reads in GitHub's dark mode too."""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-label="{title}">'
             f'<title>{title}</title><defs>{HATCH}</defs>'
-            f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{PAPER}" stroke="#d8d8d4" stroke-width="2"/>{body}</svg>\n')
+            f'<rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="18" fill="{PAPER}" stroke="{RULE}" stroke-width="2"/>{body}</svg>\n')
 
 
 # ---------------------------------------------------------------------------------------------
@@ -384,8 +389,6 @@ def seams() -> str:
 # ---------------------------------------------------------------------------------------------
 # The site: freehand.sh (site/)
 
-GREY = '#c9c9c5'
-
 
 def rule(x0: float, x1: float, y: float, seed: int, color: str = GREY, width: float = 8) -> str:
     """A line of type on the screen, drawn as a soft grey bar, a little uneven like the rest."""
@@ -398,7 +401,7 @@ def device_body() -> str:
     """The hero's drawing, 420 by 540, for device() and the link card. Needs HATCH in defs."""
     b = box(14, 14, 392, 512, 300, stroke=3.2, fill='url(#hatch)')
     b += box(46, 46, 328, 448, 301, stroke=2.4)
-    b += rule(74, 250, 92, 1, '#9a9a96', 12)                           # the proof's title
+    b += rule(74, 250, 92, 1, PENCIL, 12)                           # the proof's title
     rows = [(74, 344), (74, 330), (74, 340), (74, 300), (74, 338), (74, 326), (74, 344), (74, 280), (74, 336), (74, 318), (74, 330), (74, 260)]
     for i, (x0, x1) in enumerate(rows):
         y = 140 + i * 30
@@ -518,6 +521,16 @@ def ask_device() -> str:
             f'<defs>{HATCH}</defs>{b}</svg>\n')
 
 
+def themed(svg_text: str) -> str:
+    """The same drawing, with a stylesheet that swaps each colour for its dark partner when the reader's
+    system is dark. An SVG shown as an image (or a CSS background) still answers prefers-color-scheme,
+    so the site needs no second copy and no script. The masks' black and white are written short
+    (#000, #fff), so they are left alone."""
+    rules = ''.join(f'[fill="{light}"]{{fill:{dark}}}[stroke="{light}"]{{stroke:{dark}}}' for light, dark in DARK.items())
+    head_end = svg_text.index('>') + 1
+    return f'{svg_text[:head_end]}<style>@media (prefers-color-scheme: dark){{{rules}}}</style>{svg_text[head_end:]}'
+
+
 def favicon() -> str:
     """The small mark, in light ink when the browser is dark."""
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><style>@media (prefers-color-scheme: dark) {{ path {{ fill: {DARK_INK}; stroke: {DARK_INK}; }} }}</style>'
@@ -566,6 +579,15 @@ if __name__ == '__main__':
     for name, text in nav_icons().items():
         out[ROOT / 'site' / 'images' / f'nav-{name}.svg'] = text
     out[ROOT / 'site' / 'images' / 'mark.svg'] = out[HERE / 'freehand-mark.svg']
+    # The site and its docs follow the reader's light or dark setting, so their pictures carry both.
+    # The docs take theirs from site/images too (docs-site/scripts/sync-assets.ts): the seams and the
+    # small mark are here for them. The README's copies (docs/images, brand/) stay on white paper:
+    # GitHub picks its own theme, which an image can't see. The share card is a fixed picture.
+    out[ROOT / 'site' / 'images' / 'seams.svg'] = out[ROOT / 'docs' / 'images' / 'seams.svg']
+    out[ROOT / 'site' / 'images' / 'mark-small.svg'] = out[HERE / 'freehand-mark-small.svg']
+    for path in list(out):
+        if path.parent == ROOT / 'site' / 'images' and path.name != 'og.svg':
+            out[path] = themed(out[path])
     # GitHub's dark theme: the same drawing in light ink with no paper, for a <picture> source.
     # The diagrams keep their white sheet, so they read the same in both.
     for name in ('freehand-mark', 'freehand-mark-small', 'freehand-wordmark'):

@@ -1,6 +1,6 @@
 # freehand.sh
 
-One static page: `index.html`, `style.css`, and pictures drawn by `brand/draw.py` (run `uv run --script brand/draw.py` after changing a drawing). The page has no build step and no JavaScript.
+One static page: `index.html`, `style.css`, and pictures drawn by `brand/draw.py` (run `uv run --script brand/draw.py` after changing a drawing). The page has no build step and no JavaScript. It follows the reader's light or dark setting with a media query; the drawings carry their own dark colours (`brand/README.md`).
 
 The docs at freehand.sh/docs are a separate project, `docs-site/` (Starlight). It builds into `site/docs/`, which is git-ignored, so one upload of `site/` carries the page and the docs.
 

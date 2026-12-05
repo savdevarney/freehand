@@ -27,7 +27,7 @@ export default defineConfig({
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/savdevarney/freehand' }],
       head: [
-        { tag: 'meta', attrs: { name: 'color-scheme', content: 'light' } },
+        { tag: 'meta', attrs: { name: 'color-scheme', content: 'light dark' } },
         // The same card freehand.sh shows when a link is shared.
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://freehand.sh/images/og.png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
@@ -35,18 +35,20 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A drawn e-ink device with a proof marked by pen, beside the freehand wordmark and the words keep your pen in the loop. freehand.sh, for Supernote, Google Docs and Claude.' } },
       ],
       customCss: ['./src/styles/freehand.css'],
-      // Black ink on white paper, like the site: no theme switch, and no script to apply one.
+      // Light or dark as the reader's system is, like the site: no theme switch, and no script to apply one.
       components: {
         SiteTitle: './src/components/SiteTitle.astro',
         ThemeProvider: './src/components/Nothing.astro',
         ThemeSelect: './src/components/Nothing.astro',
       },
       expressiveCode: {
-        themes: ['github-light'],
+        // The second theme answers prefers-color-scheme in the stylesheet, with no script.
+        themes: ['github-light', 'github-dark'],
+        useDarkModeMediaQuery: true,
         useStarlightDarkModeSwitch: false,
         useStarlightUiThemeColors: false,
         styleOverrides: {
-          borderColor: '#0a0a0a',
+          borderColor: 'var(--ink)',
           borderWidth: '2px',
           borderRadius: '10px 4px 12px 4px / 4px 11px 4px 10px',
           codeFontFamily: "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",

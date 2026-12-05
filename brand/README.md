@@ -20,6 +20,7 @@ The mark, the wordmark and the diagrams are under the repo's MIT license like ev
 ## The rules
 
 - **Ink and paper.** `#0a0a0a` on `#ffffff`, and `#4a4a48` for quiet labels. No colour: tone comes from **hatching** or colouring in, the way a pen would shade.
+- **Dark is the same page at night.** freehand.sh and its docs follow the reader's system setting: light ink `#f0f0ec` on dark paper `#141413`, `#a3a39e` for quiet labels, and each grey swapped for its partner (`DARK` in `draw.py`). The site's pictures carry both in a small stylesheet of their own, so there's one drawing, not two. There's no switch and no script. The README's pictures stay on white, because GitHub picks its own theme and an image can't see it. Real screens and the photo stay as they are, dimmed a little.
 - **Hatched means paper or the device.** In a diagram, the e-ink device (or the loop itself) is the hatched box, with its words on a white label.
 - **Dashed means optional or later.** Ask Agent, "and round again", anything you don't need to start.
 - **Drawn, never ruled.** Boxes have corners a little off and edges a little bowed; an arrow is one pen stroke with an open head.
