@@ -92,6 +92,4 @@ export interface Reader {
   notebook(file: Uint8Array, warn?: Warn): Notebook
   /** Reads the marks made on a PDF, from the file the device keeps them in. */
   marks(file: Uint8Array, warn?: Warn): MarkedPage[]
-  /** A file's structure for a bug report: versions, sizes and counts, and nothing a page says. */
-  inspect(file: Uint8Array): unknown
 }

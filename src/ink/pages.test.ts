@@ -36,7 +36,6 @@ const reader: Reader = {
     }
   },
   marks: () => [],
-  inspect: () => ({}),
 }
 
 function setup(): { root: string; store: Store; out: string; write: (name: string, pages: FakeFile) => string; read: (slug: string) => NotebookState; lines: string[] } {

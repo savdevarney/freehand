@@ -150,6 +150,19 @@ A web page is markdown with one step in front: clip it, then render the markdown
 4. **Place it:** the PDF in the articles folder, the record and snapshot in `sent/`. With the Drive connector, upload them. On a Mac with Google Drive for desktop, copy them into `~/Library/CloudStorage/GoogleDrive-*/My Drive/Supernote/Document/articles/` and `.../My Drive/freehand/sent/` (the Google Drive app must be running to upload).
 5. **Tell the person** the title and page count, and to sync.
 
+## Send an image as a notebook (Supernote, experimental)
+
+When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image. It never changes a notebook the e-ink device wrote.
+
+1. **Make it:** `node src/devices/supernote/cli.ts note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
+   - `--as template` (the default) puts the image under everything, so the eraser never touches it. `--as ink` puts it on the main layer, as if drawn there. `--as layer` gives it a layer of its own under the main one.
+   - `--place top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
+   - For a device with no pattern, or after a device update: `--like <a notebook that device wrote>`.
+2. **Place it** in the device's notebooks folder (on a Supernote, `Note`): upload it with the Drive connector, or on a computer that syncs the drive, write it straight there with `--out`.
+3. **Tell the person** to sync, and that this is new: if the notebook doesn't open or looks wrong, ask for what they see and the output of `node src/devices/supernote/cli.ts inspect` on a notebook their device made.
+
+No record is kept and nothing comes back by itself: once they've written in it, it is a notebook like any other, and `freehand-read` reads it.
+
 ## The record
 
 One JSON file per send, in `sent/`, named `<title> (<mode> <n>, <date>).json` (`SentRecord` in `src/core.ts`). It's what freehand-apply reads to map a mark back to the words it was made on: the source and its exact version, the PDF's name, page count and Done page, the images' tags in order, the snapshot's name and the PDF's hash.

@@ -317,7 +317,7 @@ const HEADER_FACTS = ['MODULE_LABEL', 'FILE_TYPE', 'APPLY_EQUIPMENT', 'DEVICE_DP
  * A file's structure, for a bug report: its version and device, and for each page how it is
  * stored and how big each part is. No ink, no recognition, no keyword, no link target and no id.
  */
-function inspect(bytes: Uint8Array): unknown {
+export function inspect(bytes: Uint8Array): unknown {
   const file = parse(bytes)
   const facts = (params: Record<string, string | string[]>, keys: string[]): Record<string, string> =>
     Object.fromEntries(keys.flatMap((k) => { const v = one(params[k]); return v === undefined ? [] : [[k, v]] }))
@@ -352,4 +352,4 @@ function inspect(bytes: Uint8Array): unknown {
   }
 }
 
-export const supernote: Reader = { notebook, marks, inspect }
+export const supernote: Reader = { notebook, marks }

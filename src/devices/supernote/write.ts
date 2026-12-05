@@ -1,0 +1,263 @@
+/**
+ * Writes a Supernote notebook (.note): new pages, each with a picture on it, laid out byte for
+ * byte the way the device lays out its own files.
+ *
+ * Experimental. Ratta doesn't publish the format, and a file only counts as right once a device has
+ * opened it. So this only ever makes a new notebook, never changes one the device wrote, and every
+ * device pattern below says which real file it was taken from and whether a device has opened
+ * what it makes.
+ *
+ * The layout follows supernotelib 0.7.3's `reconstruct` (github.com/jya-dev/supernote-tool,
+ * Apache-2.0) and the files in `fixtures/`: the type and version, the header, each template's
+ * picture, then for each page its layers' pictures, their records and the page's record, then the
+ * footer, the word `tail`, and the footer's address.
+ */
+import { createHash, randomBytes } from 'node:crypto'
+import type { Gray } from '../../ink/raster.ts'
+import { one, parse } from './format.ts'
+
+/** What a device writes at the top of its own notebooks, and so what a notebook for it starts with. */
+export interface Pattern {
+  /** The device's name here. */
+  name: string
+  /** The file version, the last eight characters of the file's signature. */
+  version: string
+  /** The screen, in pixels. */
+  width: number
+  height: number
+  /** The header, in the device's order. FILE_ID and the two FINALOPERATION values are set per file. */
+  header: [key: string, value: string][]
+  /** The name of the device's plain white template. */
+  white: string
+  /** Whether the footer says the notebook has no cover (`COVER_0`), as some devices' files do. */
+  cover: boolean
+  /** Where this came from, and whether a device has opened a notebook made from it. */
+  from: string
+}
+
+const HEADER_TAIL: [string, string][] = [
+  ['FILE_RECOGN_TYPE', '0'], ['FILE_RECOGN_LANGUAGE', 'none'],
+]
+
+/** The devices this can write for. Add one from a notebook the device wrote: `patternFrom`. */
+export const PATTERNS: Record<string, Pattern> = {
+  nomad: {
+    name: 'nomad', version: '20260016', width: 1404, height: 1872, white: 'style_white', cover: false,
+    header: [
+      ['FILE_TYPE', 'NOTE'], ['APPLY_EQUIPMENT', 'N6'], ['FINALOPERATION_PAGE', '1'], ['FINALOPERATION_LAYER', '1'],
+      ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['FILE_ID', ''],
+      ...HEADER_TAIL, ['HORIZONTAL_CHECK', '0'], ['IS_OLD_APPLY_EQUIPMENT', '1'], ['ANTIALIASING_CONVERT', '2'],
+    ],
+    from: 'a notebook written by a Nomad (A6 X2) in December 2026; not yet opened on a device',
+  },
+  manta: {
+    name: 'manta', version: '20260016', width: 1920, height: 2560, white: 'style_white_a5x2', cover: true,
+    header: [
+      ['MODULE_LABEL', 'none'], ['FILE_TYPE', 'NOTE'], ['APPLY_EQUIPMENT', 'N5'], ['FINALOPERATION_PAGE', '1'], ['FINALOPERATION_LAYER', '1'],
+      ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['APP_VERSION', '0'], ['FILE_ID', ''],
+      ...HEADER_TAIL, ['PDFSTYLE', 'none'], ['PDFSTYLEMD5', '0'], ['STYLEUSAGETYPE', '0'], ['HIGHLIGHTINFO', '0'],
+      ['HORIZONTAL_CHECK', '0'], ['IS_OLD_APPLY_EQUIPMENT', '1'], ['ANTIALIASING_CONVERT', '2'],
+    ],
+    from: 'fixtures/line-n5-20260016-ruler-tool.note, written by a Manta (A5 X2); not yet opened on a device',
+  },
+  a6x: {
+    name: 'a6x', version: '20230015', width: 1404, height: 1872, white: 'style_white', cover: true,
+    header: [
+      ['MODULE_LABEL', 'SNFILE_FEATURE'], ['FILE_TYPE', 'NOTE'], ['APPLY_EQUIPMENT', 'A6X'], ['FINALOPERATION_PAGE', '1'], ['FINALOPERATION_LAYER', '1'],
+      ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['APP_VERSION', '0'], ['FILE_ID', ''],
+      ...HEADER_TAIL, ['PDFSTYLE', 'none'], ['PDFSTYLEMD5', '0'], ['STYLEUSAGETYPE', '0'], ['HIGHLIGHTINFO', '0'],
+      ['HORIZONTAL_CHECK', '0'], ['IS_OLD_APPLY_EQUIPMENT', '0'], ['ANTIALIASING_CONVERT', '2'],
+    ],
+    from: 'fixtures/blank-a6x-3.26.40-two-pages.note, written by an A6 X; not yet opened on a device',
+  },
+}
+
+/** The oldest file version with the grey codes this writes. */
+const GREYS_FROM = '20230015'
+
+/**
+ * The pattern of a notebook a device wrote: its version, screen and header. The surest way to
+ * write for a device this has no pattern for, or one whose software has moved on.
+ */
+export function patternFrom(notebook: Uint8Array, name = 'like'): Pattern {
+  const file = parse(notebook)
+  const version = String(file.version)
+  if (version < GREYS_FROM) throw new Error(`a notebook in an older format (${version}) than this can write: make a new one on the device and use that`)
+  const header = Object.entries(file.header).map(([k, v]): [string, string] => [k, [v].flat().at(-1) ?? ''])
+  if (!header.some(([k]) => k === 'FILE_ID')) header.push(['FILE_ID', ''])
+  const whites = file.pages.map((p) => one(p.params.PAGESTYLE)).filter((s) => s?.startsWith('style_white'))
+  return {
+    name, version, width: file.width, height: file.height, header,
+    white: whites[0] ?? (one(file.header.APPLY_EQUIPMENT) === 'N5' ? 'style_white_a5x2' : 'style_white'),
+    cover: Object.keys(file.footer).some((k) => k.startsWith('COVER_')),
+    from: 'a notebook from the device',
+  }
+}
+
+const BLACK = 0x61, CLEAR = 0x62
+
+/**
+ * The code a layer stores for a grey. Paper is see-through, so what is under the layer shows;
+ * black is the pen's black; anything between is one of the fifteen greys the device itself
+ * writes at the edges of its strokes (0x0f, 0x1f ... 0xef), each of which is drawn as its own value.
+ */
+export function greyCode(value: number): number {
+  if (value >= 0xf0) return CLEAR
+  if (value < 0x08) return BLACK
+  return (value & 0xf0) | 0x0f
+}
+
+/** The grey a page shows for each value, once stored: what `greyCode` keeps of it. */
+export function storedGrey(value: number): number {
+  const code = greyCode(value)
+  return code === CLEAR ? 0xff : code === BLACK ? 0 : code
+}
+
+/**
+ * Packs a picture as a layer: runs of one code. A run of up to 128 is (code, length - 1); a run of
+ * 16,384 is (code, 0xff); anything between is two pairs, the first holding the count of 128s with
+ * its top bit set. The same choices the device makes: a blank page packs to the device's own bytes.
+ */
+export function encodeRle(picture: Gray): Uint8Array {
+  const out: number[] = []
+  const { data } = picture
+  for (let i = 0; i < data.length;) {
+    const code = greyCode(data[i])
+    let run = 1
+    while (i + run < data.length && greyCode(data[i + run]) === code) run++
+    i += run
+    for (; run >= 0x4000; run -= 0x4000) out.push(code, 0xff)
+    if (run > 128) out.push(code, 0x80 | (((run - 1) >> 7) - 1), code, (run - 1) & 0x7f)
+    else if (run > 0) out.push(code, run - 1)
+  }
+  return Uint8Array.from(out)
+}
+
+/** Where a page's picture goes. */
+export type Where =
+  /** Under everything, as the page's template: ink goes over it, and the eraser never touches it. */
+  | 'template'
+  /** On the main layer, as if it had been drawn there. */
+  | 'ink'
+  /** On a layer of its own, under the main layer. */
+  | 'layer'
+
+export interface NewPage {
+  /** The picture, the size of the device's screen: dark on white. Leave out for a blank page. */
+  picture?: Gray
+  where?: Where
+}
+
+export interface WriteOptions {
+  pattern: Pattern
+  /** When the notebook is made: its id and its pages' ids start with this. */
+  now?: Date
+  /** Twelve letters and digits, for the end of an id. */
+  random?: () => string
+}
+
+const block = (pairs: [string, string | number][]): Uint8Array => Buffer.from(pairs.map(([k, v]) => `<${k}:${v}>`).join(''), 'utf8')
+
+/** An id as the device makes them: a letter, the time to the microsecond, and twelve letters and digits. */
+function id(letter: string, now: Date, sequence: number, random: () => string): string {
+  const p = (n: number, width = 2): string => String(n).padStart(width, '0')
+  const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
+  return `${letter}${stamp}${p(now.getMilliseconds(), 3)}${p(sequence % 1000, 3)}${random()}`
+}
+
+function letters(): string {
+  const set = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+  return [...randomBytes(12)].map((b) => set[b % set.length]).join('')
+}
+
+/** A page's layers as the device lists them for its layers panel. `own` says the page has a Layer 1. */
+function layerInfo(own: boolean): string {
+  const layer = (layerId: number, name: string, extra: Record<string, boolean>): Record<string, unknown> =>
+    ({ layerId, name, isBackgroundLayer: false, isAllowAdd: false, isCurrentLayer: false, isVisible: true, isDeleted: true, isAllowUp: false, isAllowDown: false, ...extra })
+  return JSON.stringify([
+    layer(3, 'Layer 3', {}), layer(2, 'Layer 2', {}), layer(1, 'Layer 1', own ? { isDeleted: false } : {}),
+    layer(0, 'Main Layer', { isCurrentLayer: true, isDeleted: false }),
+    layer(-1, 'Background Layer', { isBackgroundLayer: true, isAllowAdd: true, isDeleted: false }),
+  ]).replaceAll(':', '#') // a colon ends a key in a record, so the device stores # for it
+}
+
+/** Writes a notebook with these pages, and returns the file. */
+export function writeNotebook(pages: NewPage[], options: WriteOptions): Uint8Array {
+  const { pattern } = options
+  if (!pages.length) throw new Error('a notebook needs at least one page')
+  if (pages.length > 9999) throw new Error('a notebook holds at most 9,999 pages')
+  if (pattern.version < GREYS_FROM) throw new Error(`a file version (${pattern.version}) older than this can write`)
+  const now = options.now ?? new Date()
+  const random = options.random ?? letters
+  const size = pattern.width * pattern.height
+  for (const [i, page] of pages.entries()) {
+    if (page.picture && (page.picture.width !== pattern.width || page.picture.height !== pattern.height)) {
+      throw new Error(`page ${i + 1}'s picture is ${page.picture.width} x ${page.picture.height}, and the ${pattern.name}'s screen is ${pattern.width} x ${pattern.height}`)
+    }
+  }
+
+  const parts: Uint8Array[] = [Buffer.from(`noteSN_FILE_VER_${pattern.version}`, 'latin1')]
+  let length = parts[0].length
+  /** Appends a block (its length, then its bytes) and returns its address. */
+  const add = (bytes: Uint8Array): number => {
+    const address = length
+    const head = Buffer.alloc(4)
+    head.writeUInt32LE(bytes.length)
+    parts.push(head, bytes)
+    length += 4 + bytes.length
+    return address
+  }
+
+  const header = add(block(pattern.header.map(([k, v]): [string, string] =>
+    [k, k === 'FILE_ID' ? id('F', now, 0, random) : k === 'FINALOPERATION_PAGE' || k === 'FINALOPERATION_LAYER' ? '1' : v])))
+
+  // Templates come first, each stored once: plain white, and one for each picture that is a page's template.
+  const blank = encodeRle({ width: pattern.width, height: pattern.height, data: new Uint8Array(size).fill(0xff) })
+  const styles: [name: string, address: number][] = []
+  const style = (name: string, content: Uint8Array): number => {
+    const had = styles.find(([n]) => n === name)
+    if (had) return had[1]
+    const address = add(content)
+    styles.push([name, address])
+    return address
+  }
+  const templates = pages.map((page): [name: string, address: number] => {
+    if (!page.picture || (page.where ?? 'template') !== 'template') return [pattern.white, style(pattern.white, blank)]
+    const content = encodeRle(page.picture)
+    // Not `user_`: that prefix says the template is stored as a PNG. The name only has to be this picture's own.
+    const name = `style_freehand_${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
+    return [name, style(name, content)]
+  })
+
+  const layerRecord = (name: string, bitmap: number): Uint8Array =>
+    block([['LAYERTYPE', 'NOTE'], ['LAYERPROTOCOL', 'RATTA_RLE'], ['LAYERNAME', name], ['LAYERPATH', 0], ['LAYERBITMAP', bitmap], ['LAYERVECTORGRAPH', 0], ['LAYERRECOGN', 0]])
+
+  const pageAddresses = pages.map((page, i) => {
+    const where = page.where ?? 'template'
+    const picture = page.picture ? encodeRle(page.picture) : undefined
+    const main = add(layerRecord('MAINLAYER', add(picture && where === 'ink' ? picture : blank)))
+    const layer1 = picture && where === 'layer' ? add(layerRecord('LAYER1', add(picture))) : 0
+    const background = add(layerRecord('BGLAYER', templates[i][1]))
+    return add(block([
+      ['PAGESTYLE', templates[i][0]], ['PAGESTYLEMD5', 0], ['LAYERINFO', layerInfo(layer1 !== 0)],
+      ['LAYERSEQ', layer1 ? 'MAINLAYER,LAYER1,BGLAYER' : 'MAINLAYER,BGLAYER'],
+      ['MAINLAYER', main], ['LAYER1', layer1], ['LAYER2', 0], ['LAYER3', 0], ['BGLAYER', background],
+      ['TOTALPATH', 0], ['THUMBNAILTYPE', 0], ['RECOGNSTATUS', 0], ['RECOGNTEXT', 0], ['RECOGNFILE', 0],
+      ['PAGEID', id('P', now, i + 1, random)], ['RECOGNTYPE', 0], ['RECOGNFILESTATUS', 0], ['RECOGNLANGUAGE', 'none'],
+      ['EXTERNALLINKINFO', 0], ['IDTABLE', 0], ['ORIENTATION', 1000], ['PAGETEXTBOX', 0], ['DISABLE', 'none'],
+    ]))
+  })
+
+  const footer = add(block([
+    ...pageAddresses.map((address, i): [string, number] => [`PAGE${i + 1}`, address]),
+    ...(pattern.cover ? [['COVER_0', 0] as [string, number]] : []),
+    ['DIRTY', 0], ['FILE_FEATURE', header],
+    ...styles.map(([name, address]): [string, number] => [`STYLE_${name}`, address]),
+  ]))
+  const end = Buffer.alloc(8)
+  end.write('tail', 'latin1')
+  end.writeUInt32LE(footer, 4)
+  const file = Buffer.concat([...parts, end])
+  parse(file) // what was written reads back: a mistake here is a mistake in this code, not in what was asked
+  return file
+}

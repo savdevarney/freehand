@@ -5,7 +5,8 @@ Copyright (c) 2020 jya, licensed under the Apache License, Version 2.0 (`LICENSE
 file). They are a TypeScript rewrite of the parts Freehand uses: the file's layout, the run-length
 decoder with its colour codes, how a page's layers are laid over each other, how the device's
 handwriting recognition is read, where headings, keywords and links are recorded, and reading a
-file newer than it knows the same way as the newest it does (supernotelib's "loose" policy). Freehand read Supernote files with supernotelib itself before
+file newer than it knows the same way as the newest it does (supernotelib's "loose" policy).
+`write.ts` lays a new notebook out the way supernotelib's `reconstruct` lays one out again. Freehand read Supernote files with supernotelib itself before
 this reader, and the reader is checked against its output.
 
 The sample notebooks in `fixtures/` come from

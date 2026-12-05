@@ -40,7 +40,7 @@ What the `.json` holds, beside the page's number, id and date:
 
 **A renamed notebook** keeps its state, pages read and all: the scan says `<old> is now <new>`. Its state file keeps its first name, so notes that point at it still do. A copy of a notebook starts new.
 
-**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `node skills/read/inspect-file.ts <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
+**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `node src/devices/supernote/cli.ts inspect <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
 
 ## 2. Parse: transcribe each page
 

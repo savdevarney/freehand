@@ -54,8 +54,7 @@ A device is a handful of facts, spread over a few files today:
      for devices that have it, and empty otherwise: the notebook's own id (how a renamed notebook
      is known again), the ink without the page's template, its layers, where the writer's
      headings and keywords are, and the links they made;
-   - the marks on a PDF: for each marked page, its number and a picture of the ink;
-   - `inspect`: a file's structure for a bug report, with nothing a page says.
+   - the marks on a PDF: for each marked page, its number and a picture of the ink.
 
    A reader is handed `warn`, for anything a person should know that didn't stop the reading
    (the Supernote's reads a file newer than it knows the same way, and says so).

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { encodePng, gray, isBlank, type Gray } from '../../ink/raster.ts'
 import { encodeRle, sampleFile } from './fixtures/sample.ts'
-import { decodeRle, supernote } from './notebook.ts'
+import { decodeRle, inspect, supernote } from './notebook.ts'
 
 const fixture = (name: string): Uint8Array => readFileSync(join(import.meta.dirname, 'fixtures', name))
 const pixels = (picture: Gray): string => createHash('sha256').update(picture.data).digest('hex').slice(0, 16)
@@ -206,7 +206,7 @@ test('inspect shows how a file is stored and nothing a page says', () => {
     keywords: [{ page: 1, text: 'privatekeyword', rect: '1,2,3,4' }],
     links: [{ page: 1, type: 4, target: 'https://private.example' }],
   })
-  const report = supernote.inspect(file) as { version: number; screen: number[]; pages: { layers: { key: string; bytes: number }[]; keywords: number; links: number; readable: unknown; recognition_bytes: number; has_id: boolean }[] }
+  const report = inspect(file) as { version: number; screen: number[]; pages: { layers: { key: string; bytes: number }[]; keywords: number; links: number; readable: unknown; recognition_bytes: number; has_id: boolean }[] }
   assert.equal(report.version, 20230015)
   assert.deepEqual(report.screen, [1404, 1872])
   assert.deepEqual([report.pages[0].keywords, report.pages[0].links, report.pages[0].readable, report.pages[0].has_id], [1, 1, true, true])
@@ -215,8 +215,8 @@ test('inspect shows how a file is stored and nothing a page says', () => {
   const text = JSON.stringify(report)
   for (const secret of ['Fsecretid', 'secretpage', 'private']) assert.ok(!text.includes(secret), `${secret} is not in the report`)
   // A page that can't be drawn says why, and the rest of the report is still there.
-  const broken = supernote.inspect(sampleFile({ pages: [{ layers: [{ name: 'MAINLAYER', content: Uint8Array.from([0x61, 0x05]) }], params: { LAYERINFO: JSON.stringify([{ layerId: 0, isVisible: true }]).replaceAll(':', '#') } }] })) as { pages: { readable: unknown }[] }
+  const broken = inspect(sampleFile({ pages: [{ layers: [{ name: 'MAINLAYER', content: Uint8Array.from([0x61, 0x05]) }], params: { LAYERINFO: JSON.stringify([{ layerId: 0, isVisible: true }]).replaceAll(':', '#') } }] })) as { pages: { readable: unknown }[] }
   assert.match(String(broken.pages[0].readable), /6 pixels where/)
-  const real = JSON.stringify(supernote.inspect(fixture('test-a5x-20220011-old-pen-ids.note')))
+  const real = JSON.stringify(inspect(fixture('test-a5x-20220011-old-pen-ids.note')))
   assert.ok(!real.includes('dummy') && !real.includes('Different'), 'a real file\'s keywords are not in its report')
 })

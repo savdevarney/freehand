@@ -24,7 +24,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 | [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
 | [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink |
-| [`inspect`](#inspect) | how a notebook or marks file is stored, for a bug report: nothing a page says |
+| [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), or make a notebook with your images in it (note) |
 | [`init`](#init) | start local: write the config for watch, and send a test page |
 | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
@@ -284,27 +284,43 @@ the e-ink device's own handwriting recognition of the ink, when it has any: a hi
 the box is ticked.
 ```
 
-## inspect
+## supernote
 
-`freehand inspect` — how a notebook or marks file is stored, for a bug report: nothing a page says.
+`freehand supernote` — Supernote files: see how one is stored (inspect), or make a notebook with your images in it (note).
 
-- **Runs:** [`skills/read/inspect-file.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/inspect-file.ts)
+- **Runs:** [`src/devices/supernote/cli.ts`](https://github.com/savdevarney/freehand/blob/main/src/devices/supernote/cli.ts)
 
 The script's own notes:
 
 ```text
-Show how a notebook (.note) or a marks file (.mark) is stored, for a bug report.
+Supernote files: see how one is stored, or make a notebook with your images in it.
 
-  node skills/read/inspect-file.ts <file.note | file.pdf.mark>
+  node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
+  node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
+                                         [--as template|ink|layer] [--place top|middle|fill]
 
-Prints JSON: the file's version and the e-ink device it was made on, and for each page how it is
-stored: its template, its layers and how big each is, whether it has handwriting recognition,
-and how many keywords, headings and links it has. It holds nothing a page says: no ink, no
-recognised text, no keyword, no link target, and no id of the notebook or its pages. So when
-Freehand can't read a file, or draws a page wrong, this is safe to paste into an issue.
-
+`inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
+how it is stored: its template, its layers and how big each is, whether it has handwriting
+recognition, and how many keywords, headings and links it has. It holds nothing a page says: no
+ink, no recognised text, no keyword, no link target, and no id of the notebook or its pages. So
+when Freehand can't read a file, or draws a page wrong, this is safe to paste into an issue.
 `readable` is true for a page Freehand can draw, or the reason it can't. A file from a newer
-e-ink device version than this Freehand knows has `read_as`: the version it was read as.
+device version than this Freehand knows has `read_as`: the version it was read as.
+
+`note` makes a new notebook with one page for each image (PNG, JPEG, WebP, GIF or SVG), to write
+on with the pen. Put the file in the Supernote's Note folder and sync. Experimental: Ratta doesn't
+publish the format, so a new device or a device update can need a new pattern. It only ever makes
+a new file, and never changes a notebook the device wrote.
+
+  --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
+            pattern from a notebook your own device wrote instead: the surest match.
+  --as      where the image goes. `template` (default): under everything, as the page's template,
+            so the eraser never touches it. `ink`: on the main layer, as if drawn there.
+            `layer`: on a layer of its own, under the main layer.
+  --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
+            `fill`: over the whole page.
+
+It prints the notebook's path, and each page's image and where it went.
 ```
 
 ## init
