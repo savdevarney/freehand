@@ -174,4 +174,11 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   await assert.rejects(add([join(folder, 'words.txt'), '--to', notebook, '--backups', backups]), /words\.txt: /)
   assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 4, 'a mistake changes nothing')
   assert.deepEqual(readdirSync(backups), ['My notes 20261205-093015.note'], 'and keeps no copy')
+
+  // A second add in the same second keeps both copies: the first is never written over.
+  const again = await add([image, '--to', notebook, '--backups', backups], NOW)
+  assert.equal(again.backup, join(backups, 'My notes 20261205-093015 (2).note'))
+  assert.ok(readFileSync(backup).equals(Buffer.from(real)), 'the first copy is still the notebook as it was')
+  assert.equal(supernote.notebook(readFileSync(again.backup as string)).pages.length, 4)
+  assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 5)
 })

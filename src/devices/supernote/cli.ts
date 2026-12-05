@@ -144,8 +144,13 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
     const p = (n: number): string => String(n).padStart(2, '0')
     const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
     mkdirSync(folder, { recursive: true })
-    report.backup = join(folder, `${basename(values.to, '.note')} ${stamp}.note`)
-    writeFileSync(report.backup, before, { flag: 'wx' })
+    // A copy is never written over: a second add in the same second gets a name of its own.
+    for (let n = 1; !report.backup; n++) {
+      const name = join(folder, `${basename(values.to, '.note')} ${stamp}${n > 1 ? ` (${n})` : ''}.note`)
+      try { writeFileSync(name, before, { flag: 'wx' }); report.backup = name } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n >= 100) throw e
+      }
+    }
     const is = statSync(values.to)
     if (is.mtimeMs !== was.mtimeMs || is.size !== was.size) throw new Asked(`${basename(values.to)} changed while this was working, so nothing was added. Sync, and try again`)
     writeFileSync(values.to, result.file) // over the same file, so a drive keeps its history of it
