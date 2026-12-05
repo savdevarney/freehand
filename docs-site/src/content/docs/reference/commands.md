@@ -319,8 +319,8 @@ a new file, and never changes a notebook the device wrote.
   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
             pattern from a notebook your own device wrote instead: the surest match.
   --as      where the image goes. `template` (default): under everything, as the page's template,
-            so the eraser never touches it. `ink`: on the main layer, as if drawn there.
-            `layer`: on a layer of its own, under the main layer.
+            so the eraser never touches it. `ink`: on the main layer, with your ink.
+            `layer`: on a layer of its own, under the main layer, to hide when you like.
   --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
             `fill`: over the whole page.
 

@@ -155,11 +155,11 @@ A web page is markdown with one step in front: clip it, then render the markdown
 When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image, or adds each image as a new page of a notebook they already have (below).
 
 1. **Make it:** `node src/devices/supernote/cli.ts note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
-   - `--as template` (the default) puts the image under everything, so the eraser never touches it. `--as ink` puts it on the main layer, as if drawn there. `--as layer` gives it a layer of its own under the main one.
+   - `--as template` (the default) puts the image under everything, so the eraser never touches it. `--as ink` puts it on the main layer, with their ink (on a Nomad the eraser leaves it alone there too). `--as layer` gives it a layer of its own under the main one, which they can hide from the layers panel.
    - `--place top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
    - For a device with no pattern, or after a device update: `--like <a notebook that device wrote>`.
 2. **Place it** in the device's notebooks folder (on a Supernote, `Note`): upload it with the Drive connector, or on a computer that syncs the drive, write it straight there with `--out`.
-3. **Tell the person** to sync, and that this is new: if the notebook doesn't open or looks wrong, ask for what they see and the output of `node src/devices/supernote/cli.ts inspect` on a notebook their device made.
+3. **Tell the person** to sync, and that this is new (a Nomad opens these; other models haven't been tried): if the notebook doesn't open or looks wrong, ask for what they see and the output of `node src/devices/supernote/cli.ts inspect` on a notebook their device made.
 
 No record is kept and nothing comes back by itself: once they've written in it, it is a notebook like any other, and `freehand-read` reads it.
 

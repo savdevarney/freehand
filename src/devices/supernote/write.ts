@@ -48,7 +48,7 @@ export const PATTERNS: Record<string, Pattern> = {
       ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['FILE_ID', ''],
       ...HEADER_TAIL, ['HORIZONTAL_CHECK', '0'], ['IS_OLD_APPLY_EQUIPMENT', '1'], ['ANTIALIASING_CONVERT', '2'],
     ],
-    from: 'a notebook written by a Nomad (A6 X2) in December 2026; not yet opened on a device',
+    from: 'a notebook written by a Nomad (A6 X2) in December 2026; a Nomad opened a notebook made from it on 2026-12-05 (README: what a device has shown)',
   },
   manta: {
     name: 'manta', version: '20260016', width: 1920, height: 2560, white: 'style_white_a5x2', cover: true,

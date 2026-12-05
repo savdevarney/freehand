@@ -43,9 +43,14 @@ is newer, and a written file only counts as right once a device has opened it:
 - **Known:** a blank page packs to the very bytes devices write for one. A written notebook has
   the same keys in the same order as a device's own, reads back to the same pictures here, and is
   read by supernotelib 0.7.3 to the same pictures, pixel for pixel.
-- **Not known until a device opens one:** whether the device accepts a template it has no name
-  for (`--as template`), how the eraser and lasso treat a picture on the main layer (`--as ink`),
-  and whether its layers panel is happy with a made Layer 1 (`--as layer`).
+- **What a device has shown:** a Nomad (A6 X2) opened a notebook made from the `nomad` pattern on
+  2026-12-05, with a photo and a diagram on its pages each way and a blank page. Every picture
+  showed. `--as template`: the device took a template it has no name for. `--as ink`: the eraser
+  does not take the picture off the main layer. `--as layer`: the layers panel shows the picture's
+  layer and can hide it. The blank page writes like any other.
+- **Not known yet:** what the lasso does to a picture on the main layer, whether the pictures are
+  still there after the device saves the notebook and syncs it back, and anything at all on a
+  Manta or an A6 X.
 
 Each pattern in `write.ts` says which real file it was taken from and whether a device has opened
 what it makes. When one has, say so there. `--like <a notebook from the device>` takes the pattern

@@ -8,7 +8,7 @@ sidebar:
 A PDF is for marking up. Sometimes you want the image in a **notebook** instead: a diagram to annotate, a photo to trace, a screenshot to think beside, with everything a notebook gives you (layers, headings, keywords, links). Freehand makes a new notebook with one page for each image, or adds the image as a new page of a notebook you already have.
 
 :::caution[Experimental]
-Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. Making a **new** notebook never touches the ones your device wrote. [Adding a page](#add-it-to-a-notebook-you-already-have) to one of those is newer still: read its cautions first.
+Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. So far a Nomad has opened them; a Manta and an A6 X haven't been tried. Making a **new** notebook never touches the ones your device wrote. [Adding a page](#add-it-to-a-notebook-you-already-have) to one of those is newer still: read its cautions first.
 :::
 
 ## Make the notebook
@@ -44,8 +44,8 @@ freehand supernote note diagram.png --out "Sketches.note" --like "<your drive>/S
 **In the page's layers**, with `--as`:
 
 - `template` (the default): under everything, as the page's template. Your ink goes over it and the eraser never touches it.
-- `ink`: on the main layer, as if you had drawn it.
-- `layer`: on a layer of its own, under the main layer.
+- `ink`: on the main layer, with your ink. On a Nomad the eraser leaves the picture alone here too.
+- `layer`: on a layer of its own, under the main layer. You can hide it from the layers panel.
 
 ## Get it onto the device
 
