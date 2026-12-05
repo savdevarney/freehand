@@ -1,0 +1,3 @@
+# One short link for the Supernote plugin that never goes stale on the page: it points at the
+# current Ask Agent release. tools/site-links.test.ts fails until it matches ask-agent/PluginConfig.json.
+/ask-agent.snplg https://github.com/savdevarney/freehand/releases/download/ask-agent-v0.9.10/AskAgent.snplg 302
