@@ -15,7 +15,6 @@ You need:
 
 - **A Supernote** that syncs to Google Drive, and **Google Drive for desktop** on this computer, so the device's folders appear on disk. Right now Freehand reads pages and marks only from a Supernote.
 - **Node 22.18 or later.** Check with `node --version`.
-- **[uv](https://docs.astral.sh/uv/).** It runs the small Python programs that read Supernote files, and installs what they need the first time. Check with `uv --version`.
 
 Sync your Supernote once before you begin, so its `Supernote` folder is in Drive.
 
@@ -118,7 +117,7 @@ Now read the marks:
 freehand marks "<your drive>/Supernote/Document/proofs/My first proof - proof 1.pdf" --done-page 2 --out ~/proof-marks
 ```
 
-The first time, uv installs what it needs, which takes a moment. Then `marks` prints a summary as JSON, with one entry for each page you marked, and draws a picture of each one:
+`marks` prints a summary as JSON, with one entry for each page you marked, and draws a picture of each one:
 
 ```text
 ~/proof-marks/page-1.png

@@ -12,7 +12,7 @@ export const BUILT = import.meta.url.endsWith('.js')
 /** The package's root, where package.json is. */
 export const ROOT = join(here, BUILT ? '../..' : '..')
 
-/** A file that ships as it is (Python, YAML, the .ts sources), by its path in the repo. */
+/** A file that ships as it is (YAML, the .ts sources), by its path in the repo. */
 export function source(path: string): string {
   return join(ROOT, path)
 }

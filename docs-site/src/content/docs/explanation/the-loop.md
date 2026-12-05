@@ -36,7 +36,7 @@ A few things can only happen inside your Google account, in the freehand script,
 - **The Freehand panel in Docs.**
 - **Anything that has to happen with every computer off.** The script's every-minute trigger is the one part of Freehand that's always on, and it costs nothing.
 
-Everything else runs anywhere Node does: rendering markdown, clipping articles, reading notebooks and marks, and deciding what to send. Python is a detail, used only where it earns its place. Reading Supernote files uses supernotelib, a Python library whose maintainers follow the device's format changes, and the commands that need it print JSON, so nothing that calls them knows what language they are.
+Everything else runs anywhere Node does: rendering markdown, clipping articles, reading notebooks and marks, and deciding what to send. Reading a device's files is one small reader per device, behind an interface the rest of Freehand shares. The Supernote's reader follows supernotelib, the library the community keeps up with the device's format, and is checked against it page for page.
 
 ## Two watchers, one set of rules
 

@@ -18,7 +18,7 @@ npm ci && npm run check
 git switch -c adapt/<what-changes>
 ```
 
-**Stay easy to update.** Put new behaviour in new files (`skills/read/read-pages-remarkable.py`, `skills/convert/notion.md`) and choose between them by a setting, rather than rewriting shared files. A fork that adds files can still `git pull upstream main` without conflicts.
+**Stay easy to update.** Put new behaviour in new files (`src/devices/remarkable/`, `skills/convert/notion.md`) and choose between them by a setting, rather than rewriting shared files. A fork that adds files can still `git pull upstream main` without conflicts.
 
 ## 2. Find the seam
 
@@ -27,8 +27,8 @@ git switch -c adapt/<what-changes>
 | **The page** (another e-ink device's screen, margins, line spacing) | `PAGE` in `src/core.ts`; then `npm run build` so the Apps Script gets it too | Both renderers read it, so Docs and markdown stay alike. Measure the e-ink device's screen in inches; keep a wide margin for notes |
 | **The words on the pages** (the footer, the Done page) | `src/core.ts` | The footer must still name the source, round and version |
 | **Which synced files wake the AI** | `wantedFile` in `src/watch.ts` (both watchers use it) | Add the new device's file types. Keep the quiet wait, so a sync still uploading isn't caught half-done |
-| **Reading marks on a PDF** from another device | a new reader beside `skills/apply/read-marks.py` | It must print the same JSON: pages with `picture`, `page_text`, `marked`, `handwriting`. Many e-ink devices can export an annotated PDF, which only needs the picture of each page |
-| **Reading notebook pages** from another device | a new reader beside `skills/read/read-pages.py` | Keep its state format and statuses, and keep the rule that state holds nothing the pages say |
+| **Reading marks on a PDF** from another device | a new reader in `src/devices/<device>/`, beside `src/devices/supernote/` | It gives each marked page's ink as a picture (`Reader.marks` in `src/devices/device.ts`); `skills/apply/read-marks.ts` then prints the same JSON for every device: pages with `picture`, `page_text`, `marked`, `handwriting`. Many e-ink devices can export an annotated PDF, which only needs the picture of each page |
+| **Reading notebook pages** from another device | the same reader's `Reader.notebook` | It gives each page's picture, id and a fingerprint of its ink; the page tracker (`src/ink/pages.ts`) keeps the state format and statuses, and the rule that state holds nothing the pages say |
 | **Where notes go** (Obsidian, Notion, a Google Doc, a folder) | `pages.notes` in settings, and step 3 of `skills/read/SKILL.md` | Describe how their system files a note, a todo and a link |
 | **What their marks mean** (hashtags, colours, a symbol for "idea") | a section of their own in `skills/apply/marks.md` | Add to the table; don't change the general meanings |
 | **Another source of documents** (Notion, Word, a CMS) | a new route in `skills/convert/SKILL.md`, ending in markdown or a Doc | Then freehand-send takes it from there |

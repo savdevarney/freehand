@@ -12,7 +12,7 @@ How to read the marks themselves: `marks.md`, beside this file. What the connect
 ## What you need
 
 - The **Google Drive connector**, signed in as the account that runs the freehand script (records, PDFs, marks).
-- **Python 3.10+** with `pip install -r skills/apply/requirements.txt` (supernotelib, PyMuPDF, Pillow), for `read-marks.py`. This is the one Python tool in Freehand, because the only maintained parser for Supernote files is a Python library.
+- **Node 22.18+** and Freehand's packages (`npm ci` in a clone, or the `freehand` command installed), for `read-marks.ts`.
 - To apply to a Doc, the **Google Docs connector**. To apply to a repo, push access to it.
 
 ## 1. Find proofs that are ready
@@ -24,7 +24,7 @@ How to read the marks themselves: `marks.md`, beside this file. What the connect
 ## 2. Read the marks
 
 ```sh
-python3 skills/apply/read-marks.py "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
+node skills/apply/read-marks.ts "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
 ```
 
 It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the e-ink device's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
@@ -75,7 +75,7 @@ The record's `source.kind` says where:
 
 ## A reading copy
 
-Marks on a copy (records with `mode: copy`, or a PDF in a copies or articles folder) are notes, never edits. Read them the same way, with `read-marks.py` and no `--done-page`. Then give the person what they marked: the passages they underlined or highlighted (quoted only as far as they marked them), their margin notes in their words, and where each one sits. Put them where they keep notes, or in your reply if you don't know. A copy has no Done box and is never closed.
+Marks on a copy (records with `mode: copy`, or a PDF in a copies or articles folder) are notes, never edits. Read them the same way, with `read-marks.ts` and no `--done-page`. Then give the person what they marked: the passages they underlined or highlighted (quoted only as far as they marked them), their margin notes in their words, and where each one sits. Put them where they keep notes, or in your reply if you don't know. A copy has no Done box and is never closed.
 
 ## Rules
 

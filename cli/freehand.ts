@@ -2,38 +2,35 @@
 /**
  * freehand: one command for every piece that runs on your computer or in CI. Each subcommand is
  * one of Freehand's existing scripts, run as it is, with your arguments passed straight through,
- * so `freehand marks proof.pdf --out x` is exactly `python3 skills/apply/read-marks.py proof.pdf --out x`.
+ * so `freehand marks proof.pdf --out x` is exactly `node skills/apply/read-marks.ts proof.pdf --out x`.
  * The scripts keep their own usage notes; `freehand <command> --help` shows them, or run it bare.
  *
  *   freehand                     list the commands
  *   freehand <command> [args]    run one
  *
- * Python is a detail: three commands read Supernote files with supernotelib, a Python library. With
- * uv installed (docs.astral.sh/uv), they just run: each script names its own dependencies and uv
- * installs them on first use. Without uv, they run with python3 and need its requirements installed
- * with pip. FREEHAND_PYTHON picks another python (a virtualenv's, say), and wins over uv.
+ * Every command runs on Node alone: installing Freehand is all a command needs.
  */
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
 import { readFileSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runnable, source } from '../src/where.ts'
 
-interface Command { runtime: 'node' | 'python'; script: string; about: string }
+interface Command { script: string; about: string }
 
 /** Every command, in the order a person meets them: send, read back, then setup. */
 export const COMMANDS: Record<string, Command> = {
-  render: { runtime: 'node', script: 'skills/send/render.ts', about: 'a markdown file to a PDF for the e-ink device, with its record' },
-  clip: { runtime: 'node', script: 'skills/send/clip.ts', about: 'a web article to clean markdown, ready for render' },
-  paper: { runtime: 'node', script: 'skills/send/send-to-paper.ts', about: "this repo's paper.yml: what is due (--plan), or render it (--out)" },
-  watch: { runtime: 'node', script: 'cli/watch.ts', about: 'watch the synced folders on this computer, and run a command when pages arrive' },
-  fetch: { runtime: 'python', script: 'skills/read/fetch-notebooks.py', about: 'download the notebooks that changed in Google Drive' },
-  pages: { runtime: 'python', script: 'skills/read/read-pages.py', about: "notebook pages: what's new, changed and left to read, drawn for your AI" },
-  marks: { runtime: 'python', script: 'skills/apply/read-marks.py', about: 'the marks on a PDF, each marked page drawn with its ink' },
-  init: { runtime: 'node', script: 'cli/init.ts', about: 'start local: write the config for watch, and send a test page' },
-  'add-repo': { runtime: 'node', script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
-  'check-settings': { runtime: 'node', script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },
+  render: { script: 'skills/send/render.ts', about: 'a markdown file to a PDF for the e-ink device, with its record' },
+  clip: { script: 'skills/send/clip.ts', about: 'a web article to clean markdown, ready for render' },
+  paper: { script: 'skills/send/send-to-paper.ts', about: "this repo's paper.yml: what is due (--plan), or render it (--out)" },
+  watch: { script: 'cli/watch.ts', about: 'watch the synced folders on this computer, and run a command when pages arrive' },
+  fetch: { script: 'skills/read/fetch-notebooks.ts', about: 'download the notebooks that changed in Google Drive' },
+  pages: { script: 'skills/read/read-pages.ts', about: "notebook pages: what's new, changed and left to read, drawn for your AI" },
+  marks: { script: 'skills/apply/read-marks.ts', about: 'the marks on a PDF, each marked page drawn with its ink' },
+  init: { script: 'cli/init.ts', about: 'start local: write the config for watch, and send a test page' },
+  'add-repo': { script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
+  'check-settings': { script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },
 }
 
 export function usage(): string {
@@ -41,18 +38,9 @@ export function usage(): string {
   return ['usage: freehand <command> [args]', '', ...Object.entries(COMMANDS).map(([name, c]) => `  ${name.padEnd(width)}  ${c.about}`)].join('\n')
 }
 
-/** Whether uv is on the path. */
-export function hasUv(): boolean {
-  try { execFileSync('uv', ['--version'], { stdio: 'ignore' }); return true } catch { return false }
-}
-
 /** The program and arguments a command runs as. */
-export function invocation(name: string, args: readonly string[], uv = hasUv()): [string, string[]] {
-  const c = COMMANDS[name]
-  if (c.runtime === 'node') return [process.execPath, [runnable(c.script), ...args]]
-  const script = source(c.script)
-  if (process.env.FREEHAND_PYTHON) return [process.env.FREEHAND_PYTHON, [script, ...args]]
-  return uv ? ['uv', ['run', '--quiet', '--script', script, ...args]] : ['python3', [script, ...args]]
+export function invocation(name: string, args: readonly string[]): [string, string[]] {
+  return [process.execPath, [runnable(COMMANDS[name].script), ...args]]
 }
 
 /**

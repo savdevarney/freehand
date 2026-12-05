@@ -10,7 +10,6 @@ When you tick the **Done** box on a proof's last page and sync, your AI can appl
 ## Before you start
 
 - Your AI agent has Freehand's skills. From a clone of Freehand, `npm run skills:link` links them into Claude Code (`~/.claude/skills`). For another agent, run `node tools/link-skills.ts --to <its skills folder>`.
-- You have `uv`, or Python 3.10 or later with `pip install -r skills/apply/requirements.txt`, so `freehand marks` can read the Supernote's ink.
 - You have a proof on your device that you've marked, with the Done box ticked, and synced.
 
 ## Apply it

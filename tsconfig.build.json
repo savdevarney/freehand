@@ -10,5 +10,5 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["src", "cli", "skills"],
-  "exclude": ["**/*.test.ts", "skills/google-doc-images"]
+  "exclude": ["**/*.test.ts", "**/fixtures", "skills/google-doc-images"]
 }

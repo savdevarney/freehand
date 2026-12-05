@@ -84,12 +84,12 @@ jobs:
           token: ${{ secrets.FREEHAND_TOKEN || github.token }}
           path: .freehand
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: "3.12"
+          node-version: "24"
 
       - name: Install
-        run: pip install -r .freehand/skills/read/requirements.txt -r .freehand/skills/read/requirements-fetch.txt
+        run: (cd .freehand && npm ci --omit=dev --silent)
 
       - name: Sign in to Google (keyless)
         if: inputs.gcp-workload-identity-provider != ''
@@ -106,13 +106,13 @@ jobs:
           FOLDER: ${{ inputs.notebooks-folder-id }}
           EXCLUDE: ${{ inputs.exclude }}
         run: |
-          python3 .freehand/skills/read/fetch-notebooks.py --folder "$FOLDER" --state "$STATE" \
+          node .freehand/skills/read/fetch-notebooks.ts --folder "$FOLDER" --state "$STATE" \
             --out "$RUNNER_TEMP/notebooks" --exclude "$EXCLUDE" \
             ${{ inputs.all && '--all' || '' }} > "$RUNNER_TEMP/downloaded.txt"
           if [ -s "$RUNNER_TEMP/downloaded.txt" ]; then
-            xargs -d '\n' python3 .freehand/skills/read/read-pages.py --state "$STATE" scan --out "$RUNNER_TEMP/pages" \
+            xargs -d '\n' node .freehand/skills/read/read-pages.ts --state "$STATE" scan --out "$RUNNER_TEMP/pages" \
               < "$RUNNER_TEMP/downloaded.txt" > "$RUNNER_TEMP/scan.json"
-            python3 .freehand/skills/read/read-pages.py --state "$STATE" status
+            node .freehand/skills/read/read-pages.ts --state "$STATE" status
           fi
 
       # Optional: Claude reads the waiting pages. A failure here never loses the scan: the state is
@@ -124,11 +124,11 @@ jobs:
           npm install -g @anthropic-ai/claude-code
           claude -p "Follow the freehand-read skill in .freehand/skills/read/SKILL.md. The scan already ran: \
           $RUNNER_TEMP/scan.json lists the waiting pages and their pictures. The state folder is $STATE \
-          (run .freehand/skills/read/read-pages.py with --state $STATE to set statuses). Notes go in $NOTES: \
+          (run node .freehand/skills/read/read-pages.ts with --state $STATE to set statuses). Notes go in $NOTES: \
           transcribe each waiting page there, then file what is obvious and list the rest as questions \
           in $NOTES/inbox.md. Change nothing outside $STATE and $NOTES." \
             --permission-mode acceptEdits \
-            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(python3 .freehand/skills/read/read-pages.py:*)"
+            --allowedTools "Read,Write,Edit,Glob,Grep,Bash(node .freehand/skills/read/read-pages.ts:*)"
 
       - name: Commit
         if: steps.fetch.outputs.changed == 'true'

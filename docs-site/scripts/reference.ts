@@ -30,36 +30,25 @@ const cell = (text: string): string => text.replace(/\s*\n\s*/g, ' ').replace(/\
 // ---------------------------------------------------------------------------------------------
 // What a command's own file says about itself
 
-/** The first block comment of a TypeScript script, or the docstring of a Python one, with its margin removed. */
+/** The first block comment of a script, with its margin removed. */
 export function headerNotes(source: string): string {
-  const python = /^"""([\s\S]*?)"""/m.exec(source)
-  if (python) return python[1].trim().replace(/^\s*\n/, '')
   const block = /\/\*\*([\s\S]*?)\*\//.exec(source)
   if (!block) return ''
   return block[1].split('\n').map((line) => line.replace(/^\s*\* ?/, '')).join('\n').trim()
 }
 
-/** The packages a Python script asks uv to install, from its `# /// script` block. */
-export function pythonNeeds(source: string): string[] {
-  const block = /^# \/\/\/ script\n([\s\S]*?)^# \/\/\//m.exec(source)?.[1] ?? ''
-  const list = /dependencies\s*=\s*\[([^\]]*)\]/.exec(block.replace(/^# ?/gm, ''))?.[1] ?? ''
-  return [...list.matchAll(/"([^"]+)"/g)].map((m) => m[1])
-}
-
 export function commandsPage(): string {
   const names = Object.keys(COMMANDS)
-  const rows = names.map((n) => `| [\`${n}\`](#${n}) | ${cell(COMMANDS[n].about)} | ${COMMANDS[n].runtime === 'node' ? 'Node' : 'Python'} |`)
+  const rows = names.map((n) => `| [\`${n}\`](#${n}) | ${cell(COMMANDS[n].about)} |`)
   const sections = names.map((name) => {
     const c = COMMANDS[name]
     const source = readFileSync(join(ROOT, c.script), 'utf8')
-    const needs = c.runtime === 'python' ? pythonNeeds(source) : []
     return [
       `## ${name}`,
       '',
       `\`freehand ${name}\` — ${c.about}.`,
       '',
-      `- **Runs:** ${c.runtime === 'node' ? 'Node' : 'Python, through uv (or `python3`, or `FREEHAND_PYTHON`)'}: [\`${c.script}\`](${REPO}/blob/main/${c.script})`,
-      ...(needs.length ? [`- **Python packages:** ${needs.map((n) => `\`${n}\``).join(', ')}, installed by uv on first use`] : []),
+      `- **Runs:** [\`${c.script}\`](${REPO}/blob/main/${c.script})`,
       '',
       'The script\'s own notes:',
       '',
@@ -77,7 +66,7 @@ export function commandsPage(): string {
     '',
     banner('COMMANDS in cli/freehand.ts and each command\'s header notes'),
     '',
-    'One `freehand` command fronts every piece that runs on your computer or in CI. Each subcommand runs one script as it is and passes your arguments straight through, so `freehand marks proof.pdf --out x` is exactly `python3 skills/apply/read-marks.py proof.pdf --out x`.',
+    'One `freehand` command fronts every piece that runs on your computer or in CI. Each subcommand runs one script as it is and passes your arguments straight through, so `freehand marks proof.pdf --out x` is exactly `node skills/apply/read-marks.ts proof.pdf --out x`.',
     '',
     '```text',
     'freehand                     list the commands',
@@ -85,10 +74,10 @@ export function commandsPage(): string {
     'freehand --version           print the version',
     '```',
     '',
-    'Python is a detail. The three commands that read Supernote files (`fetch`, `pages`, `marks`) use supernotelib, a Python library. With [uv](https://docs.astral.sh/uv/) installed they just run: each script names its own packages and uv installs them the first time. Without uv they run with `python3` and need the requirements files installed with pip. `FREEHAND_PYTHON` picks another Python (a virtualenv\'s, say) and wins over uv.',
+    'Every command runs on Node alone: installing Freehand is all a command needs.',
     '',
-    '| Command | What it does | Runs on |',
-    '|---|---|---|',
+    '| Command | What it does |',
+    '|---|---|',
     ...rows,
     '',
     ...sections,

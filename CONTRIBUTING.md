@@ -12,7 +12,7 @@ file. [docs/architecture.md](docs/architecture.md) says where each part runs and
 
 ## Set up
 
-You need Node 22.18 or later, and [uv](https://docs.astral.sh/uv/) for the Python readers.
+You need Node 22.18 or later.
 
 ```sh
 git clone https://github.com/savdevarney/freehand && cd freehand

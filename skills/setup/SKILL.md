@@ -15,7 +15,7 @@ Ask only what you can't find yourself, and offer the usual answer for each:
 
 1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
 2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
-3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs Python.
+3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs only Node.
 4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
 
@@ -69,7 +69,6 @@ From the repo:
 npm ci && npm run check          # Node 22.18+
 npm run skills:link              # or: node tools/link-skills.ts --to <the agent's skills folder>
 npx playwright install chromium  # only to send markdown or web articles
-python3 -m venv .venv && .venv/bin/pip install -r skills/apply/requirements.txt -r skills/read/requirements.txt   # only to read pages or marks; Python 3.10+
 ```
 
 ## 5. Their side: one timed list
@@ -89,7 +88,7 @@ When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
 2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
-3. **Reading, if they asked for it:** `python3 skills/read/read-pages.py --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
+3. **Reading, if they asked for it:** `node skills/read/read-pages.ts --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
 
 ## 7. Write down where things are
 
