@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://freehand.sh/sitemap.xml
+Sitemap: https://freehand.sh/docs/sitemap-index.xml

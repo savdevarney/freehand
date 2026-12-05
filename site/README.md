@@ -1,5 +1,7 @@
 # freehand.sh
 
+For search engines: `robots.txt` names two sitemaps, `sitemap.xml` (the page) and `docs/sitemap-index.xml` (Starlight's, for the docs). The page has a canonical link and a JSON-LD block saying what freehand is and who made it, since other software shares the name.
+
 One static page: `index.html`, `style.css`, and pictures drawn by `brand/draw.py` (run `uv run --script brand/draw.py` after changing a drawing). The page has no build step and no JavaScript. It follows the reader's light or dark setting with a media query; the drawings carry their own dark colours (`brand/README.md`).
 
 The docs at freehand.sh/docs are a separate project, `docs-site/` (Starlight). It builds into `site/docs/`, which is git-ignored, so one upload of `site/` carries the page and the docs.
