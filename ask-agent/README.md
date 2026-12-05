@@ -57,7 +57,7 @@ page with the selection highlighted. With the Claude API, an optional
 
 ## Install
 
-Download `AskAgent.snplg` from the [latest Ask Agent release](https://github.com/savdevarney/freehand/releases), put it in your Supernote's `MyStyle` folder, then **Settings → Apps → Plugins → Add Plugin**. The rest of the setup is in [docs/getting-started.md](docs/getting-started.md).
+Download `AskAgent.snplg` from [freehand.sh/ask-agent.snplg](https://freehand.sh/ask-agent.snplg), which always points at the newest Ask Agent release, put it in your Supernote's `MyStyle` folder, then **Settings → Apps → Plugins → Add Plugin**. The rest of the setup is in [docs/getting-started.md](docs/getting-started.md).
 
 ## Commands
 
@@ -68,7 +68,7 @@ npx eslint src           # lint
 bash buildPlugin.sh      # package → build/outputs/AskAgent.snplg
 ```
 
-To release, set `versionName` (and bump `versionCode`) in `PluginConfig.json` and `src/app/version.ts`, commit, then push a tag that matches: `git tag ask-agent-v<versionName> && git push origin ask-agent-v<versionName>`. GitHub builds the plugin and attaches it to a release.
+To release, set `versionName` (and bump `versionCode`) in `PluginConfig.json` and `src/app/version.ts`, commit, then push a tag that matches: `git tag ask-agent-v<versionName> && git push origin ask-agent-v<versionName>`. GitHub builds the plugin and attaches it to a release. Then point the site at it: the version in `site/_redirects` and in `site/index.html` (`npm test` fails until both match), and deploy the site.
 
 Install with `npm ci`: `package-lock.json` pins the exact packages the plugin was tested with on a Supernote. Packaging needs only Node: the plugin has no native Android code, so the script
 skips the Gradle build. Keep React Native at **0.79.2** and keep `pluginID` in
