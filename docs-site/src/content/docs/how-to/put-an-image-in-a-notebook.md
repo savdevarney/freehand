@@ -43,9 +43,11 @@ freehand supernote note diagram.png --out "Sketches.note" --like "<your drive>/S
 
 **In the page's layers**, with `--as`:
 
-- `template` (the default): under everything, as the page's template. Your ink goes over it and the eraser never touches it.
+- `layer` (the default): on a layer of its own, under the main layer and over the page's template. Your ink goes over it, and you can hide it from the layers panel.
 - `ink`: on the main layer, with your ink. On a Nomad the eraser leaves the picture alone here too.
-- `layer`: on a layer of its own, under the main layer. You can hide it from the layers panel.
+- `template`: as the page's template, in place of the one the page would have had.
+
+On a layer or the main layer, the image's own white is solid, so a template's dots or lines don't show through it. They show everywhere else on the page.
 
 ## Get it onto the device
 
@@ -72,6 +74,8 @@ freehand supernote add screenshot.png --to "<your drive>/Supernote/Note/Meetings
 ```
 
 The pages behind it move up by one, and their headings, keywords and links move with them. Several images make several pages, in the order you give them. `--as` and `--place` work as above.
+
+**The new page keeps the notebook's template.** It has the template of the page it follows: dots, lines, or one of your own. The image sits over it on its layer. With `--as template` the image takes the template's place on that page instead.
 
 :::caution[Sync before, and sync after]
 Sync your Supernote **before** you add, so the notebook on your drive has everything you wrote. Sync it again **after**, before you write in that notebook, so the device has the new page. If the device and the drive both change a notebook between syncs, one of the two can lose.

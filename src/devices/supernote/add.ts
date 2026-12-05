@@ -15,12 +15,16 @@
  * they did. When the footer lists something this doesn't know, the pages go at the end instead,
  * where nothing has to be renumbered, and the result says so.
  *
+ * A new page has the template of the page it follows (the first page's, when it goes first): the
+ * notebook's dots or lines carry on. The template's picture is already in the file, so the new
+ * page points at it, with a copy of that page's own background record.
+ *
  * Before it returns, it reads the new file back and checks every page that was there against the
  * old file: the same record, the same layers, byte for byte. A difference is an error, and the
  * notebook is left as it was.
  */
-import { parse, type SupernoteFile } from './format.ts'
-import { Blocks, GREYS_FROM, block, ending, fits, letters, patternFrom, putPages, type NewPage } from './write.ts'
+import { one, parse, type Page, type SupernoteFile } from './format.ts'
+import { Blocks, GREYS_FROM, block, ending, fits, letters, patternFrom, putPages, type Background, type NewPage } from './write.ts'
 
 export interface AddOptions {
   /** The page the new ones go after, counting from 1; 0 puts them first. Left out: at the end. */
@@ -87,7 +91,8 @@ export function addPages(notebook: Uint8Array, pages: NewPage[], options: AddOpt
   const blocks = new Blocks(footerAt)
   const styles = new Map(footer.filter(([k]) => k.startsWith('STYLE_')).map(([k, v]): [string, number] => [k.slice(6), Number(v)]))
   const had = new Set(styles.keys())
-  const added = putPages(blocks, pages, pattern, styles, options.now ?? new Date(), options.random ?? letters)
+  const beside = backgroundOf(notebook, before.pages[Math.max(after, 1) - 1])
+  const added = putPages(blocks, pages.map((page) => ({ background: beside, ...page })), pattern, styles, options.now ?? new Date(), options.random ?? letters)
 
   /** A numbered key for the page it is on now, and whether its page moved. */
   const moved = (key: string): { key: string; number: number } | undefined => {
@@ -125,6 +130,16 @@ export function addPages(notebook: Uint8Array, pages: NewPage[], options: AddOpt
   const file = Buffer.concat([notebook.subarray(0, footerAt), ...blocks.parts, ending(word, footerNow)])
   same(before, parse(file), after, pages.length)
   return { file, pages: added.map((_, i) => after + i + 1), note }
+}
+
+/** A page's template, for a new page beside it to share. None when the page has no background layer this can read. */
+function backgroundOf(notebook: Uint8Array, page: Page | undefined): Background | undefined {
+  const [style, at] = [one(page?.params.PAGESTYLE), Number(one(page?.params.BGLAYER))]
+  if (!style || !Number.isInteger(at) || at <= 0 || at + 4 > notebook.length) return undefined
+  const length = new DataView(notebook.buffer, notebook.byteOffset, notebook.byteLength).getUint32(at, true)
+  const record = notebook.subarray(at + 4, at + 4 + length)
+  if (!/<LAYERNAME:BGLAYER>/.test(Buffer.from(record).toString('latin1'))) return undefined
+  return { style, md5: one(page?.params.PAGESTYLEMD5) ?? '0', record }
 }
 
 /** Checks the new file has every page the old one had, unchanged, with the new ones between. */

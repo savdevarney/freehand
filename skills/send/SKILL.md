@@ -155,7 +155,7 @@ A web page is markdown with one step in front: clip it, then render the markdown
 When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image, or adds each image as a new page of a notebook they already have (below).
 
 1. **Make it:** `node src/devices/supernote/cli.ts note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
-   - `--as template` (the default) puts the image under everything, so the eraser never touches it. `--as ink` puts it on the main layer, with their ink (on a Nomad the eraser leaves it alone there too). `--as layer` gives it a layer of its own under the main one, which they can hide from the layers panel.
+   - `--as layer` (the default) gives the image a layer of its own, under the main one and over the page's template, which they can hide from the layers panel. `--as ink` puts it on the main layer, with their ink (on a Nomad the eraser leaves it alone there too). `--as template` makes it the page's template.
    - `--place top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
    - For a device with no pattern, or after a device update: `--like <a notebook that device wrote>`.
 2. **Place it** in the device's notebooks folder (on a Supernote, `Note`): upload it with the Drive connector, or on a computer that syncs the drive, write it straight there with `--out`.
@@ -169,7 +169,7 @@ When they name a notebook ("put this in my Meetings notebook", "after page 12").
 
 1. **Find the notebook** by the name they gave, under the device's notebooks folder. If two could be meant, ask which. If they named none, say which one you'd pick and why, or offer a new notebook.
 2. **Make sure the drive has their latest.** Ask them to sync the e-ink device first, unless they said they just did. Adding to a notebook they have written in since its last sync can lose one side's changes.
-3. **Add it:** `node src/devices/supernote/cli.ts add <image>... --to "<the notebook>.note" [--after <page>]`. With no `--after` the new page goes at the end. It prints the page each image is on, the copy it kept (`backup`), and a `note` when the page went somewhere other than asked: pass that on.
+3. **Add it:** `node src/devices/supernote/cli.ts add <image>... --to "<the notebook>.note" [--after <page>]`. With no `--after` the new page goes at the end. The new page has the template of the page it follows (their dots or lines carry on) with the image on a layer over it; only `--as template` replaces that. It prints the page each image is on, the copy it kept (`backup`), and a `note` when the page went somewhere other than asked: pass that on.
 4. **Tell the person** which page it is on, to sync before writing in that notebook, and where the copy is. If the notebook doesn't open or a page looks wrong, copy the `backup` over it and ask what they saw.
 
 Never run `add` on a notebook in a folder the computer doesn't sync, upload the result over a notebook with a connector, or delete the copies it keeps.

@@ -18,8 +18,8 @@ one day.
 
 ```sh
 freehand supernote inspect <file.note | file.pdf.mark>
-freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as template|ink|layer] [--place top|middle|fill]
-freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as template|ink|layer] [--place top|middle|fill] [--out <copy.note>] [--backups <folder>]
+freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as layer|ink|template] [--place top|middle|fill]
+freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as layer|ink|template] [--place top|middle|fill] [--out <copy.note>] [--backups <folder>]
 ```
 
 The notes at the top of `cli.ts` are its usage, and say what each part does.
@@ -50,7 +50,10 @@ is newer, and a written file only counts as right once a device has opened it:
   layer and can hide it. The blank page writes like any other.
 - **Not known yet:** what the lasso does to a picture on the main layer, whether the pictures are
   still there after the device saves the notebook and syncs it back, and anything at all on a
-  Manta or an A6 X.
+  Manta or an A6 X. And one thing made after that trial: on a layer or the main layer, an image's
+  own white is stored as the device's white ink (`0x65`) inside the image's rectangle, so a
+  template's dots don't show through it. The trial's pictures had see-through white on a white
+  template; no device has shown the white-ink kind over dots yet.
 
 Each pattern in `write.ts` says which real file it was taken from and whether a device has opened
 what it makes. When one has, say so there. `--like <a notebook from the device>` takes the pattern
@@ -67,6 +70,10 @@ from the device's own file, which is the surest match after a device update.
   links, in the footer's keys, and a keyword's record too, written again beside the old one. This
   follows supernotelib's `merge`. A footer with a kind of key this doesn't know gets its pages at
   the end instead, where nothing is renumbered, and the result says so.
+- **A new page has the template of the page it follows** (the first page's, when it goes first):
+  the same `PAGESTYLE` and `PAGESTYLEMD5`, and a background record that is that page's own bytes
+  again, pointing at the template's picture where it already is. Nothing is stored twice. Only
+  `--as template` gives the page a template of its own.
 - **It checks itself.** The new file is read back and every old page compared with the old file,
   record and layers, byte for byte. A difference is an error and nothing is saved.
 - **The command keeps a copy first** (`~/.freehand/backups`), and won't save if the notebook

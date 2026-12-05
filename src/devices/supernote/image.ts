@@ -4,6 +4,7 @@
  */
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import type { Gray } from '../../ink/raster.ts'
+import type { Rect } from './format.ts'
 
 /** Where on the page the image sits: at the top with room to write under it, in the middle, or over the whole page. */
 export type Placing = 'top' | 'middle' | 'fill'
@@ -27,8 +28,11 @@ export function place(image: { width: number; height: number }, page: { width: n
   return [Math.round((page.width - w) / 2), placing === 'top' ? margin : Math.round((page.height - h) / 2), w, h]
 }
 
-/** The image file as a page: drawn where `placing` says, see-through parts as paper, colours as their brightness. */
-export async function imagePage(file: Uint8Array, page: { width: number; height: number }, placing: Placing = 'top'): Promise<Gray> {
+/**
+ * The image file as a page: drawn where `placing` says, see-through parts as paper, colours as
+ * their brightness. `box` is the rectangle the image was drawn in, the part of it on the page.
+ */
+export async function imagePage(file: Uint8Array, page: { width: number; height: number }, placing: Placing = 'top'): Promise<{ picture: Gray; box: Rect }> {
   const image = await loadImage(Buffer.from(file))
   if (!image.width || !image.height) throw new Error('an image with no size')
   const canvas = createCanvas(page.width, page.height)
@@ -42,5 +46,7 @@ export async function imagePage(file: Uint8Array, page: { width: number; height:
   const { data } = context.getImageData(0, 0, page.width, page.height)
   const out = new Uint8Array(page.width * page.height)
   for (let i = 0; i < out.length; i++) out[i] = (data[i * 4] * 19595 + data[i * 4 + 1] * 38470 + data[i * 4 + 2] * 7471 + 0x8000) >> 16
-  return { width: page.width, height: page.height, data: out }
+  const [left, top] = [Math.max(0, x), Math.max(0, y)]
+  const box: Rect = [left, top, Math.min(page.width, x + w) - left, Math.min(page.height, y + h) - top]
+  return { picture: { width: page.width, height: page.height, data: out }, box }
 }

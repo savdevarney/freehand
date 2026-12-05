@@ -298,9 +298,9 @@ to a notebook you already have.
 
   node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
   node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
-                                         [--as template|ink|layer] [--place top|middle|fill]
+                                         [--as layer|ink|template] [--place top|middle|fill]
   node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
-                                        [--as template|ink|layer] [--place top|middle|fill]
+                                        [--as layer|ink|template] [--place top|middle|fill]
                                         [--out <copy.note>] [--backups <folder>]
 
 `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -318,9 +318,9 @@ a new file, and never changes a notebook the device wrote.
 
   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
             pattern from a notebook your own device wrote instead: the surest match.
-  --as      where the image goes. `template` (default): under everything, as the page's template,
-            so the eraser never touches it. `ink`: on the main layer, with your ink.
-            `layer`: on a layer of its own, under the main layer, to hide when you like.
+  --as      where the image goes. `layer` (default): on a layer of its own, under the main layer
+            and over the page's template, to hide when you like. `ink`: on the main layer, with
+            your ink. `template`: as the page's template, in place of the one it would have had.
   --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
             `fill`: over the whole page.
 
@@ -329,8 +329,9 @@ It prints the notebook's path, and each page's image and where it went.
 `add` puts each image on a new page of a notebook the device wrote: at the end, or just after
 the page `--after` names (0 puts them first). Experimental, and careful: nothing the device wrote
 is changed or moved, only the notebook's list of pages is written again, and every page that was
-there is checked against the old file before anything is saved. Sync the device before, so the
-file here is the latest, and after, before writing in that notebook again.
+there is checked against the old file before anything is saved. A new page has the template of
+the page it follows (dots, lines, your own), with the image over it. Sync the device before, so
+the file here is the latest, and after, before writing in that notebook again.
 
   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
              kept in --backups (default ~/.freehand/backups).

@@ -45,13 +45,27 @@ test('a page added at the end leaves every byte the device wrote where it was', 
   assert.equal(now.id, supernote.notebook(real).id, 'the same notebook')
   assert.deepEqual(now.pages.slice(0, 3).map((p) => pixels(p.picture())), before)
   const added = now.pages[3]
-  assert.deepEqual([added.picture().data[800 * 1920 + 600], added.picture().data[10 * 1920 + 10], added.ink().data[800 * 1920 + 600]], [storedGrey(100), 255, 255], 'the picture is the new page\'s template')
+  assert.equal(added.picture().data[800 * 1920 + 600], storedGrey(100))
+  assert.deepEqual(added.layers().map((l) => l.name), ['Main Layer', 'Layer 1'], 'the picture is on a layer of its own')
   assert.match(added.id ?? '', /^P20261205093015042001abcdefABCDEF$/)
 
-  // The list of pages is the device's, with one more page and one more template.
+  // The new page has the template of the page it follows: the same name, the same picture where
+  // it already was, and a background record that is the device's own bytes again.
+  const [old, made] = [parse(real).pages[2], parse(file).pages[3]]
+  const background = (p: typeof old) => p.layers.find((l) => l.params.LAYERNAME === 'BGLAYER')
+  assert.deepEqual([made.params.PAGESTYLE, made.params.PAGESTYLEMD5], [old.params.PAGESTYLE, old.params.PAGESTYLEMD5])
+  assert.deepEqual(background(made)?.params, background(old)?.params)
+  assert.notEqual(made.params.BGLAYER, old.params.BGLAYER, 'a record of its own, not the other page\'s')
+
+  // The list of pages is the device's, with one more page and nothing else.
   const [was, is] = [parse(real).footer, parse(file).footer]
-  assert.deepEqual(Object.keys(is).filter((k) => !/^STYLE_style_freehand_|^PAGE4$/.test(k)), Object.keys(was))
+  assert.deepEqual(Object.keys(is).filter((k) => k !== 'PAGE4'), Object.keys(was))
   for (const key of Object.keys(was)) assert.equal(is[key], was[key], key)
+
+  // Asked for as the template, the picture takes the place of the notebook's own, and is stored as one more.
+  const swapped = parse(addPages(real, [{ picture, where: 'template' }], fixed).file)
+  assert.match(String(swapped.pages[3].params.PAGESTYLE), /^style_freehand_[0-9a-f]{12}$/)
+  assert.deepEqual(Object.keys(swapped.footer).filter((k) => !/^STYLE_style_freehand_|^PAGE4$/.test(k)), Object.keys(was))
 })
 
 test('pages added after a page: the ones behind move up, and their headings, keywords and links go with them', () => {
@@ -138,7 +152,7 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   // --out leaves the notebook alone.
   const copy = join(folder, 'copy.note')
   const tried = await add([image, '--to', notebook, '--after', '1', '--out', copy], NOW)
-  assert.deepEqual(tried, { notebook: copy, added: [{ image, page: 2, as: 'template', place: 'top' }], pages: 3 })
+  assert.deepEqual(tried, { notebook: copy, added: [{ image, page: 2, as: 'layer', place: 'top' }], pages: 3 })
   assert.ok(readFileSync(notebook).equals(Buffer.from(real)))
   assert.equal(supernote.notebook(readFileSync(copy)).pages[1].picture().data[200 * 1404 + 702], 0)
 

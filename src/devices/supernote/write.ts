@@ -14,7 +14,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import type { Gray } from '../../ink/raster.ts'
-import { one, parse } from './format.ts'
+import { one, parse, type Rect } from './format.ts'
 
 /** What a device writes at the top of its own notebooks, and so what a notebook for it starts with. */
 export interface Pattern {
@@ -94,7 +94,7 @@ export function patternFrom(notebook: Uint8Array, name = 'like'): Pattern {
   }
 }
 
-const BLACK = 0x61, CLEAR = 0x62
+const BLACK = 0x61, CLEAR = 0x62, WHITE = 0x65
 
 /**
  * The code a layer stores for a grey. Paper is see-through, so what is under the layer shows;
@@ -117,14 +117,23 @@ export function storedGrey(value: number): number {
  * Packs a picture as a layer: runs of one code. A run of up to 128 is (code, length - 1); a run of
  * 16,384 is (code, 0xff); anything between is two pairs, the first holding the count of 128s with
  * its top bit set. The same choices the device makes: a blank page packs to the device's own bytes.
+ *
+ * Inside `solid`, paper is the device's white ink and not see-through: an image's own white covers
+ * what is under its layer (a notebook's dots or lines), and the page around it still shows.
  */
-export function encodeRle(picture: Gray): Uint8Array {
+export function encodeRle(picture: Gray, solid?: Rect): Uint8Array {
   const out: number[] = []
-  const { data } = picture
-  for (let i = 0; i < data.length;) {
-    const code = greyCode(data[i])
+  const { data, width } = picture
+  const codes = Uint8Array.from(data, greyCode)
+  if (solid) {
+    const [left, top] = [Math.max(0, solid[0]), Math.max(0, solid[1])]
+    const [right, bottom] = [Math.min(width, solid[0] + solid[2]), Math.min(picture.height, solid[1] + solid[3])]
+    for (let y = top; y < bottom; y++) for (let i = y * width + left; i < y * width + right; i++) if (codes[i] === CLEAR) codes[i] = WHITE
+  }
+  for (let i = 0; i < codes.length;) {
+    const code = codes[i]
     let run = 1
-    while (i + run < data.length && greyCode(data[i + run]) === code) run++
+    while (i + run < codes.length && codes[i + run] === code) run++
     i += run
     for (; run >= 0x4000; run -= 0x4000) out.push(code, 0xff)
     if (run > 128) out.push(code, 0x80 | (((run - 1) >> 7) - 1), code, (run - 1) & 0x7f)
@@ -135,17 +144,36 @@ export function encodeRle(picture: Gray): Uint8Array {
 
 /** Where a page's picture goes. */
 export type Where =
-  /** Under everything, as the page's template: ink goes over it, and the eraser never touches it. */
-  | 'template'
-  /** On the main layer, as if it had been drawn there. */
-  | 'ink'
-  /** On a layer of its own, under the main layer. */
+  /** On a layer of its own, under the main layer and over the page's template. It can be hidden. */
   | 'layer'
+  /** On the main layer, with the pen's ink. */
+  | 'ink'
+  /** As the page's template, in place of the one it would have had. */
+  | 'template'
+
+/** Where a picture goes when nothing says: its own layer, which keeps the page's template under it. */
+export const PLACED: Where = 'layer'
+
+/** A page's template, as a notebook already has it: what a new page beside it takes for its own. */
+export interface Background {
+  /** The template's name (`PAGESTYLE`), and its `PAGESTYLEMD5`. */
+  style: string
+  md5: string
+  /** The background layer's record, the device's own bytes: it says where the template's picture is. */
+  record: Uint8Array
+}
 
 export interface NewPage {
   /** The picture, the size of the device's screen: dark on white. Leave out for a blank page. */
   picture?: Gray
   where?: Where
+  /**
+   * The image's rectangle in the picture. On a layer, white inside it is white and covers the
+   * template; outside it the template shows. Left out, all the picture's white is see-through.
+   */
+  box?: Rect
+  /** The template the page has, when not plain white. A picture placed as the template replaces it. */
+  background?: Background
 }
 
 export interface WriteOptions {
@@ -245,7 +273,8 @@ export function fits(pages: NewPage[], pattern: Pattern): void {
 /**
  * Writes pages as blocks, and returns each page's address. `styles` is the templates the file
  * already has, by name; a template a page needs and the file lacks is written and added to it:
- * plain white, and one for each picture that is a page's template, each stored once.
+ * plain white, and one for each picture that is a page's template, each stored once. A page given
+ * a `background` uses that template where it already is in the file, and nothing is written for it.
  */
 export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, styles: Map<string, number>, now: Date, random: () => string): number[] {
   const blank = encodeRle({ width: pattern.width, height: pattern.height, data: new Uint8Array(pattern.width * pattern.height).fill(0xff) })
@@ -256,26 +285,28 @@ export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, sty
     styles.set(name, address)
     return address
   }
-  // Templates come first, before the pages that use them, as the device has them.
-  const templates = pages.map((page): [name: string, address: number] => {
-    if (!page.picture || (page.where ?? 'template') !== 'template') return [pattern.white, style(pattern.white, blank)]
-    const content = encodeRle(page.picture)
-    // Not `user_`: that prefix says the template is stored as a PNG. The name only has to be this picture's own.
-    const name = `style_freehand_${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
-    return [name, style(name, content)]
-  })
-
   const layerRecord = (name: string, bitmap: number): Uint8Array =>
     block([['LAYERTYPE', 'NOTE'], ['LAYERPROTOCOL', 'RATTA_RLE'], ['LAYERNAME', name], ['LAYERPATH', 0], ['LAYERBITMAP', bitmap], ['LAYERVECTORGRAPH', 0], ['LAYERRECOGN', 0]])
 
+  // Templates come first, before the pages that use them, as the device has them.
+  const templates = pages.map((page): Background => {
+    if (page.picture && (page.where ?? PLACED) === 'template') {
+      const content = encodeRle(page.picture)
+      // Not `user_`: that prefix says the template is stored as a PNG. The name only has to be this picture's own.
+      const name = `style_freehand_${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
+      return { style: name, md5: '0', record: layerRecord('BGLAYER', style(name, content)) }
+    }
+    return page.background ?? { style: pattern.white, md5: '0', record: layerRecord('BGLAYER', style(pattern.white, blank)) }
+  })
+
   return pages.map((page, i) => {
-    const where = page.where ?? 'template'
-    const picture = page.picture ? encodeRle(page.picture) : undefined
+    const where = page.where ?? PLACED
+    const picture = page.picture && where !== 'template' ? encodeRle(page.picture, page.box) : undefined
     const main = blocks.add(layerRecord('MAINLAYER', blocks.add(picture && where === 'ink' ? picture : blank)))
     const layer1 = picture && where === 'layer' ? blocks.add(layerRecord('LAYER1', blocks.add(picture))) : 0
-    const background = blocks.add(layerRecord('BGLAYER', templates[i][1]))
+    const background = blocks.add(templates[i].record)
     return blocks.add(block([
-      ['PAGESTYLE', templates[i][0]], ['PAGESTYLEMD5', 0], ['LAYERINFO', layerInfo(layer1 !== 0)],
+      ['PAGESTYLE', templates[i].style], ['PAGESTYLEMD5', templates[i].md5], ['LAYERINFO', layerInfo(layer1 !== 0)],
       ['LAYERSEQ', layer1 ? 'MAINLAYER,LAYER1,BGLAYER' : 'MAINLAYER,BGLAYER'],
       ['MAINLAYER', main], ['LAYER1', layer1], ['LAYER2', 0], ['LAYER3', 0], ['BGLAYER', background],
       ['TOTALPATH', 0], ['THUMBNAILTYPE', 0], ['RECOGNSTATUS', 0], ['RECOGNTEXT', 0], ['RECOGNFILE', 0],

@@ -5,9 +5,9 @@
  *
  *   node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
  *   node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
- *                                          [--as template|ink|layer] [--place top|middle|fill]
+ *                                          [--as layer|ink|template] [--place top|middle|fill]
  *   node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
- *                                         [--as template|ink|layer] [--place top|middle|fill]
+ *                                         [--as layer|ink|template] [--place top|middle|fill]
  *                                         [--out <copy.note>] [--backups <folder>]
  *
  * `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -25,9 +25,9 @@
  *
  *   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
  *             pattern from a notebook your own device wrote instead: the surest match.
- *   --as      where the image goes. `template` (default): under everything, as the page's template,
- *             so the eraser never touches it. `ink`: on the main layer, with your ink.
- *             `layer`: on a layer of its own, under the main layer, to hide when you like.
+ *   --as      where the image goes. `layer` (default): on a layer of its own, under the main layer
+ *             and over the page's template, to hide when you like. `ink`: on the main layer, with
+ *             your ink. `template`: as the page's template, in place of the one it would have had.
  *   --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
  *             `fill`: over the whole page.
  *
@@ -36,8 +36,9 @@
  * `add` puts each image on a new page of a notebook the device wrote: at the end, or just after
  * the page `--after` names (0 puts them first). Experimental, and careful: nothing the device wrote
  * is changed or moved, only the notebook's list of pages is written again, and every page that was
- * there is checked against the old file before anything is saved. Sync the device before, so the
- * file here is the latest, and after, before writing in that notebook again.
+ * there is checked against the old file before anything is saved. A new page has the template of
+ * the page it follows (dots, lines, your own), with the image over it. Sync the device before, so
+ * the file here is the latest, and after, before writing in that notebook again.
  *
  *   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
  *              kept in --backups (default ~/.freehand/backups).
@@ -56,9 +57,9 @@ import { Wrong, addPages } from './add.ts'
 import { parse } from './format.ts'
 import { PLACINGS, imagePage, type Placing } from './image.ts'
 import { inspect } from './notebook.ts'
-import { PATTERNS, patternFrom, writeNotebook, type NewPage, type Where } from './write.ts'
+import { PATTERNS, PLACED, patternFrom, writeNotebook, type NewPage, type Where } from './write.ts'
 
-const WHERES: readonly Where[] = ['template', 'ink', 'layer']
+const WHERES: readonly Where[] = ['layer', 'ink', 'template']
 
 /** Thrown for a mistake in what was asked: printed, and the command exits 2. */
 class Asked extends Error {}
@@ -73,7 +74,7 @@ function usage(): string {
 export async function note(argv: string[]): Promise<{ notebook: string; device: string; pages: { image: string; as: Where; place: Placing }[] }> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string', default: 'template' }, place: { type: 'string', default: 'top' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string', default: PLACED as string }, place: { type: 'string', default: 'top' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
@@ -88,9 +89,7 @@ export async function note(argv: string[]): Promise<{ notebook: string; device: 
   const [where, placing] = [values.as as Where, values.place as Placing]
   const pages: NewPage[] = []
   for (const image of images) {
-    let picture
-    try { picture = await imagePage(readFileSync(image), pattern, placing) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
-    pages.push({ picture, where })
+    try { pages.push({ ...await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
   }
   writeFileSync(values.out, writeNotebook(pages, { pattern }))
   return { notebook: values.out, device: pattern.name, pages: images.map((image) => ({ image, as: where, place: placing })) }
@@ -110,7 +109,7 @@ export interface AddReport {
 export async function add(argv: string[], now = new Date()): Promise<AddReport> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string', default: 'template' }, place: { type: 'string', default: 'top' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string', default: PLACED as string }, place: { type: 'string', default: 'top' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
@@ -126,7 +125,7 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
     const screen = parse(before)
     const pages: NewPage[] = []
     for (const image of images) {
-      try { pages.push({ picture: await imagePage(readFileSync(image), screen, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
+      try { pages.push({ ...await imagePage(readFileSync(image), screen, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
     }
     result = addPages(before, pages, { after: values.after === undefined ? undefined : Number(values.after), now })
   } catch (e) {

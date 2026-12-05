@@ -50,16 +50,36 @@ test('a picture can be the page\'s template, ink on the main layer, or a layer o
   const at = (g: Gray, x: number, y: number): number => g.data[y * g.width + x]
   for (const [i, p] of pages.slice(0, 4).entries()) assert.deepEqual([at(p.picture(), 300, 400), at(p.picture(), 50, 50)], [storedGrey(100), 255], `page ${i + 1}`)
   assert.equal(at(pages[0].ink(), 300, 400), 255, 'a template is not ink')
-  assert.equal(at(pages[3].ink(), 300, 400), 255, 'a template unless told otherwise')
+  assert.deepEqual(pages[3].layers().map((l) => l.name), ['Main Layer', 'Layer 1'], 'a layer of its own unless told otherwise')
   assert.equal(at(pages[1].ink(), 300, 400), storedGrey(100))
   assert.deepEqual(pages[2].layers().map((l) => [l.name, l.showing]), [['Main Layer', true], ['Layer 1', true]], 'the main layer is on top, to write on')
   assert.equal(at(pages[2].layers()[1].picture(), 300, 400), storedGrey(100))
   assert.equal(at(pages[2].layers()[0].picture(), 300, 400), 255)
   assert.ok(pages[4].picture().data.every((v) => v === 255), 'a page with no picture is blank')
   // The same picture as two pages' template is stored once.
-  const twice = writeNotebook([{ picture }, { picture }], options('nomad'))
-  const once = writeNotebook([{ picture }], options('nomad'))
+  const twice = writeNotebook([{ picture, where: 'template' }, { picture, where: 'template' }], options('nomad'))
+  const once = writeNotebook([{ picture, where: 'template' }], options('nomad'))
   assert.ok(twice.length - once.length < 3000, `the second page adds its records, not the picture again (${twice.length - once.length} bytes)`)
+})
+
+test('on a layer an image\'s own white covers the template, and the page around it shows through', () => {
+  const picture = page('nomad', [100, 200, 500, 600], 100)
+  const codes = (bytes: Uint8Array): Set<number> => new Set(bytes.filter((_, i) => i % 2 === 0))
+  assert.deepEqual([...codes(encodeRle(picture))].sort((a, b) => a - b), [0x62, 0x6f], 'with no box, white is see-through everywhere')
+  const solid = encodeRle(picture, [50, 150, 600, 600])
+  assert.deepEqual([...codes(solid)].sort((a, b) => a - b), [0x62, 0x65, 0x6f], 'the device\'s white ink inside the box')
+  const back = decodeRle(solid, 1404, 1872, true)
+  const at = (x: number, y: number): number => back.data[y * 1404 + x]
+  assert.deepEqual([at(300, 400), at(60, 160), at(649, 749)], [storedGrey(100), 0xfe, 0xfe], 'the image, and its white to the box\'s last pixel')
+  assert.deepEqual([at(49, 160), at(650, 400), at(300, 149), at(300, 750)], [at(0, 0), at(0, 0), at(0, 0), at(0, 0)], 'outside the box is as clear as the corner')
+  assert.notEqual(at(0, 0), 0xfe)
+  // A box that runs off the page is cut to it.
+  assert.equal(encodeRle(picture, [-500, -500, 5000, 5000]).length, encodeRle(picture, [0, 0, 1404, 1872]).length)
+  // A page that says so keeps the box: on a layer, and on the main layer, never in a template.
+  const file = writeNotebook([{ picture, where: 'layer', box: [50, 150, 600, 600] }, { picture, where: 'template', box: [50, 150, 600, 600] }], options('nomad'))
+  const layer = parse(file).pages[0].layers.find((l) => l.params.LAYERNAME === 'LAYER1')
+  assert.deepEqual(Buffer.from(layer?.content ?? []), Buffer.from(solid))
+  assert.ok(!codes(parse(file).pages[1].layers.find((l) => l.params.LAYERNAME === 'BGLAYER')?.content ?? new Uint8Array()).has(0x65))
 })
 
 test('a notebook is laid out the way the device lays out its own', () => {
@@ -126,7 +146,8 @@ test('an image is placed at the top with room under it, in the middle, or over t
 
 test('an image file becomes a page: scaled, on white, as greys', async () => {
   const image = gray(200, 100, 0)
-  const picture = await imagePage(encodePng(image), PATTERNS.nomad, 'top')
+  const { picture, box } = await imagePage(encodePng(image), PATTERNS.nomad, 'top')
+  assert.deepEqual(box, [402, 70, 600, 300], 'where the image is on the page')
   assert.deepEqual([picture.width, picture.height], [1404, 1872])
   const at = (x: number, y: number): number => picture.data[y * 1404 + x]
   // 200 x 100 made three times larger, centred, 70 from the top: 402..1002 across, 70..370 down.
@@ -151,7 +172,7 @@ test('freehand supernote note: images in, a notebook out, and a mistake in what 
   await assert.rejects(note(['--out', out]), /give at least one image/)
   await assert.rejects(note([one]), /--out <name.note>/)
   await assert.rejects(note([one, '--out', join(folder, 'x.pdf')]), /must end in .note/)
-  await assert.rejects(note([one, '--out', out, '--as', 'sticker']), /--as: no "sticker". Use template, ink, layer/)
+  await assert.rejects(note([one, '--out', out, '--as', 'sticker']), /--as: no "sticker". Use layer, ink, template/)
   await assert.rejects(note([one, '--out', out, '--device', 'kindle']), /--device: no "kindle". Use nomad, manta, a6x, or --like/)
   await assert.rejects(note([join(folder, 'missing.png'), '--out', out]), /ENOENT/)
   writeFileSync(join(folder, 'notes.txt'), 'not an image')
