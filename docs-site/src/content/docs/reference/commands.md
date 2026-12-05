@@ -24,7 +24,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 | [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
 | [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink |
-| [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), or make a notebook with your images in it (note) |
+| [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
 | [`init`](#init) | start local: write the config for watch, and send a test page |
 | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
@@ -286,18 +286,22 @@ the box is ticked.
 
 ## supernote
 
-`freehand supernote` — Supernote files: see how one is stored (inspect), or make a notebook with your images in it (note).
+`freehand supernote` — Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add).
 
 - **Runs:** [`src/devices/supernote/cli.ts`](https://github.com/savdevarney/freehand/blob/main/src/devices/supernote/cli.ts)
 
 The script's own notes:
 
 ```text
-Supernote files: see how one is stored, or make a notebook with your images in it.
+Supernote files: see how one is stored, make a notebook with your images in it, or add an image
+to a notebook you already have.
 
   node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
   node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
                                          [--as template|ink|layer] [--place top|middle|fill]
+  node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
+                                        [--as template|ink|layer] [--place top|middle|fill]
+                                        [--out <copy.note>] [--backups <folder>]
 
 `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
 how it is stored: its template, its layers and how big each is, whether it has handwriting
@@ -321,6 +325,20 @@ a new file, and never changes a notebook the device wrote.
             `fill`: over the whole page.
 
 It prints the notebook's path, and each page's image and where it went.
+
+`add` puts each image on a new page of a notebook the device wrote: at the end, or just after
+the page `--after` names (0 puts them first). Experimental, and careful: nothing the device wrote
+is changed or moved, only the notebook's list of pages is written again, and every page that was
+there is checked against the old file before anything is saved. Sync the device before, so the
+file here is the latest, and after, before writing in that notebook again.
+
+  --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
+             kept in --backups (default ~/.freehand/backups).
+  --out      write the result here instead, and leave the notebook alone.
+  --as, --place  as for `note`.
+
+It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
+`note` is there when the pages went somewhere other than asked, and says why.
 ```
 
 ## init

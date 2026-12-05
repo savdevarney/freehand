@@ -152,7 +152,7 @@ A web page is markdown with one step in front: clip it, then render the markdown
 
 ## Send an image as a notebook (Supernote, experimental)
 
-When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image. It never changes a notebook the e-ink device wrote.
+When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image, or adds each image as a new page of a notebook they already have (below).
 
 1. **Make it:** `node src/devices/supernote/cli.ts note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
    - `--as template` (the default) puts the image under everything, so the eraser never touches it. `--as ink` puts it on the main layer, as if drawn there. `--as layer` gives it a layer of its own under the main one.
@@ -162,6 +162,17 @@ When the person wants an image *in a notebook*, to write on and around with the 
 3. **Tell the person** to sync, and that this is new: if the notebook doesn't open or looks wrong, ask for what they see and the output of `node src/devices/supernote/cli.ts inspect` on a notebook their device made.
 
 No record is kept and nothing comes back by itself: once they've written in it, it is a notebook like any other, and `freehand-read` reads it.
+
+### Add an image to a notebook they already have
+
+When they name a notebook ("put this in my Meetings notebook", "after page 12"). This changes their own notebook, so it needs a computer that syncs their drive, where the file can be changed in place and a copy kept.
+
+1. **Find the notebook** by the name they gave, under the device's notebooks folder. If two could be meant, ask which. If they named none, say which one you'd pick and why, or offer a new notebook.
+2. **Make sure the drive has their latest.** Ask them to sync the e-ink device first, unless they said they just did. Adding to a notebook they have written in since its last sync can lose one side's changes.
+3. **Add it:** `node src/devices/supernote/cli.ts add <image>... --to "<the notebook>.note" [--after <page>]`. With no `--after` the new page goes at the end. It prints the page each image is on, the copy it kept (`backup`), and a `note` when the page went somewhere other than asked: pass that on.
+4. **Tell the person** which page it is on, to sync before writing in that notebook, and where the copy is. If the notebook doesn't open or a page looks wrong, copy the `backup` over it and ask what they saw.
+
+Never run `add` on a notebook in a folder the computer doesn't sync, upload the result over a notebook with a connector, or delete the copies it keeps.
 
 ## The record
 

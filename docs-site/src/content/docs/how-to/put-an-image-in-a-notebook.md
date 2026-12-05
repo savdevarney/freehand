@@ -5,10 +5,10 @@ sidebar:
   order: 7
 ---
 
-A PDF is for marking up. Sometimes you want the image in a **notebook** instead: a diagram to annotate, a photo to trace, a screenshot to think beside, with everything a notebook gives you (layers, headings, keywords, links). Freehand makes a new notebook with one page for each image.
+A PDF is for marking up. Sometimes you want the image in a **notebook** instead: a diagram to annotate, a photo to trace, a screenshot to think beside, with everything a notebook gives you (layers, headings, keywords, links). Freehand makes a new notebook with one page for each image, or adds the image as a new page of a notebook you already have.
 
 :::caution[Experimental]
-Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. It only ever makes a **new** notebook. It never changes one your device wrote.
+Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. Making a **new** notebook never touches the ones your device wrote. [Adding a page](#add-it-to-a-notebook-you-already-have) to one of those is newer still: read its cautions first.
 :::
 
 ## Make the notebook
@@ -56,6 +56,36 @@ freehand supernote note diagram.png --out "<your drive>/Supernote/Note/Sketches.
 ```
 
 Or ask your AI: "put this image in a notebook on my Supernote". The `freehand-send` skill makes the notebook and uploads it.
+
+## Add it to a notebook you already have
+
+To put the image on a new page of a notebook you're already writing in:
+
+```sh
+freehand supernote add screenshot.png --to "<your drive>/Supernote/Note/Meetings.note"
+```
+
+The new page goes at the end. To put it just after a page, name the page:
+
+```sh
+freehand supernote add screenshot.png --to "<your drive>/Supernote/Note/Meetings.note" --after 12
+```
+
+The pages behind it move up by one, and their headings, keywords and links move with them. Several images make several pages, in the order you give them. `--as` and `--place` work as above.
+
+:::caution[Sync before, and sync after]
+Sync your Supernote **before** you add, so the notebook on your drive has everything you wrote. Sync it again **after**, before you write in that notebook, so the device has the new page. If the device and the drive both change a notebook between syncs, one of the two can lose.
+:::
+
+What Freehand does to keep your pages safe:
+
+- **It changes nothing you wrote.** Your pages stay exactly as the device stored them. Only the notebook's list of pages is written again, with the new page in it.
+- **It checks before it saves.** Every page that was there is compared with the notebook as it was. If anything differs, nothing is saved.
+- **It keeps a copy first**, in `~/.freehand/backups`, named for the notebook and the time. To go back, copy that file over the notebook.
+
+To try it without touching the notebook, add `--out "Copy.note"`: the result goes there and the notebook is left alone.
+
+Or ask your AI: "put this screenshot in my Meetings notebook, after page 12".
 
 ## Good to know
 

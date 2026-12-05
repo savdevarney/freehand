@@ -3,8 +3,8 @@
  * byte the way the device lays out its own files.
  *
  * Experimental. Ratta doesn't publish the format, and a file only counts as right once a device has
- * opened it. So this only ever makes a new notebook, never changes one the device wrote, and every
- * device pattern below says which real file it was taken from and whether a device has opened
+ * opened it. So this file only ever makes a new notebook (add.ts adds pages to one the device
+ * wrote, and changes nothing the device wrote to do it), and every device pattern below says which real file it was taken from and whether a device has opened
  * what it makes.
  *
  * The layout follows supernotelib 0.7.3's `reconstruct` (github.com/jya-dev/supernote-tool,
@@ -73,7 +73,7 @@ export const PATTERNS: Record<string, Pattern> = {
 }
 
 /** The oldest file version with the grey codes this writes. */
-const GREYS_FROM = '20230015'
+export const GREYS_FROM = '20230015'
 
 /**
  * The pattern of a notebook a device wrote: its version, screen and header. The surest way to
@@ -156,7 +156,7 @@ export interface WriteOptions {
   random?: () => string
 }
 
-const block = (pairs: [string, string | number][]): Uint8Array => Buffer.from(pairs.map(([k, v]) => `<${k}:${v}>`).join(''), 'utf8')
+export const block = (pairs: [string, string | number][]): Uint8Array => Buffer.from(pairs.map(([k, v]) => `<${k}:${v}>`).join(''), 'utf8')
 
 /** An id as the device makes them: a letter, the time to the microsecond, and twelve letters and digits. */
 function id(letter: string, now: Date, sequence: number, random: () => string): string {
@@ -165,7 +165,7 @@ function id(letter: string, now: Date, sequence: number, random: () => string): 
   return `${letter}${stamp}${p(now.getMilliseconds(), 3)}${p(sequence % 1000, 3)}${random()}`
 }
 
-function letters(): string {
+export function letters(): string {
   const set = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   return [...randomBytes(12)].map((b) => set[b % set.length]).join('')
 }
@@ -189,38 +189,74 @@ export function writeNotebook(pages: NewPage[], options: WriteOptions): Uint8Arr
   if (pattern.version < GREYS_FROM) throw new Error(`a file version (${pattern.version}) older than this can write`)
   const now = options.now ?? new Date()
   const random = options.random ?? letters
-  const size = pattern.width * pattern.height
+  fits(pages, pattern)
+
+  const head = Buffer.from(`noteSN_FILE_VER_${pattern.version}`, 'latin1')
+  const blocks = new Blocks(head.length)
+  const header = blocks.add(block(pattern.header.map(([k, v]): [string, string] =>
+    [k, k === 'FILE_ID' ? id('F', now, 0, random) : k === 'FINALOPERATION_PAGE' || k === 'FINALOPERATION_LAYER' ? '1' : v])))
+  const styles = new Map<string, number>()
+  const pageAddresses = putPages(blocks, pages, pattern, styles, now, random)
+  const footer = blocks.add(block([
+    ...pageAddresses.map((address, i): [string, number] => [`PAGE${i + 1}`, address]),
+    ...(pattern.cover ? [['COVER_0', 0] as [string, number]] : []),
+    ['DIRTY', 0], ['FILE_FEATURE', header],
+    ...[...styles].map(([name, address]): [string, number] => [`STYLE_${name}`, address]),
+  ]))
+  const file = Buffer.concat([head, ...blocks.parts, ending('tail', footer)])
+  parse(file) // what was written reads back: a mistake here is a mistake in this code, not in what was asked
+  return file
+}
+
+/** Blocks written one after another from an address, and where each one landed. */
+export class Blocks {
+  parts: Uint8Array[] = []
+  /** Where the next block goes. */
+  length: number
+  constructor(from: number) { this.length = from }
+  /** Appends a block (its length, then its bytes) and returns its address. */
+  add(bytes: Uint8Array): number {
+    const address = this.length
+    const head = Buffer.alloc(4)
+    head.writeUInt32LE(bytes.length)
+    this.parts.push(head, bytes)
+    this.length += 4 + bytes.length
+    return address
+  }
+}
+
+/** What ends a file: the word before the footer's address, when the device writes one, and the address. */
+export function ending(word: string, footer: number): Uint8Array {
+  const end = Buffer.alloc(word.length + 4)
+  end.write(word, 'latin1')
+  end.writeUInt32LE(footer, word.length)
+  return end
+}
+
+/** The pictures' sizes against the screen's: a page that doesn't fit is a mistake in what was asked. */
+export function fits(pages: NewPage[], pattern: Pattern): void {
   for (const [i, page] of pages.entries()) {
     if (page.picture && (page.picture.width !== pattern.width || page.picture.height !== pattern.height)) {
       throw new Error(`page ${i + 1}'s picture is ${page.picture.width} x ${page.picture.height}, and the ${pattern.name}'s screen is ${pattern.width} x ${pattern.height}`)
     }
   }
+}
 
-  const parts: Uint8Array[] = [Buffer.from(`noteSN_FILE_VER_${pattern.version}`, 'latin1')]
-  let length = parts[0].length
-  /** Appends a block (its length, then its bytes) and returns its address. */
-  const add = (bytes: Uint8Array): number => {
-    const address = length
-    const head = Buffer.alloc(4)
-    head.writeUInt32LE(bytes.length)
-    parts.push(head, bytes)
-    length += 4 + bytes.length
-    return address
-  }
-
-  const header = add(block(pattern.header.map(([k, v]): [string, string] =>
-    [k, k === 'FILE_ID' ? id('F', now, 0, random) : k === 'FINALOPERATION_PAGE' || k === 'FINALOPERATION_LAYER' ? '1' : v])))
-
-  // Templates come first, each stored once: plain white, and one for each picture that is a page's template.
-  const blank = encodeRle({ width: pattern.width, height: pattern.height, data: new Uint8Array(size).fill(0xff) })
-  const styles: [name: string, address: number][] = []
+/**
+ * Writes pages as blocks, and returns each page's address. `styles` is the templates the file
+ * already has, by name; a template a page needs and the file lacks is written and added to it:
+ * plain white, and one for each picture that is a page's template, each stored once.
+ */
+export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, styles: Map<string, number>, now: Date, random: () => string): number[] {
+  const blank = encodeRle({ width: pattern.width, height: pattern.height, data: new Uint8Array(pattern.width * pattern.height).fill(0xff) })
   const style = (name: string, content: Uint8Array): number => {
-    const had = styles.find(([n]) => n === name)
-    if (had) return had[1]
-    const address = add(content)
-    styles.push([name, address])
+    const had = styles.get(name)
+    if (had !== undefined) return had
+    const address = blocks.add(content)
+    styles.set(name, address)
     return address
   }
+  // Templates come first, before the pages that use them, as the device has them.
   const templates = pages.map((page): [name: string, address: number] => {
     if (!page.picture || (page.where ?? 'template') !== 'template') return [pattern.white, style(pattern.white, blank)]
     const content = encodeRle(page.picture)
@@ -232,13 +268,13 @@ export function writeNotebook(pages: NewPage[], options: WriteOptions): Uint8Arr
   const layerRecord = (name: string, bitmap: number): Uint8Array =>
     block([['LAYERTYPE', 'NOTE'], ['LAYERPROTOCOL', 'RATTA_RLE'], ['LAYERNAME', name], ['LAYERPATH', 0], ['LAYERBITMAP', bitmap], ['LAYERVECTORGRAPH', 0], ['LAYERRECOGN', 0]])
 
-  const pageAddresses = pages.map((page, i) => {
+  return pages.map((page, i) => {
     const where = page.where ?? 'template'
     const picture = page.picture ? encodeRle(page.picture) : undefined
-    const main = add(layerRecord('MAINLAYER', add(picture && where === 'ink' ? picture : blank)))
-    const layer1 = picture && where === 'layer' ? add(layerRecord('LAYER1', add(picture))) : 0
-    const background = add(layerRecord('BGLAYER', templates[i][1]))
-    return add(block([
+    const main = blocks.add(layerRecord('MAINLAYER', blocks.add(picture && where === 'ink' ? picture : blank)))
+    const layer1 = picture && where === 'layer' ? blocks.add(layerRecord('LAYER1', blocks.add(picture))) : 0
+    const background = blocks.add(layerRecord('BGLAYER', templates[i][1]))
+    return blocks.add(block([
       ['PAGESTYLE', templates[i][0]], ['PAGESTYLEMD5', 0], ['LAYERINFO', layerInfo(layer1 !== 0)],
       ['LAYERSEQ', layer1 ? 'MAINLAYER,LAYER1,BGLAYER' : 'MAINLAYER,BGLAYER'],
       ['MAINLAYER', main], ['LAYER1', layer1], ['LAYER2', 0], ['LAYER3', 0], ['BGLAYER', background],
@@ -247,17 +283,4 @@ export function writeNotebook(pages: NewPage[], options: WriteOptions): Uint8Arr
       ['EXTERNALLINKINFO', 0], ['IDTABLE', 0], ['ORIENTATION', 1000], ['PAGETEXTBOX', 0], ['DISABLE', 'none'],
     ]))
   })
-
-  const footer = add(block([
-    ...pageAddresses.map((address, i): [string, number] => [`PAGE${i + 1}`, address]),
-    ...(pattern.cover ? [['COVER_0', 0] as [string, number]] : []),
-    ['DIRTY', 0], ['FILE_FEATURE', header],
-    ...styles.map(([name, address]): [string, number] => [`STYLE_${name}`, address]),
-  ]))
-  const end = Buffer.alloc(8)
-  end.write('tail', 'latin1')
-  end.writeUInt32LE(footer, 4)
-  const file = Buffer.concat([...parts, end])
-  parse(file) // what was written reads back: a mistake here is a mistake in this code, not in what was asked
-  return file
 }
