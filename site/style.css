@@ -56,7 +56,7 @@ main > section { padding-block: clamp(32px, 5vw, 56px); }
   border-bottom: 2px solid var(--ink);
 }
 .brand, .button, .sk { background-image: none; }
-.brand { display: flex; align-items: baseline; gap: 10px; font-size: 34px; font-weight: 900; text-decoration: none; }
+.brand { display: flex; align-items: baseline; gap: 4px; font-size: 34px; font-weight: 900; text-decoration: none; }
 /* The word stands on the nib, as in brand/freehand-wordmark.svg. On the baseline an image sits on its
    bottom edge; the nib's tip is a little above that, and the hand writes a little below its line, so
    the mark drops by both. */
@@ -78,7 +78,7 @@ main > section { padding-block: clamp(32px, 5vw, 56px); }
    at every width. They sit beside the name while there's room; on a phone they wrap under it and
    spread across the screen, so the header is never more than two lines tall. */
 .brand { font-size: clamp(28px, 2.6vw, 34px); line-height: 1; }
-.brand img { width: clamp(32px, 3vw, 40px); height: auto; }
+.brand img { width: clamp(36px, 3.4vw, 46px); height: auto; }
 .nav nav { flex-wrap: nowrap; gap: clamp(8px, 2.4vw, 32px); }
 .nav nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 44px; padding: 2px 0 0; background: none; font-size: 17px; line-height: 1; white-space: nowrap; }
 .nav nav a:hover .icon { opacity: 0.6; }
