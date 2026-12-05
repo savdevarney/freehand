@@ -148,15 +148,16 @@ main > .halves { padding-top: 0; }
 .halves h2 { font-size: clamp(30px, 2.8vw, 38px); }
 
 /* ---- ask from the page ---- */
-/* The heading, then three rows: what it is beside the drawing, the real screens, then how to get it. Each row is as
-   tall as its own content, so the drawing never floats beside a column twice its height. */
-.ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(24px, 3.5vw, 40px) clamp(28px, 4.5vw, 56px); align-items: center; }
-@media (min-width: 820px) { .ask { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
-.ask-words { display: flex; flex-direction: column; gap: 14px; max-width: 44ch; }
-/* The heading spans both columns, so it stays on one line beside nothing. */
-.ask-title { grid-column: 1 / -1; font-size: clamp(36px, 4vw, 56px); margin-bottom: calc(-1 * clamp(8px, 1.5vw, 20px)); }
+/* The heading, the words beside the drawing of the idea, the real screens, then how to get it.
+   The words and the drawing stay side by side while both fit (the words 280px, the drawing 340px).
+   Below that the drawing goes on top, wrap-reverse putting the later one first, so the words sit
+   between the drawing and the screenshots and a mock-up is never read as one of them. */
+.ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(24px, 3.5vw, 40px); }
+.ask-title { font-size: clamp(36px, 4vw, 56px); margin-bottom: calc(-1 * clamp(8px, 1.5vw, 20px)); }
+.ask-intro { display: flex; flex-wrap: wrap-reverse; align-items: center; gap: clamp(24px, 3.5vw, 40px) clamp(28px, 4.5vw, 56px); }
+.ask-words { flex: 5 1 280px; display: flex; flex-direction: column; gap: 14px; max-width: 44ch; }
 .ask-words .small { font-size: 0.85em; color: var(--ink-2); }
-.ask-device { width: 100%; height: auto; }
+.ask-device { flex: 6 1 340px; min-width: 0; max-width: 860px; height: auto; }
 
 /* Real screens from a Supernote, the one place the page shows a screen rather than a drawing.
    Six across while each can be ~110px wide, three below that, two on a narrow phone: sized by the

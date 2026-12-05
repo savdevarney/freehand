@@ -87,14 +87,17 @@
 
   <section class="wrap ask" id="ask" aria-labelledby="ask-title">
     <h2 id="ask-title" class="ask-title"><span aria-hidden="true">✦</span> ask from the page</h2>
-    <div class="ask-words">
-      <p>Write a question where you're thinking, lasso it and tap ✦ Ask. Claude reads it with the pages around it and answers beside them, and you can keep talking it through.</p>
-      <p>A ✦ stays on the page, so a tap brings the conversation back, even after a restart.</p>
-      <p class="small">On Supernote for now, with your own Claude API key or your own Claude agent. Claude sees only what you ask about. <a href="https://github.com/savdevarney/freehand/tree/main/ask-agent">How Ask Agent works</a></p>
+    <div class="ask-intro">
+      <div class="ask-words">
+        <p>Write a question where you're thinking, lasso it and tap ✦ Ask. Claude reads it with the pages around it and answers beside them, and you can keep talking it through.</p>
+        <p>A ✦ stays on the page, so a tap brings the conversation back, even after a restart.</p>
+        <p class="small">On Supernote for now, with your own Claude API key or your own Claude agent. Claude sees only what you ask about. <a href="https://github.com/savdevarney/freehand/tree/main/ask-agent">How Ask Agent works</a></p>
+      </div>
+      <img class="ask-device" src="images/ask.svg" width="820" height="500" loading="lazy"
+           alt="An e-ink device on its side. On the notebook page, a handwritten question, what's the strongest case against this?, is lassoed, with a ✦ beside it. In a panel beside the page, Claude is answering, with a box below to follow up.">
     </div>
-    <img class="ask-device" src="images/ask.svg" width="820" height="500" loading="lazy"
-         alt="An e-ink device on its side. On the notebook page, a handwritten question, what's the strongest case against this?, is lassoed, with a ✦ beside it. In a panel beside the page, Claude is answering, with a box below to follow up.">
     <figure class="ask-real">
+      <figcaption>On a real Supernote.</figcaption>
       <ol>
         <li><span class="shell"><img src="images/ask-1-lasso.webp" width="600" height="800" loading="lazy"
                  alt="A Supernote page with a handwritten question, tell me more about freehand.sh, circled by the lasso."></span><span>1 · lasso it</span></li>
@@ -109,7 +112,6 @@
         <li><span class="shell"><img src="images/ask-6-list.webp" width="600" height="800" loading="lazy"
                  alt="Ask Agent's list of conversations, newest first: test p. 2, marked replied, with the start of Claude's answer and the date."></span><span>6 · every conversation</span></li>
       </ol>
-      <figcaption>On a real Supernote.</figcaption>
     </figure>
     <!-- /ask-agent redirects to the current release's page on GitHub (site/_redirects). A test keeps it, and the version below, matching ask-agent/PluginConfig.json. -->
     <div class="sk get" id="get-ask-agent">
