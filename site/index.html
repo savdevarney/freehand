@@ -60,23 +60,23 @@
     </picture>
   </section>
 
+  <section class="wrap halves" aria-label="The two halves of the loop">
+    <div>
+      <h2>send anything</h2>
+      <p>A Google Doc, a markdown file, a web article: a PDF made for a pen, with room in the margin.</p>
+    </div>
+    <div>
+      <h2>the pen comes back</h2>
+      <p>Marks on a proof become edits. Notebook pages become notes, in your words.</p>
+    </div>
+  </section>
+
   <section class="wrap ask" id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title" class="ask-title"><span aria-hidden="true">✦</span> ask from the page</h2>
     <div class="ask-words">
-      <h2 id="ask-title"><span aria-hidden="true">✦</span> ask from the page</h2>
       <p>Write a question where you're thinking, lasso it and tap ✦ Ask. Claude reads it with the pages around it and answers beside them, and you can keep talking it through.</p>
       <p>A ✦ stays on the page, so a tap brings the conversation back, even after a restart.</p>
       <p class="small">On Supernote for now, with your own Claude API key or your own Claude agent. Claude sees only what you ask about. <a href="https://github.com/savdevarney/freehand/tree/main/ask-agent">How Ask Agent works</a></p>
-      <!-- /ask-agent.snplg redirects to the release file (site/_redirects). A test keeps it, and the version below, matching ask-agent/PluginConfig.json. -->
-      <div class="sk get" id="get-ask-agent">
-        <h3>get the plugin</h3>
-        <a class="sk button ink" href="/ask-agent.snplg">download Ask Agent</a>
-        <p class="get-file">AskAgent.snplg · version <span class="version">0.9.10</span> · Supernote</p>
-        <ol>
-          <li>Put it in <b>MyStyle</b> on your Supernote.</li>
-          <li><b>Settings → Apps → Plugins → Add Plugin</b>.</li>
-          <li>Add your Claude API key: <a href="https://github.com/savdevarney/freehand/blob/main/ask-agent/docs/getting-started.md">setup guide</a>.</li>
-        </ol>
-      </div>
     </div>
     <img class="ask-device" src="images/ask.svg" width="820" height="500" loading="lazy"
          alt="An e-ink device on its side. On the notebook page, a handwritten question, what's the strongest case against this?, is lassoed, with a ✦ beside it. In a panel beside the page, Claude is answering, with a box below to follow up.">
@@ -97,16 +97,18 @@
       </ol>
       <figcaption>On a real Supernote.</figcaption>
     </figure>
-  </section>
-
-  <section class="wrap three" aria-label="What it does">
-    <div>
-      <h2>send anything</h2>
-      <p>A Google Doc, a markdown file, a web article: a PDF made for a pen, with room in the margin.</p>
-    </div>
-    <div>
-      <h2>the pen comes back</h2>
-      <p>Marks on a proof become edits. Notebook pages become notes, in your words.</p>
+    <!-- /ask-agent redirects to the current release's page on GitHub (site/_redirects). A test keeps it, and the version below, matching ask-agent/PluginConfig.json. -->
+    <div class="sk get" id="get-ask-agent">
+      <div class="get-head">
+        <h3>get the plugin</h3>
+        <a class="sk button ink" href="/ask-agent">get it on GitHub</a>
+        <p class="get-file">Ask Agent <span class="version">0.9.10</span> · AskAgent.snplg on the release page</p>
+      </div>
+      <ol>
+        <li>Download <b>AskAgent.snplg</b> and put it in <b>MyStyle</b> on your Supernote.</li>
+        <li><b>Settings → Apps → Plugins → Add Plugin</b>.</li>
+        <li>Add your Claude API key: <a href="https://github.com/savdevarney/freehand/blob/main/ask-agent/docs/getting-started.md">setup guide</a>.</li>
+      </ol>
     </div>
   </section>
 
@@ -130,18 +132,18 @@
     </div>
     <ul class="ways" role="list">
       <li class="sk way">
-        <h3>ask for it</h3>
-        <p>Want it on your device, in your notes app or with your agent? Ask, or thumbs-up a <a href="https://github.com/savdevarney/freehand/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement">request that’s already there</a>. The most-wanted get built first.</p>
-        <a class="sk button ink" href="https://github.com/savdevarney/freehand/issues/new?template=request.yml">request it</a>
+        <h3>request</h3>
+        <p>Want another device, notes app or agent? Ask, or upvote an <a href="https://github.com/savdevarney/freehand/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement">open request</a>. The most-wanted come first.</p>
+        <a class="sk button ink" href="https://github.com/savdevarney/freehand/issues/new?template=request.yml">new request</a>
       </li>
       <li class="sk way">
-        <h3>build it</h3>
-        <p>Each seam is a small, documented piece. Add the one you need, and everyone with your setup gets it too.</p>
-        <a class="sk button" href="https://github.com/savdevarney/freehand/blob/main/CONTRIBUTING.md">contribute</a>
+        <h3>contribute</h3>
+        <p>Each seam is a small, documented piece. Add yours and everyone with your setup gets it.</p>
+        <a class="sk button" href="https://github.com/savdevarney/freehand/blob/main/CONTRIBUTING.md">read the guide</a>
       </li>
       <li class="sk way">
-        <h3>back it</h3>
-        <p>Freehand is free and open source. Sponsors keep it that way, and their requests go to the front of the list.</p>
+        <h3>sponsor</h3>
+        <p>Free and open source. Sponsors keep it that way, and their requests go first.</p>
         <a class="sk button" href="https://github.com/sponsors/savdevarney">sponsor</a>
       </li>
     </ul>

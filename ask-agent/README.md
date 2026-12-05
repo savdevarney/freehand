@@ -57,7 +57,7 @@ page with the selection highlighted. With the Claude API, an optional
 
 ## Install
 
-Download `AskAgent.snplg` from [freehand.sh/ask-agent.snplg](https://freehand.sh/ask-agent.snplg), which always points at the newest Ask Agent release, put it in your Supernote's `MyStyle` folder, then **Settings → Apps → Plugins → Add Plugin**. The rest of the setup is in [docs/getting-started.md](docs/getting-started.md).
+Download `AskAgent.snplg` from the newest Ask Agent release ([freehand.sh/ask-agent](https://freehand.sh/ask-agent) always points at it), put it in your Supernote's `MyStyle` folder, then **Settings → Apps → Plugins → Add Plugin**. The rest of the setup is in [docs/getting-started.md](docs/getting-started.md).
 
 ## Commands
 
