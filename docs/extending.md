@@ -38,7 +38,7 @@ A device is a handful of facts, spread over a few files today:
 
 | What | Where | For a Supernote |
 |---|---|---|
-| The page: size, margins, line spacing | `PAGE` in `src/core.ts` | 6 × 8 in, a wide right margin |
+| The page: the screen's size, the presets, the words that change a page | "The page" in `src/core.ts` (`SCREEN`, `PRESETS`, `PAGE_OPTIONS`) | 6 × 8 in; `study`, a wide margin for notes, when nothing else is said |
 | Its folders inside the synced drive | `DEVICES` in `cli/init.ts`, and `settings.json` | `Supernote/Note`, `Supernote/Document` |
 | Which synced files mean "new ink" | `wantedFile` in `src/watch.ts` | `.note` notebooks, `.mark` files beside PDFs |
 | Reading a notebook's pages | `Reader.notebook` in `src/devices/` | `src/devices/supernote/`: the `.note` format |

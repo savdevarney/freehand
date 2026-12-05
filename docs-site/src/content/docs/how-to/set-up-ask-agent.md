@@ -2,7 +2,7 @@
 title: Set up Ask Agent
 description: Install the Ask Agent plugin on a Supernote, give it a Claude API key, and ask Claude a question from the page.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 Ask Agent is a Supernote plugin for asking Claude from the page. Lasso a question you wrote in a notebook, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the conversation, with Claude's reply streaming in, lives in the plugin. This guide takes you from nothing to a first question. It was written against a Supernote Nomad (A6 X2) in November 2026.

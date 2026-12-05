@@ -4,6 +4,7 @@
  *   commands.md       from COMMANDS in cli/freehand.ts, and from each command's own header notes
  *   config.md         from the JSON Schema in cli/config.schema.ts
  *   schemas/config.json   that schema, for an editor to load
+ *   page.md           from PRESETS and PAGE_OPTIONS in src/core.ts
  *
  * generate.ts writes them (or, with --check, compares them with what is committed). The TypeScript
  * API is generated at build time by starlight-typedoc instead (docs-site/astro.config.ts).
@@ -14,6 +15,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COMMANDS } from '../../cli/freehand.ts'
 import { configSchema } from '../../cli/config.schema.ts'
+import { PAGE_OPTIONS, PRESETS, pageLayout, readPage, resolvePage, type PageOptions, type Preset } from '../../src/core.ts'
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REPO = 'https://github.com/savdevarney/freehand'
@@ -140,6 +142,93 @@ export function configPage(): string {
   ].join('\n')
 }
 
+// ---------------------------------------------------------------------------------------------
+// The page
+
+export function pagePage(): string {
+  const names = Object.keys(PRESETS) as Preset[]
+  const inches = (n: number): string => `${Math.round(n * 100) / 100} in`
+  const where = (p: PageOptions): string => [p.margin ? 'beside the words' : '', p.spacing === 'double' ? 'between the lines' : '', p.room ? 'under each section' : ''].filter(Boolean).join(', ') || 'nowhere: it is for reading'
+  const presetRows = names.map((name) => {
+    const page = resolvePage([readPage(name)])
+    return `| \`${name}\` | ${cell(PRESETS[name].use)} | ${where(page)} | ${page.size} | ${page.spacing} |`
+  })
+  const optionRows = PAGE_OPTIONS.map((o) => {
+    const usual = String(resolvePage([])[o.name])
+    const words = o.words.map((w) => `\`${w}\``).join(', ')
+    return `| ${o.name} | ${words} | ${typeof resolvePage([])[o.name] === 'boolean' ? (usual === 'true' ? `\`${o.name}\`` : `\`no-${o.name}\``) : `\`${usual}\``} | ${cell(o.about)} |`
+  })
+  const sizeRows = (PAGE_OPTIONS.find((o) => o.name === 'size')?.words ?? []).map((size) => {
+    const l = pageLayout(resolvePage([readPage(size)]))
+    return `| \`${size}\` | ${inches(l.width)} × ${inches(l.height)} | ${Math.round((6 / l.width) * 100)}% |`
+  })
+  return [
+    '---',
+    'title: The page',
+    'description: Every page preset and every word that changes a page, and where each can be set.',
+    'sidebar:',
+    '  order: 5',
+    '---',
+    '',
+    banner('PRESETS and PAGE_OPTIONS in src/core.ts'),
+    '',
+    'A page is described in a few plain words: `study`, `article large`, `edit left`. One word is a **preset**, a page made for one way of using paper. The other words each change one thing about it. The same words work everywhere a page can be chosen. To pick one for a job, see [choose a page](/docs/how-to/choose-a-page/).',
+    '',
+    '## Presets',
+    '',
+    '| Preset | For | Where you write | Size | Line spacing |',
+    '|---|---|---|---|---|',
+    ...presetRows,
+    '',
+    `With nothing said, the page is \`study\`, with the notes margin on the right. A proof needs somewhere to write, so it can't be sent on a page with none (\`article\` or \`reference\` as they come).`,
+    '',
+    '## Words that change a page',
+    '',
+    '| Option | Words | With nothing said | What it does |',
+    '|---|---|---|---|',
+    ...optionRows,
+    '',
+    'Put them after a preset, in any order: `article huge`, `study open left`, `reference margin`. Words may be separated by spaces or commas, and `left-handed` reads as `left`. A word Freehand doesn\'t know stops the send with a message naming the words it does.',
+    '',
+    '## Size',
+    '',
+    'Size scales the whole page rather than the type. Your device fits each page to its screen, so a smaller page reads larger: the words, the pictures and the spacing all grow together, and a Google Doc and a markdown file come out alike. The margins keep the same share of the screen.',
+    '',
+    '| Size | The page | Reads at |',
+    '|---|---|---|',
+    ...sizeRows,
+    '',
+    '## Where a page is set',
+    '',
+    'Choices are layered, widest first. A later one wins:',
+    '',
+    '| Where | How | Reaches |',
+    '|---|---|---|',
+    '| Your usual page | `"page": "study left"` in [`settings.json`](/docs/reference/settings-json/) | everything you send, except from a repo that a GitHub workflow sends (it can\'t read your Drive) |',
+    '| A repo | `page: article` in [`paper.yml`](/docs/reference/paper-yml/), for the repo or for one entry | that repo\'s copies and proofs |',
+    '| A markdown file | `freehand: {page: worksheet}` in its frontmatter | that file, wherever it is sent from |',
+    '| A Google Doc | `page: article` in its tag, or the **Page** menu in the Freehand panel | that Doc, every time it is sent |',
+    '| One send | `--page "article large"` on [`freehand render`](/docs/reference/commands/#render), or `"page"` in a request to the script | that send only |',
+    '',
+    'The most specific preset named is the starting point. A word set on top of a preset stays, whichever preset wins. So `"page": "huge left"` in `settings.json` keeps every page huge with its notes margin on the left, and a send that says `article` gets `article huge left`.',
+    '',
+    '## Your own presets',
+    '',
+    'Give a set of words a name, in `settings.json` or in a repo\'s `paper.yml`, and use the name anywhere a preset goes:',
+    '',
+    '```json',
+    '"presets": { "recipe": "article huge", "minutes": "worksheet left" }',
+    '```',
+    '',
+    'A preset of yours may start from another of yours. Its name is one lowercase word that isn\'t already a page word.',
+    '',
+    '## What a send records',
+    '',
+    'Each record in `freehand/sent/` has a `page` line: the page the PDF was laid out on, as its shortest words (`study`, `article huge left`).',
+    '',
+  ].join('\n')
+}
+
 export function schemaFile(): string {
   return JSON.stringify(configSchema, null, 2) + '\n'
 }
@@ -149,6 +238,7 @@ export function generated(): Record<string, string> {
   return {
     'docs-site/src/content/docs/reference/commands.md': commandsPage(),
     'docs-site/src/content/docs/reference/config.md': configPage(),
+    'docs-site/src/content/docs/reference/page.md': pagePage(),
     'docs-site/public/schemas/config.json': schemaFile(),
   }
 }

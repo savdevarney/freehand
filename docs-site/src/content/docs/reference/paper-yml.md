@@ -15,9 +15,11 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `copies` | list | none | Reading copies, kept current on the device. Each entry is a glob (`docs/**/*.md`) or `{glob, folder}`. A copy is rewritten in place when its words, pictures or renderer change, so your marks stay beside it. Marks on a copy become notes. |
-| `proofs` | list | none | Proofs to send, one round each. Each entry is a file or `{file, title}`. The line is removed from the file once it's sent. Without a `title`, a proof is called `<repo name> <the file's title>`. |
+| `copies` | list | none | Reading copies, kept current on the device. Each entry is a glob (`docs/**/*.md`) or `{glob, folder, page}`. A copy is rewritten in place when its words, pictures, page or renderer change, so your marks stay beside it. Marks on a copy become notes. |
+| `proofs` | list | none | Proofs to send, one round each. Each entry is a file or `{file, title, page}`. The line is removed from the file once it's sent. Without a `title`, a proof is called `<repo name> <the file's title>`. |
 | `folder` | text | the copies folder in `settings.json` | Where this repo's copies land, as a path under the device's documents folder (`study/my-repo`). A path written from the top of Drive (`Supernote/Document/study/my-repo`) works too. A `{glob, folder}` entry in `copies` overrides it for those files. |
+| `page` | text | your usual page | This repo's page, in [page words](/docs/reference/page/): `article`, `study large`. A `page` on a `copies` or `proofs` entry adds to it for those files, and a file's own frontmatter (`freehand: {page: worksheet}`) adds to both. When your laptop sends the repo, `page` in `settings.json` sits under all of them; a GitHub workflow can't read your settings, so say everything here. Not passed to a renderer of the repo's own. |
+| `presets` | map | none | Page presets of this repo's own, by name: `{quiz: worksheet large}`. They add to the ones in `settings.json`. |
 | `edits` | `pull-request` or `main` | `pull-request` | How a proof's edits come back to the repo: as a pull request, or straight to the main branch. |
 | `placed_by` | `workflow` or `local` | `workflow` | Who sends this repo. `workflow` means GitHub Actions renders and the freehand script places the PDFs in Drive. `local` means `freehand watch` on your computer does both. Each only sends a repo that names it, so a repo is never sent twice. |
 | `renderers` | map | Freehand's own | A repo's own renderer for `copy`, `proof` or both. See below. |
@@ -29,9 +31,11 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 ```yaml
 placed_by: local
 folder: study/my-repo
+page: study
 copies:
   - docs/**/*.md
   - {glob: docs/research/*.md, folder: study/research}
+  - {glob: docs/quizzes/*.md, page: worksheet}
 proofs:
   - docs/plan.md
   - {file: docs/launch.md, title: "my-app launch plan"}

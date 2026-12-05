@@ -4,7 +4,15 @@
  *
  *   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
  *                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
- *                       [--place <drive> [--settings <file>] [--folder <path>]]
+ *                       [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]
+ *
+ * --page picks the page, in a few words: a preset (study, article, edit, worksheet, reference) and
+ * what to change (margin or no-margin, room or no-room; small, medium, large, huge; tight, normal,
+ * open, double; left, right). "article", "study large left". The words are layered, widest first:
+ * "page" in settings.json (when --place or --settings names one), --page-default (a repo's
+ * paper.yml), the file's own frontmatter (freehand: {page: worksheet}), then --page. Your own
+ * presets come from "presets" in settings.json, and from --presets <json>. With nothing said,
+ * the page is study: a wide margin for notes on the right. A proof needs somewhere to write.
  *
  * For markdown (in git or anywhere), and as an agent's fallback for a Google Doc when the person
  * hasn't installed the freehand script (export the Doc as markdown first). With the script, a
@@ -31,10 +39,11 @@ import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
 import { PDFDocument } from 'pdf-lib'
 import {
-  DONE_PAGE, PAGE, buildRecord, cleanMarkdown, footerLabel, pdfName, recordName, snapshot,
-  type Mode, type SourceRef,
+  DONE_PAGE, buildRecord, checkPage, cleanMarkdown, footerLabel, pageLayout, pdfName, readPage, recordName,
+  resolvePage, snapshot, type Mode, type OwnPresets, type PageOptions, type SourceRef,
 } from '../../src/core.ts'
-import { expand, localFolders, placeRendered } from '../../cli/place.ts'
+import { parse as parseYaml } from 'yaml'
+import { expand, localFolders, placeRendered, settingsFile } from '../../cli/place.ts'
 
 // Playwright's Chromium is installed with the machine, not this package; only what's used is typed.
 interface Tab { goto(url: string, o: { waitUntil: 'load' }): Promise<unknown>; evaluate<T>(fn: () => T): Promise<T>; pdf(o: object): Promise<Uint8Array> }
@@ -54,10 +63,36 @@ const place = opt('--place')
 const outDir = resolve(opt('--out') ?? (place ? mkdtempSync(join(tmpdir(), 'freehand-render-')) : '.'))
 const tags = (opt('--images') ?? '').split(',').map((t) => t.trim()).filter(Boolean)
 if (!file || !existsSync(file) || !title || !sourceLabel || (mode !== 'proof' && mode !== 'copy') || !(round >= 1)) {
-  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>] [--place <drive> [--settings <file>] [--folder <path>]]')
+  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>] [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]')
   process.exit(2)
 }
 const m: Mode = mode
+const text = readFileSync(file, 'utf8')
+
+/** What the file says of itself: `freehand: {page: worksheet}` in its frontmatter. */
+function ownPage(markdown: string): string | undefined {
+  const m = /^---\n([\s\S]*?)\n---\n/.exec(markdown)
+  if (!m) return undefined
+  try {
+    const page = ((parseYaml(m[1]) as { freehand?: { page?: unknown } } | null)?.freehand)?.page
+    return typeof page === 'string' ? page : undefined
+  } catch {
+    return undefined // someone else's frontmatter, in a shape we don't read
+  }
+}
+
+let choice: PageOptions
+try {
+  const settingsPath = opt('--settings') ? expand(opt('--settings')!) : place ? settingsFile(expand(place)) : null
+  const mine = (settingsPath && existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {}) as { page?: string; presets?: OwnPresets }
+  const own: OwnPresets = { ...(mine.presets ?? {}), ...(JSON.parse(opt('--presets') ?? '{}') as OwnPresets) }
+  choice = resolvePage([mine.page, opt('--page-default'), ownPage(text), opt('--page')].map((words) => readPage(words, own)))
+  checkPage(m, choice)
+} catch (e) {
+  console.error(e instanceof Error ? e.message : String(e))
+  process.exit(2)
+}
+const PAGE = pageLayout(choice)
 const source = { label: sourceLabel, ...JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') } as SourceRef
 if (source.kind === 'file' && !('path' in source)) Object.assign(source, { path: file })
 mkdirSync(outDir, { recursive: true })
@@ -65,7 +100,7 @@ mkdirSync(outDir, { recursive: true })
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c)
 const name = recordName(title, m, round, date)
 const label = footerLabel({ source: sourceLabel, mode: m, round, date, version })
-const md = cleanMarkdown(readFileSync(file, 'utf8'))
+const md = cleanMarkdown(text)
 
 // Images: data URIs and web addresses pass through; relative paths resolve from the file's folder.
 const body = (marked.parse(md) as string).replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
@@ -73,10 +108,11 @@ const body = (marked.parse(md) as string).replace(/<img src="(?!https?:|file:|da
 
 const css = `
   body { font-family: Charter, 'Bitstream Charter', 'Liberation Serif', 'DejaVu Serif', serif;
-         font-size: 11.5pt; line-height: 1.7; color: #111; }
+         font-size: ${PAGE.fontPt}pt; line-height: ${PAGE.lineHeight}; color: #111; }
   h1 { font-size: 18pt; line-height: 1.25; margin: 0 0 0.6em; }
   h2 { font-size: 14pt; line-height: 1.3; margin: 1.4em 0 0.4em; }
   h3 { font-size: 12pt; margin: 1.2em 0 0.3em; }
+  td, th, pre, .done-page { line-height: ${Math.min(PAGE.lineHeight, 1.7)}; }
   p, li { margin: 0 0 0.75em; }
   ul, ol { padding-left: 1.2em; }
   img { max-width: 100%; display: block; margin: 0.6em 0; break-inside: avoid; }
@@ -89,6 +125,10 @@ const css = `
   .hint { font-size: 9pt; color: #444; border-left: 3px solid #999; padding-left: 0.6em; }
   .box { display: inline-block; width: 0.6in; height: 0.6in; border: 2.5px solid #111; vertical-align: middle; }
   .done { font-size: 17pt; font-weight: bold; margin-left: 0.25in; vertical-align: middle; }
+  ${PAGE.room ? `/* Room under each section: before every heading, an empty section's too, but not between a heading and its parent. */
+  body > * + :is(h1, h2, h3, h4) { margin-top: ${PAGE.room}in; }
+  body > h1 + :is(h2, h3, h4), body > h2 + :is(h3, h4), body > h3 + h4 { margin-top: 0.4em; }
+  .room { height: ${PAGE.room}in; }` : ''}
 `
 const hasTitle = /^\s*#\s/.test(md)
 const donePage = m === 'proof'
@@ -97,7 +137,7 @@ const donePage = m === 'proof'
      <div class="hint">${esc(DONE_PAGE.hint(sourceLabel))}</div></section>`
   : ''
 const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head>
-  <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${donePage}</body></html>`
+  <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
 const inch = (n: number): string => `${n}in`
 const browser = await chromium.launch()
@@ -114,7 +154,7 @@ try {
     width: inch(PAGE.width), height: inch(PAGE.height), printBackground: true,
     margin: { top: inch(PAGE.margin.top), right: inch(PAGE.margin.right), bottom: inch(PAGE.margin.bottom), left: inch(PAGE.margin.left) },
     displayHeaderFooter: true, headerTemplate: '<div></div>',
-    footerTemplate: `<div style="font-size:6.5pt;color:#777;width:100%;padding:0 0.5in;display:flex;justify-content:space-between;font-family:sans-serif">
+    footerTemplate: `<div style="font-size:6.5pt;color:#777;width:100%;padding:0 ${inch(Math.min(PAGE.margin.left, PAGE.margin.right))};display:flex;justify-content:space-between;font-family:sans-serif">
       <span>${esc(label)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
   })
   // Fixed metadata dates, so the same input and date give the same bytes.
@@ -132,7 +172,7 @@ try {
 
 const record = buildRecord({
   title, mode: m, round, date, sentAt: new Date().toISOString(), source, version, pages,
-  images: tags, sha256: createHash('sha256').update(bytes).digest('hex'), madeBy: 'freehand-render',
+  images: tags, sha256: createHash('sha256').update(bytes).digest('hex'), madeBy: 'freehand-render', page: choice,
 })
 writeFileSync(join(outDir, pdfName(title, m, round, date)), bytes)
 writeFileSync(join(outDir, `${name}.md`), snapshot(md, tags))

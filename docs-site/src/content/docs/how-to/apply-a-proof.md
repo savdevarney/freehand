@@ -2,7 +2,7 @@
 title: Apply a proof's marks
 description: Have your AI turn the marks on a finished proof into edits, and keep what needs your yes for you.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 When you tick the **Done** box on a proof's last page and sync, your AI can apply what you wrote: clear edits go into the source, and comments and questions wait for your yes. This is the job of the `freehand-apply` skill.

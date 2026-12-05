@@ -33,9 +33,9 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parse, parseDocument } from 'yaml'
-import { buildRecord, pdfName, snapshot, type Mode, type SentRecord } from '../../src/core.ts'
+import { buildRecord, pdfName, readPage, snapshot, type Mode, type OwnPresets, type SentRecord } from '../../src/core.ts'
 import { runnable, source } from '../../src/where.ts'
-import { expand, localFolders, placeBatches } from '../../cli/place.ts'
+import { expand, localFolders, placeBatches, settingsFile } from '../../cli/place.ts'
 import { slugOf } from '../setup/add-repo.ts'
 
 // The renderer runs as this file does (from source, or from the build); what's fingerprinted is
@@ -54,9 +54,9 @@ export const MAX_BATCHES = 4
 /** A Drive folder: its full path from My Drive, and its ID when paper.yml knows it. */
 export interface FolderRef { path: string; id: string }
 /** A copy rule: the files it matches, and the folder under the e-ink device's documents folder they go to. */
-export interface CopyRule { glob: string; folder: string | null }
+export interface CopyRule { glob: string; folder: string | null; page: string | null }
 /** A queued proof: one markdown file, and the title to send it under (else one is made). */
-export interface ProofLine { index: number; file: string; title: string | null }
+export interface ProofLine { index: number; file: string; title: string | null; page: string | null }
 
 /**
  * A repo's own renderer for one mode, for a repo whose pages look its own way. `run` is called from
@@ -73,6 +73,9 @@ export interface Paper {
   copies: CopyRule[]
   proofs: ProofLine[]
   folder: string | null
+  /** The repo's page, in words ("study", "article large"), and presets of its own, by name. */
+  page: string | null
+  presets: OwnPresets
   edits: 'pull-request' | 'main'
   placedBy: string
   drive: { root: FolderRef; proofs: FolderRef | null; copies: FolderRef | null; folders: FolderRef[] }
@@ -82,9 +85,11 @@ const trimPath = (p: unknown): string => String(p ?? '').split('/').map((s) => s
 const ref = (r: { path?: string; id?: string } | undefined): FolderRef | null => (r ? { path: trimPath(r.path), id: r.id ?? '' } : null)
 
 interface RawPaper {
-  copies?: (string | { glob: string; folder?: string })[]
-  proofs?: (string | { file: string; title?: string })[]
+  copies?: (string | { glob: string; folder?: string; page?: string })[]
+  proofs?: (string | { file: string; title?: string; page?: string })[]
   folder?: string
+  page?: string
+  presets?: Record<string, string>
   edits?: string
   placed_by?: string
   drive?: { root?: FolderRef; proofs?: FolderRef; copies?: FolderRef; folders?: FolderRef[] }
@@ -110,9 +115,11 @@ export function readPaper(text: string): Paper {
   }
   return {
     renderers,
-    copies: (raw.copies ?? []).map((c) => (typeof c === 'string' ? { glob: c, folder: null } : { glob: c.glob, folder: underRoot(c.folder) })),
-    proofs: (raw.proofs ?? []).map((p, index) => (typeof p === 'string' ? { index, file: p, title: null } : { index, file: p.file, title: p.title ?? null })),
+    copies: (raw.copies ?? []).map((c) => (typeof c === 'string' ? { glob: c, folder: null, page: null } : { glob: c.glob, folder: underRoot(c.folder), page: c.page ?? null })),
+    proofs: (raw.proofs ?? []).map((p, index) => (typeof p === 'string' ? { index, file: p, title: null, page: null } : { index, file: p.file, title: p.title ?? null, page: p.page ?? null })),
     folder: underRoot(raw.folder),
+    page: raw.page ?? null,
+    presets: raw.presets ?? {},
     edits: raw.edits === 'main' ? 'main' : 'pull-request',
     placedBy: raw.placed_by ?? 'workflow',
     drive: { root, proofs: ref(d.proofs), copies: ref(d.copies), folders: (d.folders ?? []).map((f) => ref(f)!).filter((f) => f.path) },
@@ -198,8 +205,8 @@ export interface Manifest {
 
 export const emptyManifest = (): Manifest => ({ copies: {}, rounds: {} })
 
-/** What a copy is built from: its words, every local picture it shows, and the renderer. */
-export function fingerprint(file: string, renderer: string[] = SOURCES): string {
+/** What a copy is built from: its words, every local picture it shows, the renderer, and the page it was asked for. */
+export function fingerprint(file: string, renderer: string[] = SOURCES, page = ''): string {
   const h = createHash('sha256')
   const text = readFileSync(file, 'utf8')
   h.update(text)
@@ -211,6 +218,7 @@ export function fingerprint(file: string, renderer: string[] = SOURCES): string 
     if (existsSync(p)) h.update(readFileSync(p))
   }
   for (const r of renderer) h.update(readFileSync(r))
+  if (page) h.update(`\npage: ${page}`)
   return h.digest('hex').slice(0, 16)
 }
 
@@ -232,13 +240,27 @@ export interface Due {
   place: Place
   fingerprint?: string
   proof?: number // its index in paper.yml's queue
+  /** The page asked for, widest first: the person's usual, the repo's, this entry's. The file's own frontmatter still wins. */
+  page?: string
+  presets?: OwnPresets
 }
 
 export interface Plan { paper: Paper; manifest: Manifest; due: Due[]; repoName: string }
 
-export function plan(repo: string, manifest: Manifest, repoName: string, renderer?: string[]): Plan {
+/** The person's own page settings (settings.json), when this computer can read them. A workflow can't. */
+export interface Mine { page?: string; presets?: OwnPresets }
+
+export function plan(repo: string, manifest: Manifest, repoName: string, renderer?: string[], mine: Mine = {}): Plan {
   const file = join(repo, 'paper.yml')
   const paper = readPaper(existsSync(file) ? readFileSync(file, 'utf8') : '')
+  const presets: OwnPresets = { ...(mine.presets ?? {}), ...paper.presets }
+  const ownPresets: { presets?: OwnPresets } = Object.keys(presets).length ? { presets } : {}
+  const pageFor = (entry: string | null): { page?: string } => {
+    const words = [mine.page, paper.page, entry].filter(Boolean).join(' ')
+    try { readPage(words, presets) } catch (e) { throw new Error(`paper.yml: ${(e as Error).message}`) }
+    return words ? { page: words } : {}
+  }
+  const stamp = (page: string | undefined): string => (page || ownPresets.presets ? `${page ?? ''} ${ownPresets.presets ? JSON.stringify(presets) : ''}`.trim() : '')
   const rounds = { ...manifest.rounds }
   const next = (mode: Mode, title: string): number => (rounds[`${mode}:${title}`] = (rounds[`${mode}:${title}`] ?? 0) + 1)
   const due: Due[] = []
@@ -248,12 +270,13 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
       if (!rule) continue
       const title = titleOf(readFileSync(join(repo, path), 'utf8'), path)
       const own = paper.renderers.copy
-      const fp = fingerprint(join(repo, path), own ? own.files.map((f) => join(repo, f)) : renderer)
+      const page = own ? {} : pageFor(rule.page)
+      const fp = fingerprint(join(repo, path), own ? own.files.map((f) => join(repo, f)) : renderer, own ? '' : stamp(page.page))
       const name = pdfName(title, 'copy', 1)
       const last = manifest.copies[path]
       // A repo's own renderer names its copies, so only what it is built from counts.
       if (last && last.fingerprint === fp && (own || last.pdf === name)) continue
-      due.push({ mode: 'copy', path, title, round: next('copy', title), place: placeFor('copy', rule.folder ?? paper.folder, name, paper.drive), fingerprint: fp })
+      due.push({ mode: 'copy', path, title, round: next('copy', title), place: placeFor('copy', rule.folder ?? paper.folder, name, paper.drive), fingerprint: fp, ...page, ...(own ? {} : ownPresets) })
     }
   }
   for (const p of paper.proofs) {
@@ -262,7 +285,7 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
     // A repo's proofs start with its name, so the e-ink device's proofs folder sorts by where they came from.
     const title = p.title ?? `${repoName} ${titleOf(readFileSync(join(repo, path), 'utf8'), path)}`
     const round = next('proof', title)
-    due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index })
+    due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index, ...(paper.renderers.proof ? {} : { ...pageFor(p.page), ...ownPresets }) })
   }
   return { paper, manifest, due, repoName }
 }
@@ -280,7 +303,8 @@ export const renderWithRenderTs: Renderer = (d, o) => {
   const source = `${o.repoSlug.split('/').pop()}: ${d.path}`
   const ref = { kind: 'git', repo: o.repoSlug, path: d.path, commit: o.commit, ...(d.mode === 'proof' ? { edits: o.edits } : {}) }
   const out = execFileSync(process.execPath, [RENDERER, join(o.repo, d.path), '--mode', d.mode, '--title', d.title, '--source', source,
-    '--version', `commit ${o.commit.slice(0, 7)}`, '--source-ref', JSON.stringify(ref), '--round', String(d.round), '--date', o.date, '--out', work],
+    '--version', `commit ${o.commit.slice(0, 7)}`, '--source-ref', JSON.stringify(ref), '--round', String(d.round), '--date', o.date, '--out', work,
+    ...(d.page ? ['--page-default', d.page] : []), ...(d.presets ? ['--presets', JSON.stringify(d.presets)] : [])],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
   const parsed = JSON.parse(out.trim().split('\n').pop()!) as SentRecord
   return { pdf: join(work, parsed.pdf), record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work }
@@ -445,8 +469,10 @@ function main(): void {
   const manifest: Manifest = existsSync(join(repo, manifestPath))
     ? { ...emptyManifest(), ...JSON.parse(readFileSync(join(repo, manifestPath), 'utf8')) as Partial<Manifest> }
     : emptyManifest()
-  const p = plan(repo, manifest, repoSlug.split('/').pop()!)
   const drive = opt('--place')
+  // On a computer the person's settings are at hand, so their usual page and their own presets apply.
+  const mine = drive ? readMine(opt('--settings') ? expand(opt('--settings')!) : settingsFile(expand(drive))) : {}
+  const p = plan(repo, manifest, repoSlug.split('/').pop()!, undefined, mine)
   // paper.yml says who places this repo's PDFs; anyone else only lists what it would send.
   const placer = drive ? 'local' : 'workflow'
   const why = p.paper.placedBy !== placer ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
@@ -478,6 +504,12 @@ function main(): void {
     console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
     if (!process.env.GITHUB_OUTPUT) process.exitCode = 1
   }
+}
+
+function readMine(file: string): Mine {
+  if (!existsSync(file)) return {}
+  const s = JSON.parse(readFileSync(file, 'utf8')) as Mine
+  return { ...(typeof s.page === 'string' ? { page: s.page } : {}), ...(s.presets ? { presets: s.presets } : {}) }
 }
 
 /**

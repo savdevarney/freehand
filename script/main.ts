@@ -24,9 +24,9 @@
  */
 
 import {
-  DONE_PAGE, PAGE, POINTS_PER_INCH, buildRecord, countPdfPages, footerLabel, folderPath, nextRound,
-  parseTag, pdfName, recordName, snapshot, textWidthPt, withTag,
-  type Mode, type SentRecord, type Tag,
+  DONE_PAGE, POINTS_PER_INCH, buildRecord, checkPage, countPdfPages, footerLabel, folderPath, nextRound,
+  pageLayout, parseTag, pdfName, readPage, recordName, resolvePage, snapshot, textWidthPt, withTag,
+  type Mode, type OwnPresets, type PageLayout, type SentRecord, type Tag,
 } from '../src/core.ts'
 import { dispatch, watchTablet, watcherConfigured, watcherStatus } from './watch.ts'
 import { ALIVE_FILE, handedOff } from '../src/watch.ts'
@@ -51,9 +51,12 @@ interface Settings {
   inbox?: FolderRef
   /** The person's time zone (IANA, for example Europe/Paris), for the dates on what is sent. Default: the script's, UTC as shipped. */
   timeZone?: string
+  /** The person's usual page, in words ("study left"), and presets of their own, by name. */
+  page?: string
+  presets?: OwnPresets
 }
 
-interface SendRequest { docId: string; mode?: Mode; folder?: string }
+interface SendRequest { docId: string; mode?: Mode; folder?: string; page?: string }
 
 type Request =
   | ({ op: 'send' } & SendRequest)
@@ -220,7 +223,7 @@ function handle(s: Settings, req: Request): Record<string, unknown> {
     const file = DriveApp.getFileById(req.docId)
     const tag = parseTag(file.getDescription())
     const mode: Mode = req.mode || tag?.mode || 'proof'
-    const record = sendDoc(s, { docId: req.docId, mode, folder: req.folder ?? tag?.folder }, tag)
+    const record = sendDoc(s, { docId: req.docId, mode, folder: req.folder ?? tag?.folder, page: req.page }, tag)
     return { record }
   }
   if (req.op === 'scan') return { sent: scanTags(s) }
@@ -322,11 +325,15 @@ function sendDoc(s: Settings, req: Required<Pick<SendRequest, 'docId' | 'mode'>>
   const source = { label: `Google Doc: ${title}`, kind: 'google-doc' as const, id: req.docId, revision }
   const label = footerLabel({ source: source.label, mode: req.mode, round, date, version })
   const markdown = exportMarkdown(req.docId)
+  // The page: the person's default, then the tag's (when it was written for this mode), then this request's.
+  const asked = req.page ?? (tag && tag.mode === req.mode ? tag.page : undefined)
+  const page = resolvePage([s.page, asked].map((words) => readPage(words, s.presets)))
+  checkPage(req.mode, page)
 
   const work = src.makeCopy(`${name} (being made)`, sentFolder)
   try {
     const doc = DocumentApp.openById(work.getId())
-    const images = layOut(doc, label, req.mode, source.label)
+    const images = layOut(doc, label, req.mode, source.label, pageLayout(page))
     doc.saveAndClose()
 
     const pdf = work.getAs('application/pdf').setName(pdfName(title, req.mode, round, date))
@@ -340,15 +347,15 @@ function sendDoc(s: Settings, req: Required<Pick<SendRequest, 'docId' | 'mode'>>
     const record = buildRecord({
       title, mode: req.mode, round, date, sentAt: new Date().toISOString(), source, version, pages,
       images, sha256: hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)),
-      madeBy: 'freehand-script', pdfId,
+      madeBy: 'freehand-script', pdfId, page,
     })
     sentFolder.createFile(`${name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
     sentFolder.createFile(`${name}.md`, snapshot(markdown, images), 'text/markdown')
 
     const base: Tag = tag || { mode: req.mode, requested: false }
     const next: Tag = req.mode === 'proof'
-      ? { mode: 'proof', requested: false, round, sent: date, folder: base.folder }
-      : { mode: 'copy', requested: false, folder: req.folder || base.folder, updated: date }
+      ? { mode: 'proof', requested: false, round, sent: date, folder: base.folder, page: asked }
+      : { mode: 'copy', requested: false, folder: req.folder || base.folder, page: asked, updated: date }
     src.setDescription(withTag(src.getDescription(), next))
     console.log(`sent ${record.pdf} (${pages ?? '?'} pages)`)
     return record
@@ -361,20 +368,22 @@ function sendDoc(s: Settings, req: Required<Pick<SendRequest, 'docId' | 'mode'>>
  * Lays the working copy out for the e-ink device and returns its images' tags, in order. A tag is an
  * image's alt title (google-doc-images sets them), so a note beside an image maps to its source.
  */
-function layOut(doc: GoogleAppsScript.Document.Document, label: string, mode: Mode, sourceLabel: string): (string | null)[] {
+function layOut(doc: GoogleAppsScript.Document.Document, label: string, mode: Mode, sourceLabel: string, page: PageLayout): (string | null)[] {
   const body = doc.getBody()
   const tags = body.getImages().map((img) => img.getAltTitle() || null)
   const pt = POINTS_PER_INCH
-  body.setPageWidth(PAGE.width * pt).setPageHeight(PAGE.height * pt)
-    .setMarginTop(PAGE.margin.top * pt).setMarginBottom(PAGE.margin.bottom * pt)
-    .setMarginLeft(PAGE.margin.left * pt).setMarginRight(PAGE.margin.right * pt)
+  body.setPageWidth(page.width * pt).setPageHeight(page.height * pt)
+    .setMarginTop(page.margin.top * pt).setMarginBottom(page.margin.bottom * pt)
+    .setMarginLeft(page.margin.left * pt).setMarginRight(page.margin.right * pt)
 
-  const width = Math.floor(textWidthPt())
+  const width = Math.floor(textWidthPt(page))
   for (const img of body.getImages()) {
     const w = img.getWidth()
     if (w > width) img.setHeight(Math.round((img.getHeight() * width) / w)).setWidth(width)
   }
-  for (const p of body.getParagraphs()) p.setLineSpacing(PAGE.docLineSpacing)
+  const paragraphs = body.getParagraphs()
+  for (const p of paragraphs) p.setLineSpacing(page.docLineSpacing)
+  if (page.room) leaveRoom(paragraphs, page.room * pt)
 
   const footer = doc.getFooter() || doc.addFooter()
   footer.clear()
@@ -390,6 +399,27 @@ function layOut(doc: GoogleAppsScript.Document.Document, label: string, mode: Mo
     body.appendParagraph(DONE_PAGE.hint(sourceLabel)).editAsText().setFontSize(9).setForegroundColor('#444444')
   }
   return tags
+}
+
+/**
+ * Room to write under each section: space before every heading, and after the last paragraph.
+ * A heading right under its parent (a title, then the first section) gets none, and an empty
+ * section still gets its room. Blank paragraphs don't count as a section's words.
+ */
+function leaveRoom(paragraphs: GoogleAppsScript.Document.Paragraph[], room: number): void {
+  const H = DocumentApp.ParagraphHeading
+  const ranks = [H.TITLE, H.SUBTITLE, H.HEADING1, H.HEADING2, H.HEADING3, H.HEADING4, H.HEADING5, H.HEADING6]
+  const rank = (p: GoogleAppsScript.Document.Paragraph): number => ranks.indexOf(p.getHeading())
+  let above: number | null = null // the rank of the paragraph above: -1 for plain words, null at the top
+  let last: GoogleAppsScript.Document.Paragraph | null = null
+  for (const p of paragraphs) {
+    const r = rank(p)
+    if (r < 0 && !p.getText().trim()) continue
+    if (r >= 0 && above !== null && !(above >= 0 && above < r)) p.setSpacingBefore(room)
+    above = r
+    last = p
+  }
+  if (last) last.setSpacingAfter(room)
 }
 
 /** The Doc as markdown (Google's own export), for the snapshot. */

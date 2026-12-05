@@ -10,11 +10,13 @@ Two choices: where it comes from (a Google Doc, a markdown file or a web page), 
 - A **proof** is one round of edits. It ends with a Done page, and every round is a new file. Your marks become edits to the source.
 - A **reading copy** is for reading. It keeps one name and is rewritten in place when the source changes, so your marks stay beside it. Your marks become notes, never edits.
 
+Either can go on a different page: larger type, no notes margin, room under each heading, the margin on the left. [Choose a page](/docs/how-to/choose-a-page/) shows how. With nothing said, you get a wide margin for notes on the right.
+
 ## Send a Google Doc
 
 This needs the freehand script ([install the Apps Script](/docs/how-to/install-the-apps-script/)). Use whichever of these suits you. They all end in the same place.
 
-**From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the device.
+**From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the device. Each has a **Page** menu, if you want a page other than your usual one.
 
 **With a tag.** In Drive, open the Doc's **Details** and put a line in its description. The script checks every five minutes and writes back what it did, so the line always shows the state:
 
@@ -22,6 +24,7 @@ This needs the freehand script ([install the Apps Script](/docs/how-to/install-t
 freehand: proof                                send one round now
 freehand: proof 2 sent 2026-11-30              round 2 went out
 freehand: copy, folder: study/papers           keep a reading copy current there
+freehand: copy, page: article                  on the article page: even margins, larger type
 freehand: proof, error: <what went wrong>      skipped until you edit the line
 ```
 
@@ -52,10 +55,10 @@ A web page is markdown with one step in front: clip it, then send the markdown a
 freehand clip https://example.com/some-article --out ./clip
 ```
 
-`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy. Any folder works; this one keeps articles together:
+`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy. Any folder works; this one keeps articles together. `--page article` gives it even margins and larger type for reading straight through; leave it out to keep the wide margin for notes:
 
 ```sh
-freehand render clip/<slug>.md --mode copy --title "<article title>" --source "<publication>: <article title>" \
+freehand render clip/<slug>.md --mode copy --page article --title "<article title>" --source "<publication>: <article title>" \
   --version "clipped 2026-12-04" --source-ref '{"kind":"web","url":"https://example.com/some-article","retrieved":"2026-12-04"}' \
   --place "<your drive>" --folder articles
 ```
@@ -69,6 +72,6 @@ If `clip` reports **`blocked`** (a bot check or an error) or **`looks_truncated`
 | A proof | `proofs/<title> - proof <n>.pdf` | edits to the source, once you tick Done |
 | A reading copy | your copies folder, or the folder you named | notes |
 
-Both get the same page: the same size and the same wide right margin for notes.
+Both are laid out on the same page unless you [choose another](/docs/how-to/choose-a-page/).
 
 Next: [apply a proof's marks](/docs/how-to/apply-a-proof/), or [keep a whole repo on paper](/docs/how-to/keep-a-repo-on-paper/).

@@ -36,16 +36,100 @@ var Freehand = (() => {
   });
 
   // src/core.ts
-  var PAGE = {
-    width: 6,
-    height: 8,
-    margin: { top: 0.5, right: 1.4, bottom: 0.65, left: 0.5 },
-    /** Line spacing for a Google Doc's paragraphs, as Docs' multiplier (its default is 1.15). */
-    docLineSpacing: 1.5
+  var PRESETS = {
+    study: { about: "a wide margin for notes", use: "Reading something closely and writing notes beside it. The page when nothing else is said.", margin: true, room: false, size: "medium", spacing: "normal" },
+    article: { about: "even margins, larger type", use: "Reading straight through: an article, a long read, a chapter.", margin: false, room: false, size: "large", spacing: "normal" },
+    edit: { about: "a margin and double spacing", use: "Marking up a draft: room between the lines for changes, and a margin for the longer ones.", margin: true, room: false, size: "medium", spacing: "double" },
+    worksheet: { about: "room under each section", use: "Writing under each heading: an agenda, a set of questions, prompts.", margin: false, room: true, size: "medium", spacing: "normal" },
+    reference: { about: "small and tight", use: "Fitting more on a page: a reference sheet, a long document to skim.", margin: false, room: false, size: "small", spacing: "tight" }
   };
+  var DEFAULT_PRESET = "study";
+  var WORDS = {
+    margin: { margin: true },
+    "no-margin": { margin: false },
+    room: { room: true },
+    "no-room": { room: false },
+    small: { size: "small" },
+    medium: { size: "medium" },
+    large: { size: "large" },
+    huge: { size: "huge" },
+    tight: { spacing: "tight" },
+    normal: { spacing: "normal" },
+    open: { spacing: "open" },
+    double: { spacing: "double" },
+    right: { hand: "right" },
+    left: { hand: "left" }
+  };
+  var has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  var PAGE_WORDS = [...Object.keys(PRESETS), ...Object.keys(WORDS)];
+  function readPage(words, own = {}, seen = []) {
+    const spec = { set: {} };
+    for (const raw of (words || "").toLowerCase().split(/[\s,]+/).filter(Boolean)) {
+      const word = raw.replace(/-hand(ed)?$/, "");
+      if (has(PRESETS, word)) spec.preset = word;
+      else if (has(WORDS, word)) Object.assign(spec.set, WORDS[word]);
+      else if (has(own, word) && !seen.includes(word)) {
+        const inner = readPage(own[word], own, [...seen, word]);
+        if (inner.preset) spec.preset = inner.preset;
+        Object.assign(spec.set, inner.set);
+      } else if (word !== "hand" && word !== "handed") {
+        throw new Error(`page: no "${raw}". Use ${[...Object.keys(PRESETS), ...Object.keys(own)].join(", ")}, and any of ${Object.keys(WORDS).join(", ")}.`);
+      }
+    }
+    return spec;
+  }
+  function resolvePage(layers) {
+    let preset = DEFAULT_PRESET;
+    for (const l of layers) if (l?.preset) preset = l.preset;
+    const { about: _about, use: _use, ...base } = PRESETS[preset];
+    const page = { ...base, hand: "right" };
+    for (const l of layers) if (l) Object.assign(page, l.set);
+    return page;
+  }
+  function pageWords(page) {
+    const keys = ["margin", "room", "size", "spacing"];
+    const differs = (name) => keys.filter((k) => PRESETS[name][k] !== page[k]);
+    const far = (name) => differs(name).reduce((n, k) => n + (typeof page[k] === "boolean" ? 2 : 1), 0);
+    const names = Object.keys(PRESETS);
+    const nearest = names.reduce((best, name) => far(name) < far(best) ? name : best, names[0]);
+    const words = [nearest];
+    for (const k of differs(nearest)) words.push(typeof page[k] === "boolean" ? page[k] ? k : `no-${k}` : String(page[k]));
+    if (page.hand === "left") words.push("left");
+    return words.join(" ");
+  }
+  function checkPage(mode, page) {
+    if (mode === "proof" && !page.margin && !page.room && page.spacing !== "double") {
+      throw new Error("a proof needs somewhere to write your edits: a margin (study), double spacing (edit) or room under each section (worksheet)");
+    }
+  }
+  var SCALE = { small: 0.87, medium: 1, large: 1.13, huge: 1.35 };
+  var LINES = {
+    tight: { css: 1.45, doc: 1.15 },
+    normal: { css: 1.7, doc: 1.5 },
+    open: { css: 2, doc: 1.8 },
+    double: { css: 2.6, doc: 2.5 }
+  };
+  var SCREEN = { width: 6, height: 8 };
+  var EDGE = 0.5;
+  var NOTES_MARGIN = 1.4;
+  var ROOM = 1.75;
+  function pageLayout(page = resolvePage([])) {
+    const z = SCALE[page.size];
+    const inch = (n) => Math.round(n / z * 1e3) / 1e3;
+    const notes = page.margin ? NOTES_MARGIN : EDGE;
+    return {
+      width: inch(SCREEN.width),
+      height: inch(SCREEN.height),
+      margin: { top: inch(0.5), bottom: inch(0.65), right: inch(page.hand === "left" ? EDGE : notes), left: inch(page.hand === "left" ? notes : EDGE) },
+      fontPt: 11.5,
+      lineHeight: LINES[page.spacing].css,
+      docLineSpacing: LINES[page.spacing].doc,
+      room: page.room ? inch(ROOM) : 0
+    };
+  }
   var POINTS_PER_INCH = 72;
-  function textWidthPt() {
-    return (PAGE.width - PAGE.margin.left - PAGE.margin.right) * POINTS_PER_INCH;
+  function textWidthPt(page = pageLayout()) {
+    return (page.width - page.margin.left - page.margin.right) * POINTS_PER_INCH;
   }
   function recordName(title, mode, round, date) {
     return `${title} (${mode} ${round}, ${date})`;
@@ -108,6 +192,7 @@ var Freehand = (() => {
       made_by: o.madeBy
     };
     if (o.pdfId) record.pdf_id = o.pdfId;
+    if (o.page) record.page = pageWords(o.page);
     return record;
   }
   function countPdfPages(text) {
@@ -135,8 +220,10 @@ var Freehand = (() => {
       if (head[3]) tag.sent = head[3];
       for (const part of parts.slice(1)) {
         const folder = /^folder\s*:\s*(.+)$/i.exec(part);
+        const page = /^page\s*:\s*(.+)$/i.exec(part);
         const updated = /^updated\s+(\S+)$/i.exec(part);
         if (folder) tag.folder = folder[1].trim().replace(/^\/+|\/+$/g, "");
+        else if (page) tag.page = page[1].trim();
         else if (updated) tag.updated = updated[1];
       }
       if (error) tag.error = error;
@@ -149,6 +236,7 @@ var Freehand = (() => {
     if (tag.mode === "proof" && !tag.requested && tag.round && tag.sent) head += ` ${tag.round} sent ${tag.sent}`;
     const parts = [head];
     if (tag.folder) parts.push(`folder: ${tag.folder}`);
+    if (tag.page) parts.push(`page: ${tag.page}`);
     if (tag.updated) parts.push(`updated ${tag.updated}`);
     if (tag.error) parts.push(`error: ${tag.error}`);
     return `freehand: ${parts.join(", ")}`;
@@ -620,6 +708,33 @@ var Freehand = (() => {
     }
     return out;
   }
+  function pagePicker(s, mode, tag) {
+    const own = s.presets || {};
+    const usual = readPage(s.page, own);
+    const current = tag && tag.mode === mode ? tag.page || "" : "";
+    const picker = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName(`${mode}Page`).setTitle("Page");
+    let usualWords = "";
+    try {
+      const page = resolvePage([usual]);
+      checkPage(mode, page);
+      usualWords = pageWords(page);
+    } catch {
+    }
+    if (usualWords) picker.addItem(`Your usual page (${usualWords})`, "", !current);
+    const names = [...Object.keys(PRESETS).map((name) => [name, `${name}: ${PRESETS[name].about}`]), ...Object.keys(own).map((name) => [name, `${name}: ${own[name]}`])];
+    let listed = !current;
+    for (const [name, label] of names) {
+      try {
+        checkPage(mode, resolvePage([usual, readPage(name, own)]));
+      } catch {
+        continue;
+      }
+      picker.addItem(label, name, name === current);
+      if (name === current) listed = true;
+    }
+    if (!listed) picker.addItem(current, current, true);
+    return picker;
+  }
   function card(e, notice) {
     const header = CardService.newCardHeader().setTitle("Freehand").setSubtitle("Pen first: send this Doc to your e-ink device");
     const builder = CardService.newCardBuilder().setHeader(header);
@@ -638,12 +753,12 @@ var Freehand = (() => {
     status2.addWidget(CardService.newDecoratedText().setTopLabel("Last sent").setText([sent.proof, sent.copy].filter(Boolean).join(" · ") || "never").setWrapText(true));
     builder.addSection(status2);
     const sendProof = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "proof" });
-    builder.addSection(CardService.newCardSection().setHeader("Proof").addWidget(CardService.newTextParagraph().setText("A round of edits: mark it up, tick Done, and your edits come back into this Doc.")).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a proof").setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))));
+    builder.addSection(CardService.newCardSection().setHeader("Proof").addWidget(CardService.newTextParagraph().setText("A round of edits: mark it up, tick Done, and your edits come back into this Doc.")).addWidget(pagePicker(s, "proof", tag)).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a proof").setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))));
     const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName("folder").setTitle("Folder on the e-ink device");
     const current = tag?.folder || "";
     for (const f of tabletFolders(s)) folders.addItem(f, f, f === current);
     const sendCopy = CardService.newAction().setFunctionName("sendFromPanel").setParameters({ docId: doc.id, mode: "copy" });
-    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the e-ink device; your marks become notes, never edits.")).addWidget(folders).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
+    builder.addSection(CardService.newCardSection().setHeader("Reading copy").addWidget(CardService.newTextParagraph().setText("Kept current on the e-ink device; your marks become notes, never edits.")).addWidget(folders).addWidget(pagePicker(s, "copy", tag)).addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText("Send as a reading copy").setOnClickAction(sendCopy))));
     return builder.build();
   }
   function onDocsHomepage(e) {
@@ -660,13 +775,14 @@ var Freehand = (() => {
     const mode = e.commonEventObject.parameters.mode === "copy" ? "copy" : "proof";
     const picked = e.commonEventObject.formInputs?.folder?.[""]?.stringInputs?.value?.[0];
     const folder = mode === "copy" ? folderPath(picked).join("/") || void 0 : void 0;
+    const page = e.commonEventObject.formInputs?.[`${mode}Page`]?.[""]?.stringInputs?.value?.[0] || void 0;
     const s = panelSettings();
     const file = DriveApp.getFileById(docId);
     if (mode === "copy") {
       const tag = parseTag(file.getDescription());
-      file.setDescription(withTag(file.getDescription(), { mode: "copy", requested: false, folder, updated: tag?.mode === "copy" ? tag.updated : void 0 }));
+      file.setDescription(withTag(file.getDescription(), { mode: "copy", requested: false, folder, page, updated: tag?.mode === "copy" ? tag.updated : void 0 }));
     }
-    const request = { op: "send", docId, mode, folder };
+    const request = { op: "send", docId, mode, folder, page };
     panelInbox(s).createFile(`panel-${docId}-${Date.now()}.json`, JSON.stringify(request), "application/json");
     const notice = mode === "proof" ? "Sending a proof. It will be in your proofs folder within a minute; then sync." : `Sending a reading copy to ${folder || "your copies folder"} within a minute; then sync.`;
     return CardService.newActionResponseBuilder().setNotification(CardService.newNotification().setText(notice)).setNavigation(CardService.newNavigation().updateCard(card(e, notice))).build();
@@ -804,7 +920,7 @@ var Freehand = (() => {
       const file = DriveApp.getFileById(req.docId);
       const tag = parseTag(file.getDescription());
       const mode = req.mode || tag?.mode || "proof";
-      const record = sendDoc(s, { docId: req.docId, mode, folder: req.folder ?? tag?.folder }, tag);
+      const record = sendDoc(s, { docId: req.docId, mode, folder: req.folder ?? tag?.folder, page: req.page }, tag);
       return { record };
     }
     if (req.op === "scan") return { sent: scanTags(s) };
@@ -889,10 +1005,13 @@ var Freehand = (() => {
     const source = { label: `Google Doc: ${title}`, kind: "google-doc", id: req.docId, revision };
     const label = footerLabel({ source: source.label, mode: req.mode, round, date, version });
     const markdown = exportMarkdown(req.docId);
+    const asked = req.page ?? (tag && tag.mode === req.mode ? tag.page : void 0);
+    const page = resolvePage([s.page, asked].map((words) => readPage(words, s.presets)));
+    checkPage(req.mode, page);
     const work = src.makeCopy(`${name} (being made)`, sentFolder);
     try {
       const doc = DocumentApp.openById(work.getId());
-      const images = layOut(doc, label, req.mode, source.label);
+      const images = layOut(doc, label, req.mode, source.label, pageLayout(page));
       doc.saveAndClose();
       const pdf = work.getAs("application/pdf").setName(pdfName(title, req.mode, round, date));
       const bytes = pdf.getBytes();
@@ -911,12 +1030,13 @@ var Freehand = (() => {
         images,
         sha256: hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes)),
         madeBy: "freehand-script",
-        pdfId
+        pdfId,
+        page
       });
       sentFolder.createFile(`${name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
       sentFolder.createFile(`${name}.md`, snapshot(markdown, images), "text/markdown");
       const base = tag || { mode: req.mode, requested: false };
-      const next = req.mode === "proof" ? { mode: "proof", requested: false, round, sent: date, folder: base.folder } : { mode: "copy", requested: false, folder: req.folder || base.folder, updated: date };
+      const next = req.mode === "proof" ? { mode: "proof", requested: false, round, sent: date, folder: base.folder, page: asked } : { mode: "copy", requested: false, folder: req.folder || base.folder, page: asked, updated: date };
       src.setDescription(withTag(src.getDescription(), next));
       console.log(`sent ${record.pdf} (${pages ?? "?"} pages)`);
       return record;
@@ -924,17 +1044,19 @@ var Freehand = (() => {
       work.setTrashed(true);
     }
   }
-  function layOut(doc, label, mode, sourceLabel) {
+  function layOut(doc, label, mode, sourceLabel, page) {
     const body = doc.getBody();
     const tags = body.getImages().map((img) => img.getAltTitle() || null);
     const pt = POINTS_PER_INCH;
-    body.setPageWidth(PAGE.width * pt).setPageHeight(PAGE.height * pt).setMarginTop(PAGE.margin.top * pt).setMarginBottom(PAGE.margin.bottom * pt).setMarginLeft(PAGE.margin.left * pt).setMarginRight(PAGE.margin.right * pt);
-    const width = Math.floor(textWidthPt());
+    body.setPageWidth(page.width * pt).setPageHeight(page.height * pt).setMarginTop(page.margin.top * pt).setMarginBottom(page.margin.bottom * pt).setMarginLeft(page.margin.left * pt).setMarginRight(page.margin.right * pt);
+    const width = Math.floor(textWidthPt(page));
     for (const img of body.getImages()) {
       const w = img.getWidth();
       if (w > width) img.setHeight(Math.round(img.getHeight() * width / w)).setWidth(width);
     }
-    for (const p of body.getParagraphs()) p.setLineSpacing(PAGE.docLineSpacing);
+    const paragraphs = body.getParagraphs();
+    for (const p of paragraphs) p.setLineSpacing(page.docLineSpacing);
+    if (page.room) leaveRoom(paragraphs, page.room * pt);
     const footer = doc.getFooter() || doc.addFooter();
     footer.clear();
     footer.appendParagraph(label).editAsText().setFontSize(7).setForegroundColor("#777777");
@@ -948,6 +1070,21 @@ var Freehand = (() => {
       body.appendParagraph(DONE_PAGE.hint(sourceLabel)).editAsText().setFontSize(9).setForegroundColor("#444444");
     }
     return tags;
+  }
+  function leaveRoom(paragraphs, room) {
+    const H = DocumentApp.ParagraphHeading;
+    const ranks = [H.TITLE, H.SUBTITLE, H.HEADING1, H.HEADING2, H.HEADING3, H.HEADING4, H.HEADING5, H.HEADING6];
+    const rank = (p) => ranks.indexOf(p.getHeading());
+    let above = null;
+    let last = null;
+    for (const p of paragraphs) {
+      const r = rank(p);
+      if (r < 0 && !p.getText().trim()) continue;
+      if (r >= 0 && above !== null && !(above >= 0 && above < r)) p.setSpacingBefore(room);
+      above = r;
+      last = p;
+    }
+    if (last) last.setSpacingAfter(room);
   }
   function exportMarkdown(docId) {
     const res = UrlFetchApp.fetch(

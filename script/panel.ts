@@ -8,12 +8,15 @@
  * PDF can take half a minute). The tag line is still the record: the job writes it once sent.
  */
 
-import { folderPath, parseRecordName, parseTag, withTag, type Mode } from '../src/core.ts'
+import {
+  PRESETS, checkPage, folderPath, pageWords, parseRecordName, parseTag, readPage, resolvePage, withTag,
+  type Mode, type OwnPresets, type Tag,
+} from '../src/core.ts'
 import { firstLive } from './paper.ts'
 
 type Event = GoogleAppsScript.Addons.EventObject
 
-interface PanelSettings { documents?: { folderId: string }; copies: { folderId: string }; proofs: { folderId: string }; sent: { folderId: string }; inbox?: { folderId: string } }
+interface PanelSettings { documents?: { folderId: string }; copies: { folderId: string }; proofs: { folderId: string }; sent: { folderId: string }; inbox?: { folderId: string }; page?: string; presets?: OwnPresets }
 
 function panelSettings(): PanelSettings {
   const id = PropertiesService.getScriptProperties().getProperty('FREEHAND_FOLDER_ID') || ''
@@ -60,6 +63,29 @@ function lastSent(s: PanelSettings, title: string): { proof?: string; copy?: str
   return out
 }
 
+/**
+ * The page to send on: the person's default first, then every preset this mode can use (a proof
+ * needs somewhere to write), their own included, then whatever the tag already says.
+ */
+function pagePicker(s: PanelSettings, mode: Mode, tag: Tag | null): GoogleAppsScript.Card_Service.SelectionInput {
+  const own = s.presets || {}
+  const usual = readPage(s.page, own)
+  const current = tag && tag.mode === mode ? tag.page || '' : ''
+  const picker = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName(`${mode}Page`).setTitle('Page')
+  let usualWords = ''
+  try { const page = resolvePage([usual]); checkPage(mode, page); usualWords = pageWords(page) } catch { /* their default can't be a proof: don't offer it */ }
+  if (usualWords) picker.addItem(`Your usual page (${usualWords})`, '', !current)
+  const names = [...Object.keys(PRESETS).map((name) => [name, `${name}: ${PRESETS[name as keyof typeof PRESETS].about}`]), ...Object.keys(own).map((name) => [name, `${name}: ${own[name]}`])]
+  let listed = !current
+  for (const [name, label] of names) {
+    try { checkPage(mode, resolvePage([usual, readPage(name, own)])) } catch { continue }
+    picker.addItem(label, name, name === current)
+    if (name === current) listed = true
+  }
+  if (!listed) picker.addItem(current, current, true)
+  return picker
+}
+
 function card(e: Event, notice?: string): GoogleAppsScript.Card_Service.Card {
   const header = CardService.newCardHeader().setTitle('Freehand').setSubtitle('Pen first: send this Doc to your e-ink device')
   const builder = CardService.newCardBuilder().setHeader(header)
@@ -83,6 +109,7 @@ function card(e: Event, notice?: string): GoogleAppsScript.Card_Service.Card {
   const sendProof = CardService.newAction().setFunctionName('sendFromPanel').setParameters({ docId: doc.id, mode: 'proof' })
   builder.addSection(CardService.newCardSection().setHeader('Proof')
     .addWidget(CardService.newTextParagraph().setText('A round of edits: mark it up, tick Done, and your edits come back into this Doc.'))
+    .addWidget(pagePicker(s, 'proof', tag))
     .addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText('Send as a proof').setTextButtonStyle(CardService.TextButtonStyle.FILLED).setOnClickAction(sendProof))))
 
   const folders = CardService.newSelectionInput().setType(CardService.SelectionInputType.DROPDOWN).setFieldName('folder').setTitle('Folder on the e-ink device')
@@ -92,6 +119,7 @@ function card(e: Event, notice?: string): GoogleAppsScript.Card_Service.Card {
   builder.addSection(CardService.newCardSection().setHeader('Reading copy')
     .addWidget(CardService.newTextParagraph().setText('Kept current on the e-ink device; your marks become notes, never edits.'))
     .addWidget(folders)
+    .addWidget(pagePicker(s, 'copy', tag))
     .addWidget(CardService.newButtonSet().addButton(CardService.newTextButton().setText('Send as a reading copy').setOnClickAction(sendCopy))))
   return builder.build()
 }
@@ -111,20 +139,21 @@ export function allowThisDoc(): GoogleAppsScript.Card_Service.EditorFileScopeAct
   return CardService.newEditorFileScopeActionResponseBuilder().requestFileScopeForActiveDocument().build()
 }
 
-/** A click: queue the send, remember a copy's folder in the tag, and say what happens next. */
+/** A click: queue the send, remember a copy's folder and page in the tag, and say what happens next. */
 export function sendFromPanel(e: Event): GoogleAppsScript.Card_Service.ActionResponse {
   const docId = e.commonEventObject.parameters.docId
   const mode: Mode = e.commonEventObject.parameters.mode === 'copy' ? 'copy' : 'proof'
   const picked = e.commonEventObject.formInputs?.folder?.['']?.stringInputs?.value?.[0]
   const folder = mode === 'copy' ? folderPath(picked).join('/') || undefined : undefined
+  const page = e.commonEventObject.formInputs?.[`${mode}Page`]?.['']?.stringInputs?.value?.[0] || undefined
   const s = panelSettings()
   const file = DriveApp.getFileById(docId)
   if (mode === 'copy') {
     // A copy is standing: say so in the tag, with its folder, so it's kept current from now on.
     const tag = parseTag(file.getDescription())
-    file.setDescription(withTag(file.getDescription(), { mode: 'copy', requested: false, folder, updated: tag?.mode === 'copy' ? tag.updated : undefined }))
+    file.setDescription(withTag(file.getDescription(), { mode: 'copy', requested: false, folder, page, updated: tag?.mode === 'copy' ? tag.updated : undefined }))
   }
-  const request = { op: 'send', docId, mode, folder }
+  const request = { op: 'send', docId, mode, folder, page }
   panelInbox(s).createFile(`panel-${docId}-${Date.now()}.json`, JSON.stringify(request), 'application/json')
   const notice = mode === 'proof'
     ? 'Sending a proof. It will be in your proofs folder within a minute; then sync.'

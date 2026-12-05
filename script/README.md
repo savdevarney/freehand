@@ -10,7 +10,7 @@ The one thing everyone installs: an Apps Script in your Google account that runs
 - **Every minute** it also does the requests an AI dropped into its inbox ("send this Doc now"), so an agent can get a proof onto your e-ink device in about a minute.
 - **In every Doc,** a Freehand panel (a Google Workspace add-on you install for yourself): send the Doc as a proof or a reading copy, and see what was last sent.
 
-To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 in pages, a wide right margin for notes, roomier lines, images scaled to fit, a footer naming the source, round and version, and a Done page on a proof), exports it with Google's own PDF export, files the PDF, a record and a text snapshot, and trashes the copy. Your Doc is never changed, apart from its description line.
+To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 in pages, a wide margin for notes, roomier lines, or whichever page its tag or your `settings.json` asks for; images scaled to fit, a footer naming the source, round and version, and a Done page on a proof), exports it with Google's own PDF export, files the PDF, a record and a text snapshot, and trashes the copy. Your Doc is never changed, apart from its description line.
 
 ## Install (copy and paste, about five minutes)
 

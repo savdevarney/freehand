@@ -25,6 +25,8 @@ This page is written by hand from [`skills/setup/check-settings.ts`](https://git
 | `inbox` | no | The script's inbox, where your AI leaves requests. A folder. |
 | `notebooks` | no | The device's notebooks folder, for reading pages. A folder. |
 | `pages` | no | Where reading notebook pages keeps its state and its notes: `{ "state": "<state folder>", "notes": "<where notes go>" }`. |
+| `page` | no | Your usual page, in [page words](/docs/reference/page/): `"study left"`, `"large"`. The words stay on top of whatever preset a send picks. Default: `study`, with the notes margin on the right. |
+| `presets` | no | Page presets of your own, by name: `{ "recipe": "article huge" }`. Each name is one lowercase word that isn't already a page word. |
 
 ## A folder
 
@@ -46,7 +48,9 @@ The ID is the last part of the folder's web address. Each folder's ID must look 
   "documents": { "folder": "Supernote/Document", "folderId": "<id>" },
   "proofs": { "folder": "Supernote/Document/proofs", "folderId": "<id>" },
   "copies": { "folder": "Supernote/Document/study", "folderId": "<id>" },
-  "sent": { "folder": "freehand/sent", "folderId": "<id>" }
+  "sent": { "folder": "freehand/sent", "folderId": "<id>" },
+  "page": "study left",
+  "presets": { "recipe": "article huge" }
 }
 ```
 

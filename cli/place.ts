@@ -39,13 +39,18 @@ export function expand(path: string): string {
  * The folders from settings.json, on disk: each `folder` path joined to `drive` (where the top of
  * the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account>/My Drive).
  */
-export function localFolders(drive: string, settingsFile = join(drive, 'freehand', 'settings.json')): LocalFolders {
-  const s = JSON.parse(readFileSync(settingsFile, 'utf8')) as Record<string, { folder?: string } | string | number | undefined> & { timeZone?: string }
+/** Where the person's settings are on a synced drive. */
+export function settingsFile(drive: string): string {
+  return join(drive, 'freehand', 'settings.json')
+}
+
+export function localFolders(drive: string, file = settingsFile(drive)): LocalFolders {
+  const s = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { folder?: string } | string | number | undefined> & { timeZone?: string }
   const at = (key: string, required = true): string => {
     const v = s[key]
     const folder = typeof v === 'object' && v ? v.folder : undefined
     if (!folder) {
-      if (required) throw new Error(`${settingsFile}: "${key}" has no "folder" path, so it can't be found on disk`)
+      if (required) throw new Error(`${file}: "${key}" has no "folder" path, so it can't be found on disk`)
       return ''
     }
     return join(drive, folder)

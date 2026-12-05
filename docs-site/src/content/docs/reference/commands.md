@@ -41,7 +41,15 @@ freehand-send's renderer for markdown: one file in, one PDF out, shaped for mark
 
   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
-                      [--place <drive> [--settings <file>] [--folder <path>]]
+                      [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]
+
+--page picks the page, in a few words: a preset (study, article, edit, worksheet, reference) and
+what to change (margin or no-margin, room or no-room; small, medium, large, huge; tight, normal,
+open, double; left, right). "article", "study large left". The words are layered, widest first:
+"page" in settings.json (when --place or --settings names one), --page-default (a repo's
+paper.yml), the file's own frontmatter (freehand: {page: worksheet}), then --page. Your own
+presets come from "presets" in settings.json, and from --presets <json>. With nothing said,
+the page is study: a wide margin for notes on the right. A proof needs somewhere to write.
 
 For markdown (in git or anywhere), and as an agent's fallback for a Google Doc when the person
 hasn't installed the freehand script (export the Doc as markdown first). With the script, a

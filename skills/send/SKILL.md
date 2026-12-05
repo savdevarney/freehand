@@ -9,6 +9,8 @@ Turns one source into pages for a pen, and keeps a record of exactly what was se
 
 **Proof or copy.** A **proof** is one round of edits: it ends with a Done page, and once its box is ticked the marks are applied to the source. Every round is a new file, `<title> - proof <n>.pdf`, so nothing the person is marking is ever replaced; the round comes last because an e-ink device's file list cuts long names in the middle. A **copy** is for reading: its PDF keeps one name and is rewritten in place when the source changes, it has no Done page, and its marks become notes, never edits.
 
+**The page.** Every PDF is laid out on a page described in a few words: a preset for what the person is doing, and words that change it. The presets: `study` (a wide margin for notes; the page when nothing is said), `article` (even margins, larger type, for reading straight through), `edit` (the margin and double spacing, for marking up a draft), `worksheet` (room under each section: agendas, questions), `reference` (small and tight). The words: `margin`/`no-margin`, `room`/`no-room`, `small`/`medium`/`large`/`huge`, `tight`/`normal`/`open`/`double`, `left`/`right`. "Send it as an article, large" is `article large`. A proof needs somewhere to write, so never `article` or `reference` as they come. Say the page where the send is asked for: `"page"` in a request to the script, `page:` in a Doc's tag, `--page` on `render.ts`, `page:` in `paper.yml` (the repo's, or one entry's), or `freehand: {page: worksheet}` in a markdown file's frontmatter. The person's usual page (`"page": "study left"`) and their own presets (`"presets": {"recipe": "article huge"}`) are in `settings.json`; their words stay on top of whatever preset a send picks, so never repeat them. Pick a page only when the person asks or the document plainly is one (an agenda is a `worksheet`); otherwise leave it out. All of it: `PRESETS` in `../../src/core.ts`.
+
 **Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
 - **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
 - **Markdown:** `render.ts` here, with Node and Playwright's Chromium.
@@ -67,7 +69,7 @@ folder: study/my-repo    # optional: where this repo's copies land, under the e-
 placed_by: workflow      # who sends: workflow (default: CI and the freehand script) or local (freehand watch)
 ```
 
-A proof line can also give its title: `- {file: docs/plans/launch.md, title: "launch plan"}`. Otherwise a repo's proof is called `<repo name> <the file's title>`.
+A proof line can also give its title and its page: `- {file: docs/plans/launch.md, title: "launch plan", page: edit}`. A copy rule can give a page too: `- {glob: docs/quizzes/*.md, page: worksheet}`, and `page:` at the top is the repo's. Otherwise a repo's proof is called `<repo name> <the file's title>`.
 
 **Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings.
 
@@ -106,9 +108,9 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 {"op": "send", "docId": "<doc id>", "mode": "proof"}
 ```
 
-(`mode` and `folder` are optional; the Doc's tag, then `proof`, fill them in.) Within a minute the answer appears beside it as `<name>.done.json`: `{"ok": true, "record": {...}}`, or `{"ok": false, "error": "..."}`. The script files the PDF, the record and the snapshot, and updates the tag. Read the answer, trash your request if it's still there (the script trashes it when it can), then tell the person. **Write as the account the script runs as:** use the Drive connection signed in as the Google account that owns the person's Docs and runs the freehand script. Then the script owns your requests and cleans them up; written as another account, they stay until you trash them.
+(`mode`, `folder` and `page` are optional; the Doc's tag, then `proof` and the person's usual page, fill them in. A page: `"page": "article"`.) Within a minute the answer appears beside it as `<name>.done.json`: `{"ok": true, "record": {...}}`, or `{"ok": false, "error": "..."}`. The script files the PDF, the record and the snapshot, and updates the tag. Read the answer, trash your request if it's still there (the script trashes it when it can), then tell the person. **Write as the account the script runs as:** use the Drive connection signed in as the Google account that owns the person's Docs and runs the freehand script. Then the script owns your requests and cleans them up; written as another account, they stay until you trash them.
 
-**Whenever:** set the tag (`freehand: proof`) and the script sends it within five minutes. For a copy, set `freehand: copy` once; the script keeps it current after each writing session.
+**Whenever:** set the tag (`freehand: proof`) and the script sends it within five minutes. For a copy, set `freehand: copy` once; the script keeps it current after each writing session. A page goes in the tag too: `freehand: copy, folder: articles, page: article`.
 
 **No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
 
@@ -120,7 +122,7 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 4. **Render:**
    ```sh
    node skills/send/render.ts <file.md> --mode proof --title "<title>" --source "<label>" --version "<short version>" \
-     --source-ref '<json>' [--images four-steps,pipeline] --round <n> --date <the person's local date> --out <scratch dir>
+     --source-ref '<json>' [--images four-steps,pipeline] [--page "<words>"] --round <n> --date <the person's local date> --out <scratch dir>
    ```
    - `--title`: the piece's name. For a repo, start with the repo's name ("my-app launch plan"), so the e-ink device's folder sorts by where proofs came from.
    - `--source`: what a person reads in the footer: `my-app: docs/plans/launch.md`.
@@ -141,10 +143,10 @@ A web page is markdown with one step in front: clip it, then render the markdown
 2. **Check it** against `page.png` and the page: remove leftovers the extraction kept (newsletter boxes, "Related", "Advertisement", share buttons, audio-player text), keep figures with their captions, and never change the article's own words. Images that couldn't be downloaded are marked in the text; say so.
 3. **Render it as a copy:**
    ```sh
-   node skills/send/render.ts <slug>.md --mode copy --title "<article title>" --source "<publication>: <article title>" \
+   node skills/send/render.ts <slug>.md --mode copy --page article --title "<article title>" --source "<publication>: <article title>" \
      --version "clipped <date>" --source-ref '{"kind":"web","url":"<url>","retrieved":"<date>"}' --round 1 --date <date> --out <dir>
    ```
-   Links stay tappable in the PDF. Look at two or three pages.
+   Links stay tappable in the PDF. Look at two or three pages. `--page article` is for reading straight through; leave it out if the person takes notes on articles and wants the margin. Without `--place`, add `--settings <their settings.json>` so their usual page applies.
 4. **Place it:** the PDF in the articles folder, the record and snapshot in `sent/`. With the Drive connector, upload them. On a Mac with Google Drive for desktop, copy them into `~/Library/CloudStorage/GoogleDrive-*/My Drive/Supernote/Document/articles/` and `.../My Drive/freehand/sent/` (the Google Drive app must be running to upload).
 5. **Tell the person** the title and page count, and to sync.
 

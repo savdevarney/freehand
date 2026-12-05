@@ -73,6 +73,23 @@ test('the plan: changed copies and queued proofs, each with its next round', () 
   assert.equal(p.due[2].place.name, 'notes Launch - proof 3.pdf')
 })
 
+test("the page: the repo's, an entry's, and the person's usual one, in that order; a change sends the copy again", () => {
+  const files = { 'docs/a.md': '# A\n', 'docs/quiz/q.md': '# Q\n', 'docs/plan.md': '# Plan\n' }
+  const dir = repo({ ...files, 'paper.yml': 'copies:\n  - {glob: docs/quiz/*.md, page: worksheet}\n  - docs/a.md\nproofs:\n  - {file: docs/plan.md, page: edit}\n' })
+  const plain = plan(dir, emptyManifest(), 'notes', RENDERER)
+  assert.deepEqual(plain.due.map((d) => [d.path, d.page]), [['docs/a.md', undefined], ['docs/quiz/q.md', 'worksheet'], ['docs/plan.md', 'edit']])
+
+  writeFileSync(join(dir, 'paper.yml'), 'page: article\npresets: {quiz: worksheet large}\ncopies:\n  - {glob: docs/quiz/*.md, page: quiz}\n  - docs/a.md\n')
+  const mine = { page: 'left', presets: { recipe: 'article huge' } }
+  const p = plan(dir, emptyManifest(), 'notes', RENDERER, mine)
+  assert.deepEqual(p.due.map((d) => [d.path, d.page]), [['docs/a.md', 'left article'], ['docs/quiz/q.md', 'left article quiz']])
+  assert.deepEqual(p.due[0].presets, { recipe: 'article huge', quiz: 'worksheet large' })
+  assert.notEqual(p.due[0].fingerprint, plain.due[0].fingerprint, 'the page is part of what a copy is built from')
+
+  writeFileSync(join(dir, 'paper.yml'), 'page: sudy\ncopies: [docs/a.md]\n')
+  assert.throws(() => plan(dir, emptyManifest(), 'notes', RENDERER), /paper\.yml: page: no "sudy"/)
+})
+
 test('render and record: batches for the script, the manifest, and the queue emptied; nothing twice', () => {
   const dir = repo({ 'paper.yml': PAPER, 'docs/dives/01-queues.md': '# Queues\n', 'docs/papers/p.md': '# A paper\n', 'docs/plan.md': '# Launch\n', 'docs/other.md': 'x' })
   const out = mkdtempSync(join(tmpdir(), 'paper-out-'))

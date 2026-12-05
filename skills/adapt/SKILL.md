@@ -24,7 +24,7 @@ git switch -c adapt/<what-changes>
 
 | To change | Where it lives | Notes |
 |---|---|---|
-| **The page** (another e-ink device's screen, margins, line spacing) | `PAGE` in `src/core.ts`; then `npm run build` so the Apps Script gets it too | Both renderers read it, so Docs and markdown stay alike. Measure the e-ink device's screen in inches; keep a wide margin for notes |
+| **The page** (another e-ink device's screen, a new preset, a new option) | "The page" in `src/core.ts`: `SCREEN` is the screen in inches, `PRESETS` the named pages, `PAGE_OPTIONS` and `WORDS` the words that change one, `pageLayout` what they mean. Then `npm run build` so the Apps Script gets it too, and `npm run docs:generate` for the page reference | Both renderers read it, so Docs and markdown stay alike. A person's own page is a setting, never a code change: `page` and `presets` in settings.json. An option both renderers can't honour doesn't belong here |
 | **The words on the pages** (the footer, the Done page) | `src/core.ts` | The footer must still name the source, round and version |
 | **Which synced files wake the AI** | `wantedFile` in `src/watch.ts` (both watchers use it) | Add the new device's file types. Keep the quiet wait, so a sync still uploading isn't caught half-done |
 | **Reading marks on a PDF** from another device | a new reader in `src/devices/<device>/`, beside `src/devices/supernote/` | It gives each marked page's ink as a picture (`Reader.marks` in `src/devices/device.ts`); `skills/apply/read-marks.ts` then prints the same JSON for every device: pages with `picture`, `page_text`, `marked`, `handwriting`. Many e-ink devices can export an annotated PDF, which only needs the picture of each page |

@@ -27,7 +27,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   const watched: { name: string; parent: string; modifiedTime: string }[] = []
   const dispatches: string[] = []
   const posts: { url: string; headers: Record<string, string>; body: { text: string; changed: string[] } }[] = []
-  const docs = new Map<string, { images: { w: number; h: number; alt: string }[]; paragraphs: number; laidOut?: Record<string, unknown> }>()
+  const docs = new Map<string, { images: { w: number; h: number; alt: string }[]; paragraphs: number; headings?: string[]; laidOut?: Record<string, unknown> }>()
 
   const add = (name: string, parent: string | null, extra: Partial<Node> = {}): Node => {
     const node: Node = { id: `id${++n}`, name, parent, folder: false, trashed: false, description: '', content: '',
@@ -62,7 +62,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     makeCopy: (name: string, folder: { getId(): string }) => {
       const copy = add(name, folder.getId(), { mime: node.mime, content: node.content })
       const d = docs.get(node.id)
-      if (d) docs.set(copy.id, { images: d.images.map((i) => ({ ...i })), paragraphs: d.paragraphs })
+      if (d) docs.set(copy.id, { images: d.images.map((i) => ({ ...i })), paragraphs: d.paragraphs, headings: d.headings })
       return fileApi(copy)
     },
     getAs: (mime: string) => {
@@ -92,10 +92,11 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   const docApi = (id: string) => {
     const d = docs.get(id)
     assert.ok(d, 'not a Doc')
-    const laid: Record<string, unknown> = (d.laidOut = { lineSpacing: [] as number[], appended: [] as string[] })
+    const laid: Record<string, unknown> = (d.laidOut = { lineSpacing: [] as number[], appended: [] as string[], room: [] as string[] })
     const chain = new Proxy({}, { get: (_t, prop) => (...args: unknown[]) => {
       if (prop === 'setPageWidth') laid.pageWidth = args[0]
       if (prop === 'setMarginRight') laid.marginRight = args[0]
+      if (prop === 'setMarginLeft') laid.marginLeft = args[0]
       return chain
     } })
     const body = new Proxy({}, { get: (_t, prop) => {
@@ -103,8 +104,12 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
         getWidth: () => img.w, getHeight: () => img.h, getAltTitle: () => img.alt,
         setWidth(w: number) { img.w = w; return this }, setHeight(h: number) { img.h = h; return this },
       }))
-      if (prop === 'getParagraphs') return () => Array.from({ length: d.paragraphs }, () => ({
+      if (prop === 'getParagraphs') return () => Array.from({ length: d.headings?.length ?? d.paragraphs }, (_, i) => ({
         setLineSpacing: (x: number) => { (laid.lineSpacing as number[]).push(x) },
+        getHeading: () => (d.headings?.[i] || 'NORMAL').replace(/^$/, 'NORMAL'),
+        getText: () => (d.headings?.[i] === '' ? ' ' : 'words'),
+        setSpacingBefore: (x: number) => { (laid.room as string[]).push(`before ${i}: ${x}`) },
+        setSpacingAfter: (x: number) => { (laid.room as string[]).push(`after ${i}: ${x}`) },
       }))
       if (prop === 'appendPageBreak') return () => { laid.done = true }
       if (prop === 'appendParagraph') return (t: string) => { (laid.appended as string[]).push(t); return chain }
@@ -124,7 +129,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
       getFolderById: (id: string) => { const x = nodes.get(id); assert.ok(x?.folder, `no folder ${id}`); return folderApi(x) },
       getFileById: (id: string) => { const x = nodes.get(id); assert.ok(x, `no file ${id}`); return fileApi(x) },
     },
-    DocumentApp: { openById: docApi, ParagraphHeading: { HEADING1: 'H1' } },
+    DocumentApp: { openById: docApi, ParagraphHeading: { TITLE: 'TITLE', SUBTITLE: 'SUBTITLE', HEADING1: 'H1', HEADING2: 'H2', HEADING3: 'H3', HEADING4: 'H4', HEADING5: 'H5', HEADING6: 'H6', NORMAL: 'NORMAL' } },
     Drive: { Files: {
       list: (a: { q: string }) => {
         const watch = /'([^']+)' in parents and trashed = false and modifiedTime > '([^']+)'/.exec(a.q)
@@ -188,13 +193,14 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
       if (prop === 'TextButtonStyle') return { FILLED: 'FILLED' }
       if (prop === 'SelectionInputType') return { DROPDOWN: 'DROPDOWN' }
       const built: string[] = []
-      const chain: unknown = new Proxy(() => chain, { get: (_x, m) => m === 'build' ? () => ({ built, kind: String(prop) }) : (...a: unknown[]) => { built.push(`${String(m)}(${a.map((v) => typeof v === 'string' ? v : '').join(',')})`); return chain } })
+      const chain: unknown = new Proxy(() => chain, { get: (_x, m) => m === 'build' ? () => ({ built, kind: String(prop) }) : (...a: unknown[]) => { const said = `${String(m)}(${a.map((v) => typeof v === 'string' ? v : '').join(',')})`; built.push(said); cards.push(said); return chain } })
       return () => chain
     } }),
     Date: class extends Date { constructor(...a: (number | string)[]) { super(a.length ? a[0] : now) } static now() { return now } },
   }
 
   const zones: string[] = [] // every time zone a date was written in
+  const cards: string[] = [] // every call made on any card widget, in order
   // Drive layout: freehand/{settings.json, sent/, inbox/}, Supernote/Document/{proofs, study}
   const freehand = add('freehand', null, { folder: true })
   const documents = add('Document', null, { folder: true })
@@ -215,7 +221,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
   runInContext(code, ctx)
   const call = (fn: string) => runInContext(`${fn}()`, ctx)
   const callWith = (fn: string, e: unknown) => { (ctx as Record<string, unknown>).__e = e; return runInContext(`${fn}(__e)`, ctx) }
-  return { nodes, live, docs, props, log, call, callWith, addDoc, watched, dispatches, posts, now, zones, folders: { freehand, proofs, study, sent, documents } }
+  return { nodes, live, docs, props, log, cards, call, callWith, addDoc, watched, dispatches, posts, now, zones, folders: { freehand, proofs, study, sent, documents } }
 }
 
 test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
@@ -254,6 +260,73 @@ test('a Doc tagged "freehand: proof" is sent once, and the tag says so', () => {
   // nothing left to do: a second scan sends nothing
   g.call('scanNow')
   assert.equal(g.live((x) => x.parent === g.folders.proofs.id).length, 1)
+})
+
+const laidOut = (g: ReturnType<typeof google>, name: string) => {
+  const work = [...g.nodes.values()].filter((x) => x.name.startsWith(name) && x.name.endsWith('(being made)')).pop()!
+  return g.docs.get(work.id)!.laidOut!
+}
+const settings = (g: ReturnType<typeof google>, more: Record<string, unknown>) => {
+  const file = g.live((x) => x.name === 'settings.json')[0]
+  file.content = JSON.stringify({ ...JSON.parse(file.content), ...more })
+}
+
+test("the page: the tag's words over the person's usual page, kept in the tag and the record", () => {
+  const g = google()
+  settings(g, { page: 'left', presets: { recipe: 'article huge' } })
+  const doc = g.addDoc('soup', 'freehand: copy, page: recipe')
+  doc.updated = g.now - 31 * 60 * 1000
+  g.call('scanNow')
+  const laid = laidOut(g, 'soup')
+  assert.equal(Math.round(Number(laid.pageWidth)), 320, 'huge: the page is 6 in / 1.35')
+  assert.equal(laid.marginLeft, laid.marginRight, 'an article has even margins, whichever hand')
+  assert.equal(doc.description, `freehand: copy, page: recipe, updated ${TODAY}`)
+  const record = JSON.parse(g.live((x) => x.name.endsWith('.json') && x.parent === g.folders.sent.id)[0].content)
+  assert.equal(record.page, 'article huge left')
+
+  const draft = g.addDoc('draft', 'freehand: proof, page: edit')
+  g.call('scanNow')
+  const edit = laidOut(g, 'draft')
+  assert.deepEqual([edit.marginLeft, edit.marginRight], [100.8, 36], 'left-handed: the notes margin is on the left')
+  assert.deepEqual(edit.lineSpacing, [2.5, 2.5, 2.5, 2.5, 2.5])
+  assert.equal(draft.description, `freehand: proof 1 sent ${TODAY}, page: edit`)
+})
+
+test('the page: a proof with nowhere to write, or a word nobody knows, is an error in the tag', () => {
+  const g = google()
+  const a = g.addDoc('a', 'freehand: proof, page: article')
+  const b = g.addDoc('b', 'freehand: proof, page: sudy')
+  g.call('scanNow')
+  assert.match(a.description, /^freehand: proof, page: article, error: a proof needs somewhere to write your edits/)
+  assert.match(b.description, /^freehand: proof, page: sudy, error: page: no "sudy"/)
+  assert.equal(g.live((x) => x.parent === g.folders.proofs.id).length, 0)
+})
+
+test('the page: a worksheet leaves room under each section, an empty one too, but not under a title', () => {
+  const g = google()
+  const doc = g.addDoc('agenda', 'freehand: copy, page: worksheet')
+  // title, section, words, (blank), section, section (the one above is empty), subsection, words
+  g.docs.get(doc.id)!.headings = ['TITLE', 'H1', 'NORMAL', '', 'H1', 'H1', 'H2', 'NORMAL']
+  doc.updated = g.now - 31 * 60 * 1000
+  g.call('scanNow')
+  assert.deepEqual(laidOut(g, 'agenda').room, ['before 4: 126', 'before 5: 126', 'after 7: 126'])
+})
+
+test('the page: an agent asks for one, and a tag written for a copy never shapes a proof', () => {
+  const g = google()
+  const doc = g.addDoc('paper', 'freehand: copy, page: article')
+  g.call('setup')
+  const inbox = g.live((x) => x.folder && x.name === 'inbox')[0]
+  const ask = (name: string, req: Record<string, unknown>) => g.nodes.set(name, { id: name, name: `${name}.json`, parent: inbox.id, folder: false, trashed: false,
+    description: '', content: JSON.stringify({ op: 'send', docId: doc.id, ...req }), created: 0, updated: 0, mime: 'application/json' })
+  ask('one', { mode: 'proof' })
+  g.call('run')
+  assert.equal(laidOut(g, 'paper').marginRight, 100.8, 'a proof on the usual page')
+  assert.equal(doc.description, `freehand: proof 1 sent ${TODAY}`)
+  ask('two', { mode: 'copy', page: 'reference' })
+  g.call('run')
+  assert.equal(Math.round(Number(laidOut(g, 'paper').pageWidth)), 497, 'small: the page is 6 in / 0.87')
+  assert.equal(doc.description, `freehand: copy, page: reference, updated ${TODAY}`)
 })
 
 test('asking for another round sends proof 2 beside proof 1', () => {
@@ -488,6 +561,30 @@ test('panel: a reading copy remembers its folder in the tag and lands there', ()
   const papers = g.live((x) => x.folder && x.name === 'papers')[0]
   assert.deepEqual(g.live((x) => x.parent === papers.id).map((x) => x.name), ['reading.pdf'])
   assert.equal(doc.description, `my notes\nfreehand: copy, folder: study/papers, updated ${TODAY}`)
+})
+
+test('panel: the page picked goes into the request, and into a copy\'s tag', () => {
+  const g = google()
+  const doc = g.addDoc('reading', '')
+  g.call('setup')
+  const pick = (mode: string, page: string) => runIn(g, 'sendFromPanel', { commonEventObject: { parameters: { docId: doc.id, mode }, formInputs: { [`${mode}Page`]: { '': { stringInputs: { value: [page] } } } } }, docs: { id: doc.id } })
+  pick('copy', 'article')
+  assert.equal(doc.description, 'freehand: copy, page: article')
+  assert.equal(JSON.parse(g.live((x) => x.name.startsWith(`panel-${doc.id}-`))[0].content).page, 'article')
+  pick('proof', '')
+  assert.equal(JSON.parse(g.live((x) => x.name.startsWith(`panel-${doc.id}-`)).pop()!.content).page, undefined, 'the usual page: nothing to say')
+})
+
+test('panel: the page picker offers the usual page, then every preset the mode can use, their own too', () => {
+  const g = google()
+  settings(g, { page: 'left', presets: { recipe: 'article huge' } })
+  const doc = g.addDoc('reading', 'freehand: copy, page: article open')
+  runIn(g, 'onDocsHomepage', { docs: { id: doc.id } })
+  const items = g.cards.filter((b) => b.startsWith('addItem(') && /page|: |open/i.test(b))
+  const proof = items.slice(0, items.findIndex((b, i) => i > 0 && b.startsWith('addItem(Your usual page')))
+  assert.deepEqual(proof, ['addItem(Your usual page (study left),,)', 'addItem(study: a wide margin for notes,study,)', 'addItem(edit: a margin and double spacing,edit,)', 'addItem(worksheet: room under each section,worksheet,)'])
+  assert.ok(items.includes('addItem(recipe: article huge,recipe,)'))
+  assert.equal(items.at(-1), 'addItem(article open,article open,)', 'what the tag already says stays pickable')
 })
 
 test('panel: the card shows the tag and asks to read a Doc it may not see yet', () => {

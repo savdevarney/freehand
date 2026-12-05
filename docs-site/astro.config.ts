@@ -71,7 +71,7 @@ export default defineConfig({
         { label: 'How-to guides', items: [{ autogenerate: { directory: 'how-to' } }] },
         {
           label: 'Reference',
-          items: ['reference/commands', 'reference/config', 'reference/paper-yml', 'reference/settings-json', typeDocSidebarGroup],
+          items: ['reference/commands', 'reference/config', 'reference/paper-yml', 'reference/settings-json', 'reference/page', typeDocSidebarGroup],
         },
         { label: 'Explanation', items: [{ autogenerate: { directory: 'explanation' } }] },
       ],

@@ -2,7 +2,7 @@
 title: Keep a repo's docs on paper
 description: Send a git repo's markdown to your e-ink device whenever it changes, from your laptop or from GitHub Actions.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 A repo's `paper.yml` says which of its markdown files go to your device. Reading copies stay current as the files change, and proofs go out one round at a time. Something has to do the sending whenever the repo changes, and you pick who:

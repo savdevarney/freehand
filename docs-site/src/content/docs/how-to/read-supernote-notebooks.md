@@ -2,7 +2,7 @@
 title: Read Supernote notebooks
 description: Track your handwritten notebook pages, transcribe them with your AI, and file what's on them into your notes.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Your notebooks sync to Google Drive as `.note` files. The `freehand-read` skill reads them a page at a time, keeps track of which pages are new, changed or read, and files what's on them into whatever notes system you use. You can run it from your computer (the quickest way in) or let GitHub read for you whenever you sync.

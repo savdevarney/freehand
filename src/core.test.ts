@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  buildRecord, cleanMarkdown, countPdfPages, folderPath, footerLabel, formatTag, nextRound,
-  parseRecordName, parseTag, pdfName, recordName, snapshot, textWidthPt, withTag,
+  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, folderPath, footerLabel, formatTag, nextRound,
+  pageLayout, pageWords, parseRecordName, parseTag, pdfName, readPage, recordName, resolvePage, snapshot, textWidthPt, withTag,
 } from './core.ts'
 
 test('a proof is a new file every round; a copy keeps its title', () => {
@@ -37,6 +37,62 @@ test('text width leaves the wide right margin', () => {
   assert.equal(Math.round(textWidthPt()), 295)
 })
 
+const page = (...layers: (string | undefined)[]) => resolvePage(layers.map((words) => readPage(words, { recipe: 'article huge', mine: 'recipe left' })))
+
+test('a page is a preset and the words that change it', () => {
+  assert.deepEqual(page(), { margin: true, room: false, size: 'medium', spacing: 'normal', hand: 'right' })
+  assert.deepEqual(page('article'), { margin: false, room: false, size: 'large', spacing: 'normal', hand: 'right' })
+  assert.deepEqual(page('Study, Large left-handed'), { margin: true, room: false, size: 'large', spacing: 'normal', hand: 'left' })
+  assert.deepEqual(page('large study'), page('study large'), 'the order of words in one choice does not matter')
+  assert.deepEqual(page('article no-room margin open'), { margin: true, room: false, size: 'large', spacing: 'open', hand: 'right' })
+  assert.throws(() => readPage('sudy'), /no "sudy"\. Use study, article, edit, worksheet, reference, and any of margin, no-margin/)
+  assert.throws(() => readPage('constructor'), /no "constructor"/)
+})
+
+test('every word that sets an option is listed with its option, for the docs and the settings check', () => {
+  assert.deepEqual([...Object.keys(PRESETS), ...PAGE_OPTIONS.flatMap((o) => o.words)], PAGE_WORDS)
+})
+
+test('page choices are layered: the nearest preset wins, and what anyone set on top stays', () => {
+  assert.deepEqual(page('study huge left', 'article'), { ...page('article'), size: 'huge', hand: 'left' })
+  assert.deepEqual(page('huge left', undefined, 'article medium'), { ...page('article'), size: 'medium', hand: 'left' })
+  assert.deepEqual(page('edit', 'worksheet', undefined), page('worksheet'))
+})
+
+test("a person's own presets stand for their words, and may build on each other", () => {
+  assert.deepEqual(page('recipe'), page('article huge'))
+  assert.deepEqual(page('mine'), page('article huge left'))
+  assert.deepEqual(page('left', 'recipe medium'), page('article medium left'))
+  assert.throws(() => readPage('loop', { loop: 'loop' }), /no "loop"/)
+})
+
+test('a page reads back as its shortest words', () => {
+  for (const name of Object.keys(PRESETS)) assert.equal(pageWords(page(name)), name)
+  assert.equal(pageWords(page('article huge left')), 'article huge left')
+  assert.equal(pageWords(page('study no-margin')), 'article medium')
+  assert.equal(pageWords(page('worksheet margin double')), 'edit room', 'the nearest preset, whichever was named')
+  assert.equal(pageWords(page('worksheet large')), 'worksheet large', 'where the writing goes counts for more than size')
+})
+
+test('a proof needs somewhere to write', () => {
+  for (const ok of ['study', 'edit', 'worksheet', 'article margin', 'reference double']) checkPage('proof', page(ok))
+  assert.throws(() => checkPage('proof', page('article')), /somewhere to write/)
+  assert.throws(() => checkPage('proof', page('reference')), /somewhere to write/)
+  checkPage('copy', page('article'))
+})
+
+test('the layout: the notes margin follows the hand, and size scales the whole page', () => {
+  assert.deepEqual(pageLayout(page()), { width: 6, height: 8, margin: { top: 0.5, bottom: 0.65, right: 1.4, left: 0.5 }, fontPt: 11.5, lineHeight: 1.7, docLineSpacing: 1.5, room: 0 })
+  assert.deepEqual(pageLayout(page('left')).margin, { top: 0.5, bottom: 0.65, right: 0.5, left: 1.4 })
+  assert.deepEqual(pageLayout(page('article medium')).margin, { top: 0.5, bottom: 0.65, right: 0.5, left: 0.5 })
+  const huge = pageLayout(page('study huge'))
+  assert.equal(huge.width, 4.444)
+  assert.equal(Math.round((huge.margin.right / huge.width) * 1000), Math.round((1.4 / 6) * 1000), 'the margin is the same share of the screen')
+  assert.equal(pageLayout(page('edit')).docLineSpacing, 2.5)
+  assert.equal(pageLayout(page('worksheet')).room, 1.75)
+  assert.equal(Math.round(textWidthPt(pageLayout(page('article medium')))), 360)
+})
+
 test("Google's markdown export is cleaned: frontmatter, bold headings", () => {
   assert.equal(cleanMarkdown('---\na: 1\n---\n# **Title**\n## **Part** \ntext **bold**\n'), '# Title\n## Part\ntext **bold**\n')
 })
@@ -59,7 +115,7 @@ test('a record points at its PDF and snapshot; the Done page is the last page of
   assert.equal(r.snapshot, 'freehand (proof 2, 2026-11-30).md')
   assert.equal(r.done_page, 16)
   assert.equal(r.pdf_id, 'P')
-  const c = buildRecord({ ...r, title: 'freehand', mode: 'copy', round: 1, date: '2026-11-30', sentAt: 'x', version: 'v', pages: 3, images: [], sha256: null, madeBy: 'freehand-render' })
+  const c = buildRecord({ ...r, page: undefined, title: 'freehand', mode: 'copy', round: 1, date: '2026-11-30', sentAt: 'x', version: 'v', pages: 3, images: [], sha256: null, madeBy: 'freehand-render' })
   assert.equal(c.pdf, 'freehand.pdf')
   assert.equal(c.done_page, null)
   assert.equal(c.images, null)
@@ -75,6 +131,8 @@ test('the tag: requests, what was sent, folders, errors', () => {
   assert.deepEqual(parseTag('My notes\nFreehand:  Proof 2 sent 2026-11-30'), { mode: 'proof', requested: false, round: 2, sent: '2026-11-30' })
   assert.deepEqual(parseTag('freehand: copy, folder: /study/papers/, updated 2026-11-30'),
     { mode: 'copy', requested: false, folder: 'study/papers', updated: '2026-11-30' })
+  assert.deepEqual(parseTag('freehand: copy, folder: articles, page: Article large, updated 2026-11-30'),
+    { mode: 'copy', requested: false, folder: 'articles', page: 'Article large', updated: '2026-11-30' })
   assert.deepEqual(parseTag("freehand: proof, error: can't open it, it began as an import"),
     { mode: 'proof', requested: true, error: "can't open it, it began as an import" })
   assert.equal(parseTag('freehand: send it'), null)
@@ -83,7 +141,7 @@ test('the tag: requests, what was sent, folders, errors', () => {
 })
 
 test('the tag round-trips and replaces only its own line', () => {
-  for (const line of ['freehand: proof', 'freehand: proof 2 sent 2026-11-30', 'freehand: copy, folder: study/papers, updated 2026-11-30', 'freehand: proof, error: x, y']) {
+  for (const line of ['freehand: proof', 'freehand: proof 2 sent 2026-11-30', 'freehand: copy, folder: study/papers, updated 2026-11-30', 'freehand: copy, folder: articles, page: article large, updated 2026-11-30', 'freehand: proof, page: edit', 'freehand: proof, error: x, y']) {
     const t = parseTag(line)
     assert.ok(t)
     assert.equal(formatTag(t), line)

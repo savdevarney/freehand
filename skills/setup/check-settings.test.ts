@@ -37,3 +37,12 @@ test('not an object, or the wrong format version', () => {
   assert.deepEqual(checkSettings([]), ['settings must be a JSON object'])
   assert.match(checkSettings({ ...good, freehand: 2 })[0], /"freehand" must be 1/)
 })
+
+test('the page and your own presets are checked as page words', () => {
+  assert.deepEqual(checkSettings({ ...good, page: 'study large left', presets: { recipe: 'article huge', mine: 'recipe left' } }), [])
+  assert.match(checkSettings({ ...good, page: 'sudy' })[0], /"page": page: no "sudy"/)
+  assert.match(checkSettings({ ...good, page: { preset: 'study' } })[0], /"page" must be page words/)
+  assert.match(checkSettings({ ...good, presets: { article: 'study' } })[0], /already a page word/)
+  assert.match(checkSettings({ ...good, presets: { 'My Recipe': 'article' } })[0], /one lowercase word/)
+  assert.match(checkSettings({ ...good, presets: { recipe: 'artcle' } })[0], /"presets.recipe": page: no "artcle"/)
+})

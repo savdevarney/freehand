@@ -2,7 +2,7 @@
 title: Run the watcher as a launch agent
 description: Keep freehand watch checking your synced folders every minute on a Mac, without a terminal open.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 `freehand watch` notices new notebook pages, new marks and new commits in your repos, and acts on them. Run in a terminal, it stops when you close it. As a **launch agent**, macOS runs one check a minute in the background and starts it again when you log in.

@@ -9,7 +9,7 @@ Freehand's tagline is **keep your pen in the loop**. It keeps handwriting inside
 
 ## The page is where you think
 
-Reading and editing on an e-ink device is a different activity from doing it in a window with other windows beside it. There's nothing else on the page to answer. A page made for a pen has room in the margin, roomier lines and a footer that says what it is, so marking it up is the natural thing to do. Freehand's layout is 6 by 8 inches with a wide right margin, because that's what marking by hand wants.
+Reading and editing on an e-ink device is a different activity from doing it in a window with other windows beside it. There's nothing else on the page to answer. A page made for a pen has room in the margin, roomier lines and a footer that says what it is, so marking it up is the natural thing to do. Freehand's usual page is 6 by 8 inches with a wide margin for notes, because that's what marking by hand wants. Other jobs want other pages (larger type to read an article, room under each heading of an agenda), and you [choose one](/docs/how-to/choose-a-page/) in a word or two.
 
 ## Your marks are the interface
 
