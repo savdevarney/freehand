@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PDFDocument, StandardFonts, degrees } from 'pdf-lib'
-import { openPdf } from './pdf.ts'
+import { PDFDocument, PDFHexString, PDFName, PDFOperator, PDFOperatorNames, PDFString, StandardFonts, degrees } from 'pdf-lib'
+import { openPdf, spanTexts } from './pdf.ts'
 
 /** A two-page PDF: a page of text in two sizes, and an empty page turned on its side. */
 async function sample(): Promise<Uint8Array> {
@@ -74,4 +74,52 @@ test('a page turned on its side has the size it is shown at, and no words', asyn
 
 test('a file that is not a PDF says so', async () => {
   await assert.rejects(openPdf(Buffer.from('this is not a PDF')))
+})
+
+test('a letter the PDF says stands for other text is read as that text', async () => {
+  // What a browser writes for "2026-11" when the font swaps in its own hyphen between digits, and for a ligature:
+  // the shape drawn is some other character, and a marked span around it says what it stands for.
+  const doc = await PDFDocument.create()
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const page = doc.addPage([400, 300])
+  const draw = (text: string, x: number): number => { page.drawText(text, { x, y: 200, size: 20, font }); return x + font.widthOfTextAtSize(text, 20) }
+  const span = (properties: unknown, text: string, x: number): number => {
+    page.pushOperators(PDFOperator.of(PDFOperatorNames.BeginMarkedContentSequence, [PDFName.of('Span'), properties as never]))
+    const end = draw(text, x)
+    page.pushOperators(PDFOperator.of(PDFOperatorNames.EndMarkedContent))
+    return end
+  }
+  let x = draw('2026', 50)
+  x = span(doc.context.obj({ ActualText: PDFString.of('-') }), '~', x) // written in the commands, as plain text
+  x = draw('11', x)
+  x = draw('of', x + 12)
+  page.node.Resources()?.set(PDFName.of('Properties'), doc.context.obj({ MC7: { ActualText: PDFHexString.fromText('fié') } }))
+  x = span(PDFName.of('MC7'), '#', x) // named, and looked up in the page's resources, as UTF-16
+  draw('ce', x)
+  page.pushOperators(PDFOperator.of(PDFOperatorNames.BeginMarkedContentSequence, [PDFName.of('P'), doc.context.obj({ MCID: 0 }) as never]))
+  page.drawText('plain', { x: 50, y: 150, size: 20, font })
+  page.pushOperators(PDFOperator.of(PDFOperatorNames.EndMarkedContent))
+
+  const pdf = await openPdf(await doc.save())
+  try {
+    const read = await pdf.page(1)
+    assert.deepEqual(read.words.map((w) => w.text), ['2026-11', 'offiéce', 'plain'])
+    assert.equal(read.text.trim(), '2026-11 offiéce\nplain')
+    near(read.words[0].box[2], 50 + font.widthOfTextAtSize('2026~11', 20), 0.1, 'the word still covers the shape that was drawn')
+  } finally { await pdf.close() }
+})
+
+test('the text marked stretches stand for is found in a page\'s commands, whatever else is in them', () => {
+  const named = (name: string): string | undefined => ({ MC0: 'named' })[name]
+  const commands = [
+    'BT /F1 12 Tf (a string with BDC and \\) a bracket in it) Tj',
+    '/Span<</ActualText (-) >> BDC <C6> Tj EMC',
+    '/Span <</Lang (en) /ActualText <FEFF00E9002D>>> BDC [(x) -20 (y)] TJ EMC % a comment with BDC in it',
+    '/P <</MCID 3>> BDC (p) Tj EMC',
+    '/Span /MC0 BDC (q) Tj EMC /Span /MC9 BDC EMC',
+    'BI /W 2 /H 2 ID \x00 BDC \xff EI',
+    '/Span <</ActualText (a\\(b\\)\\053\\n)>> BDC (z) Tj EMC ET',
+  ].join('\n')
+  assert.deepEqual(spanTexts(commands, named), ['-', '\u00e9-', undefined, 'named', undefined, 'a(b)+\n'])
+  assert.deepEqual(spanTexts('', named), [])
 })

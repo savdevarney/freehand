@@ -4,11 +4,13 @@
  *
  * pdf.js (Mozilla's, Apache-2.0) parses the PDF and draws it. Where each letter sits comes from
  * walking the page's drawing commands; grouping the letters into words and lines is Freehand's own.
+ * pdf-lib reads the one thing pdf.js leaves out: the text a PDF says a drawn shape stands for.
  */
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCanvas } from '@napi-rs/canvas'
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, PDFString, decodePDFRawStream } from 'pdf-lib'
 import { AnnotationMode, OPS, getDocument, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Gray } from './raster.ts'
 
@@ -50,10 +52,17 @@ interface TextState {
 /**
  * Every letter on the page, in drawing order, placed the way pdf.js places it when it draws:
  * the text matrix, then the offset along the line, then the font size.
+ *
+ * `spans` has one entry for each marked stretch of the page's own drawing commands, in order (the
+ * BDC operators): the letters drawn inside it when it is a Span, the kind that can carry the text
+ * its letters stand for, and none otherwise.
  */
-async function letters(page: PDFPageProxy, base: Matrix): Promise<Letter[]> {
+async function letters(page: PDFPageProxy, base: Matrix): Promise<{ found: Letter[]; spans: Letter[][] }> {
   const list = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE })
   const found: Letter[] = []
+  const spans: Letter[][] = []
+  const open: (Letter[] | undefined)[] = [] // the marked stretches a letter is inside, innermost last
+  let forms = 0 // how deep in drawings the page borrows: their commands are not the page's own
   const stack: TextState[] = []
   let s: TextState = {
     ctm: base, text: [1, 0, 0, 1, 0, 0], x: 0, y: 0, lineX: 0, lineY: 0,
@@ -88,11 +97,13 @@ async function letters(page: PDFPageProxy, base: Matrix): Promise<Letter[]> {
       const corners = [at(s.x + x * stretch, y + rise * up), at(s.x + (x + width) * stretch, y + rise * up), at(s.x + x * stretch, y + fall * up), at(s.x + (x + width) * stretch, y + fall * up)]
       const along: [number, number] = [m[0] * stretch, m[1] * stretch]
       const length = Math.hypot(along[0], along[1]) || 1
-      found.push({
+      const letter: Letter = {
         text: glyph.unicode, start, end, along: [along[0] / length, along[1] / length],
         size: Math.sqrt(Math.abs((m[0] * m[3] - m[1] * m[2]) * stretch)) * s.size,
         box: [Math.min(...corners.map((c) => c[0])), Math.min(...corners.map((c) => c[1])), Math.max(...corners.map((c) => c[0])), Math.max(...corners.map((c) => c[1]))],
-      })
+      }
+      found.push(letter)
+      for (const span of open) span?.push(letter)
       x += width + ((glyph.isSpace ? s.wordSpacing : 0) + s.charSpacing) * s.flip
     }
     s.x += x * stretch
@@ -102,9 +113,18 @@ async function letters(page: PDFPageProxy, base: Matrix): Promise<Letter[]> {
     const a = list.argsArray[i] as never[]
     switch (list.fnArray[i]) {
       case OPS.save: case OPS.beginGroup: stack.push({ ...s }); break
-      case OPS.restore: case OPS.endGroup: case OPS.paintFormXObjectEnd: s = stack.pop() ?? s; break
+      case OPS.restore: case OPS.endGroup: s = stack.pop() ?? s; break
+      case OPS.paintFormXObjectEnd: forms--; s = stack.pop() ?? s; break
       case OPS.transform: s.ctm = mul(s.ctm, a as unknown as Matrix); break
-      case OPS.paintFormXObjectBegin: stack.push({ ...s }); if (a[0]) s.ctm = mul(s.ctm, a[0] as unknown as Matrix); break
+      case OPS.paintFormXObjectBegin: forms++; stack.push({ ...s }); if (a[0]) s.ctm = mul(s.ctm, a[0] as unknown as Matrix); break
+      case OPS.beginMarkedContentProps: {
+        const inside: Letter[] | undefined = !forms && a[0] === 'Span' ? [] : undefined
+        if (!forms) spans.push(inside ?? [])
+        open.push(inside)
+        break
+      }
+      case OPS.beginMarkedContent: open.push(undefined); break
+      case OPS.endMarkedContent: open.pop(); break
       case OPS.beginText: s.text = [1, 0, 0, 1, 0, 0]; s.x = s.y = s.lineX = s.lineY = 0; break
       case OPS.setCharSpacing: s.charSpacing = a[0]; break
       case OPS.setWordSpacing: s.wordSpacing = a[0]; break
@@ -122,7 +142,86 @@ async function letters(page: PDFPageProxy, base: Matrix): Promise<Letter[]> {
       case OPS.nextLineSetSpacingShowText: s.wordSpacing = a[0]; s.charSpacing = a[1]; move(0, s.leading); show(a[2]); break
     }
   }
-  return found
+  return { found, spans }
+}
+
+const WHITE = '\0\t\n\f\r '
+const DELIMITERS = '()<>[]{}/%'
+
+/** A PDF string's bytes as text: UTF-16 or UTF-8 when it says so, and otherwise one character a byte. */
+function decodeText(bytes: string): string {
+  if (bytes.startsWith('\xfe\xff')) return new TextDecoder('utf-16be').decode(Buffer.from(bytes.slice(2), 'latin1'))
+  if (bytes.startsWith('\xef\xbb\xbf')) return Buffer.from(bytes.slice(3), 'latin1').toString('utf8')
+  return bytes
+}
+
+/** The bytes of a string written in brackets, with its escapes undone. */
+function literal(raw: string): string {
+  return raw.slice(1, -1).replace(/\\([0-7]{1,3}|\r\n|[\s\S])/g, (_, e: string) =>
+    /^[0-7]/.test(e) ? String.fromCharCode(parseInt(e, 8) & 255) : ({ n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', '\n': '', '\r': '', '\r\n': '' } as Record<string, string>)[e] ?? e)
+}
+
+/** The text a marked stretch says it stands for, from the properties written beside it. */
+function actualIn(properties: string): string | undefined {
+  const at = /\/ActualText\s*(?=[(<])/.exec(properties)
+  if (!at) return undefined
+  const value = properties.slice(at.index + at[0].length)
+  if (value[0] === '<') {
+    const hex = value.slice(1, value.indexOf('>')).replace(/\s/g, '')
+    return decodeText(Buffer.from(hex.length % 2 ? hex + '0' : hex, 'hex').toString('latin1'))
+  }
+  return decodeText(literal(value.slice(0, endOfString(value, 0))))
+}
+
+/** Where the bracketed string that starts at `from` ends: brackets inside it pair up, and an escaped one doesn't count. */
+function endOfString(content: string, from: number): number {
+  let depth = 0
+  for (let i = from; i < content.length; i++) {
+    if (content[i] === '\\') i++
+    else if (content[i] === '(') depth++
+    else if (content[i] === ')' && !--depth) return i + 1
+  }
+  return content.length
+}
+
+/**
+ * For each marked stretch in a page's drawing commands, in order, the text it says its letters
+ * stand for, if it says. A PDF writer uses this where a drawn shape is not the character meant:
+ * the hyphen a font swaps in between digits, a ligature, a hyphen added at the end of a line.
+ * `named` looks up properties the commands refer to by name.
+ */
+export function spanTexts(content: string, named: (name: string) => string | undefined): (string | undefined)[] {
+  const out: (string | undefined)[] = []
+  let before = '' // the last thing written before an operator: for BDC, its properties
+  for (let i = 0; i < content.length;) {
+    const c = content[i]
+    if (WHITE.includes(c) || c === '[' || c === ']' || c === '{' || c === '}') { i++; continue }
+    if (c === '%') { while (i < content.length && content[i] !== '\n' && content[i] !== '\r') i++; continue }
+    let end: number
+    if (c === '(') end = endOfString(content, i)
+    else if (c === '<' && content[i + 1] === '<') {
+      let depth = 0
+      for (end = i; end < content.length; end++) {
+        if (content[end] === '(') end = endOfString(content, end) - 1
+        else if (content.startsWith('<<', end)) { depth++; end++ }
+        else if (content[end] === '<') end = content.indexOf('>', end) < 0 ? content.length : content.indexOf('>', end)
+        else if (content.startsWith('>>', end)) { end++; if (!--depth) { end++; break } }
+      }
+    } else if (c === '<' || c === '>' || c === ')') end = c === '<' ? content.indexOf('>', i) + 1 || content.length : i + 1
+    else {
+      end = i + 1
+      while (end < content.length && !WHITE.includes(content[end]) && !DELIMITERS.includes(content[end])) end++
+      const word = content.slice(i, end)
+      if (c !== '/' && !/^[+-]?[\d.]+$/.test(word)) { // an operator
+        if (word === 'BDC') out.push(before.startsWith('<<') ? actualIn(before) : before.startsWith('/') ? named(before.slice(1)) : undefined)
+        // a picture written in with the commands: its bytes could hold anything, so skip to its end
+        if (word === 'ID') end = (/[\s]EI(?=[\s]|$)/.exec(content.slice(end))?.index ?? content.length) + end + 3
+      }
+    }
+    before = content.slice(i, end)
+    i = end
+  }
+  return out
 }
 
 /** A gap wider than this share of the font size is a space between words. */
@@ -165,6 +264,7 @@ function read(all: Letter[]): { words: Word[]; text: string } {
     let word: Word | undefined
     for (const letter of line) {
       if (letter.text === ' ') { word = undefined; continue }
+      if (!letter.text && !word) continue
       if (!word) words.push(word = { text: '', line: n, box: [...letter.box] })
       word.text += letter.text
       word.box = [Math.min(word.box[0], letter.box[0]), Math.min(word.box[1], letter.box[1]), Math.max(word.box[2], letter.box[2]), Math.max(word.box[3], letter.box[3])]
@@ -198,13 +298,40 @@ export async function openPdf(bytes: Uint8Array): Promise<Pdf> {
     standardFontDataUrl: data('standard_fonts'), cMapUrl: data('cmaps'), wasmUrl: data('wasm'), iccUrl: data('iccs'),
   })
   const doc = await task.promise
+  // The PDF read a second time, only for a page that marks letters as standing for other text.
+  let second: Promise<PDFDocument | undefined> | undefined
+  const actualTexts = async (number: number): Promise<(string | undefined)[] | undefined> => {
+    second ??= PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }).catch(() => undefined)
+    try {
+      const node = (await second)?.getPage(number - 1).node
+      if (!node) return undefined
+      const contents = node.Contents()
+      const streams = contents instanceof PDFArray ? contents.asArray().map((ref) => node.context.lookup(ref)) : [contents]
+      const commands = streams.map((stream) => (stream instanceof PDFRawStream ? Buffer.from(decodePDFRawStream(stream).decode()).toString('latin1') : '')).join('\n')
+      const properties = node.Resources()?.lookupMaybe(PDFName.of('Properties'), PDFDict)
+      return spanTexts(commands, (name) => properties?.lookupMaybe(PDFName.of(name), PDFDict)?.lookupMaybe(PDFName.of('ActualText'), PDFString, PDFHexString)?.decodeText())
+    } catch {
+      return undefined // a PDF this can't take apart keeps the characters its fonts give
+    }
+  }
   return {
     pages: doc.numPages,
     close: () => task.destroy(),
     async page(number) {
       const page = await doc.getPage(number)
       const view = page.getViewport({ scale: 1 })
-      const { words, text } = read(await letters(page, view.transform as Matrix))
+      const { found, spans } = await letters(page, view.transform as Matrix)
+      if (spans.some((inside) => inside.length)) {
+        const actual = await actualTexts(number)
+        // only when both readings found the same marked stretches, so each text goes to its own letters
+        if (actual?.length === spans.length) {
+          spans.forEach((inside, i) => {
+            const stands = actual[i]
+            if (stands !== undefined) inside.forEach((letter, j) => { letter.text = j ? '' : stands })
+          })
+        }
+      }
+      const { words, text } = read(found)
       return {
         width: view.width, height: view.height, words, text,
         async render(scale, width, height) {
