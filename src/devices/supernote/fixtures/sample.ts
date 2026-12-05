@@ -14,7 +14,12 @@ export interface Sample {
   version?: string
   header?: Record<string, string>
   pages: SamplePage[]
-  keywords?: { page: number; text: string }[]
+  /** `page` counts from 1, as the file does. `rect` is left, top, width, height. */
+  keywords?: { page: number; text: string; rect?: string }[]
+  /** Headings: where each one's ink is, and its level. */
+  titles?: { page: number; rect: string; level?: number }[]
+  /** Links: `type` 0 is a page, 1 a file, 4 a web address; `target` is the path or address. */
+  links?: { page: number; type: number; incoming?: boolean; rect?: string; target?: string; fileId?: string; pageId?: string }[]
   /** For a .mark: the PDF page number of each page. */
   pdfPages?: number[]
 }
@@ -64,7 +69,19 @@ export function sampleFile(sample: Sample): Uint8Array {
   })
   for (const [i, keyword] of (sample.keywords ?? []).entries()) {
     const site = add(Buffer.from(keyword.text, 'utf8'))
-    footer[`KEYWORD_${String(keyword.page).padStart(4, '0')}${String(i).padStart(4, '0')}`] = String(add(block({ KEYWORDPAGE: String(keyword.page), KEYWORDSITE: String(site) })))
+    footer[`KEYWORD_${String(keyword.page).padStart(4, '0')}${String(i).padStart(4, '0')}`] = String(add(block({ KEYWORDPAGE: String(keyword.page), ...(keyword.rect ? { KEYWORDRECT: keyword.rect, KEYWORDRECTORI: keyword.rect } : {}), KEYWORDSITE: String(site) })))
+  }
+  for (const [i, title] of (sample.titles ?? []).entries()) {
+    const bitmap = add(Uint8Array.from([0x61, 0x00]))
+    footer[`TITLE_${String(title.page).padStart(4, '0')}${String(i).padStart(4, '0')}`] = String(add(block({ TITLESEQNO: '0', TITLELEVEL: String(title.level ?? 1), TITLERECT: title.rect, TITLERECTORI: title.rect, TITLEBITMAP: String(bitmap), TITLEPROTOCOL: 'RATTA_RLE' })))
+  }
+  for (const [i, link] of (sample.links ?? []).entries()) {
+    const bitmap = add(Uint8Array.from([0x61, 0x00]))
+    footer[`LINK${link.incoming ? 'I' : 'O'}_${String(link.page).padStart(4, '0')}${String(i).padStart(4, '0')}`] = String(add(block({
+      LINKTYPE: String(link.type), LINKINOUT: link.incoming ? '1' : '0', LINKBITMAP: String(bitmap), LINKTIMESTAMP: '20260101000000000000',
+      LINKRECT: link.rect ?? '10,20,30,40', LINKFILE: Buffer.from(link.target ?? '', 'utf8').toString('base64'),
+      LINKFILEID: link.fileId ?? 'none', PAGEID: link.pageId ?? 'none',
+    })))
   }
   const address = Buffer.alloc(4)
   address.writeUInt32LE(add(block(footer)))

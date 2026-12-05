@@ -103,3 +103,17 @@ test('a download that fails stops the run before anything is recorded, so the ne
   await assert.rejects(fetchNotebooks(s.options, drive, () => {}), /503/)
   assert.ok(!existsSync(join(s.state, '_drive.json')))
 })
+
+test('the record is the list of notebooks that exist: one deleted in Drive is forgotten, and a renamed one has its new name', async (t) => {
+  t.mock.method(console, 'log', () => {})
+  const s = setup()
+  await fetchNotebooks(s.options, fakeDrive(files), () => {})
+  const record = (): Record<string, { name: string }> => JSON.parse(readFileSync(join(s.state, '_drive.json'), 'utf8')) as Record<string, { name: string }>
+  assert.deepEqual(Object.keys(record()), ['id-a', 'id-b'])
+
+  // Beta is renamed without changing, and Alpha is deleted: nothing to download, and the record still follows.
+  const drive = fakeDrive([{ ...files[0], name: 'Beta, renamed.note' }])
+  assert.deepEqual(await fetchNotebooks(s.options, drive, () => {}), [])
+  assert.deepEqual(drive.downloaded, [])
+  assert.deepEqual(record(), { 'id-b': { modifiedTime: files[0].modifiedTime, name: 'Beta, renamed.note' } })
+})

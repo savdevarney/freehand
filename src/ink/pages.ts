@@ -10,9 +10,9 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
-import type { Reader } from '../devices/device.ts'
-import { encodePng, isBlank } from './raster.ts'
+import { basename, dirname, extname, join } from 'node:path'
+import type { Box, Reader } from '../devices/device.ts'
+import { crop, encodePng, isBlank } from './raster.ts'
 
 export const STATUSES = ['unparsed', 'changed', 'parsed', 'processed', 'blank', 'removed', 'archived', 'skipped'] as const
 export type Status = (typeof STATUSES)[number]
@@ -22,15 +22,29 @@ const WAITING: readonly string[] = ['unparsed', 'changed']
 const READ: readonly string[] = ['parsed', 'processed', 'changed']
 
 export interface PageEntry { page: number; hash: string; created?: string; status: Status; seen_at?: string; read_at?: string }
-export interface NotebookState { freehand: 1; slug: string; source: string; pages: Record<string, PageEntry>; scanned_at?: string }
+/** `id` is the device's own id for the notebook, when it gives one: how a renamed notebook is known again. */
+export interface NotebookState { freehand: 1; slug: string; source: string; id?: string; pages: Record<string, PageEntry>; scanned_at?: string }
+
+/** A heading the writer marked: its level, where it is on the picture, and a picture of it alone. */
+export interface WaitingHeading { level: number; box: Box; picture: string }
+/**
+ * A link the writer made. To a page: the notebook and page number when the page is one this state
+ * knows, or the device's ids when it isn't. Or to a file on the device, or to a web address.
+ */
+export interface WaitingLink { box: Box | null; notebook?: string; page?: number; page_id?: string; notebook_id?: string; file?: string; url?: string }
 
 /** A page waiting to be read: where its picture is, and what the device knows about it. */
 export interface Waiting {
   notebook: string; page: number; page_id: string; created: string | null; status: Status
-  keywords: string[]; titles: string[]; handwriting: string; picture: string
+  keywords: string[]; handwriting: string
+  headings: WaitingHeading[]; tagged: { keyword: string; box: Box }[]; links: WaitingLink[]
+  picture: string
 }
 export interface Counts { new: number; changed: number; unchanged: number; blank: number; skipped: number }
 export interface Scanned { notebook: string; file: string; pages: number; counts: Counts; waiting: Waiting[] }
+
+/** How many pixels of the page are kept around a heading in its own picture. */
+const HEADING_ROOM = 24
 
 /** Thrown for a mistake in what was asked: the command prints it and exits 1. */
 export class Problem extends Error {}
@@ -75,14 +89,36 @@ export class Store {
       .map((f) => JSON.parse(readFileSync(join(this.root, f), 'utf8')) as NotebookState)
   }
 
-  /** Two notebooks can shorten to the same slug: add -2, -3... so each keeps its own state. */
-  slugFor(name: string): string {
+  /**
+   * The state a notebook file belongs to. Two notebooks can shorten to the same slug: add -2, -3...
+   * so each keeps its own state. A notebook that was renamed keeps the state it had: the device's
+   * id for it is the same, and the file it was (`gone` says) is no longer there. A copy of a
+   * notebook has the same id too, but the one it was copied from is still there, so it starts new.
+   */
+  slugFor(name: string, id?: string, gone: (source: string) => boolean = () => false): string {
     const base = slugify(name)
     for (let n = 1; ; n++) {
       const slug = n === 1 ? base : `${base}-${n}`
       const state = this.load(slug)
-      if (!state || state.source === name) return slug
+      if (state?.source === name) return slug
+      if (state) continue
+      // No state under its own name: one it was given under an earlier name, or the one it had before it was renamed.
+      const all = this.all()
+      const was = all.find((other) => other.source === name) ?? (id ? all.find((other) => other.id === id && gone(other.source)) : undefined)
+      return was ? was.slug : slug
     }
+  }
+
+  /**
+   * The notebook files that exist now, when the downloader keeps its record here (`_drive.json`,
+   * written by skills/read/fetch-notebooks.ts); undefined when there is no record.
+   */
+  listed(): Set<string> | undefined {
+    const record = join(this.root, '_drive.json')
+    if (!existsSync(record)) return undefined
+    try {
+      return new Set(Object.values(JSON.parse(readFileSync(record, 'utf8')) as Record<string, { name?: string }>).flatMap((f) => f.name ?? []))
+    } catch { return undefined }
   }
 }
 
@@ -99,17 +135,33 @@ function find(state: NotebookState, page: string): PageEntry {
  * Records every page of each notebook, and draws each page still waiting to be read, new or
  * changed, as `<out>/<notebook>/p<page>.png` with `p<page>.json` beside it.
  */
-export function scan(store: Store, reader: Reader, paths: string[], out: string, since?: string, log: (line: string) => void = console.error): Scanned[] {
+export function scan(store: Store, reader: Reader, paths: string[], out: string, since?: string, log: (line: string) => void = console.error, template = true): Scanned[] {
   const report: Scanned[] = []
+  const here = new Set(paths.map((p) => basename(p)))
+  const listed = store.listed()
+  /** Where every page this state knows is, by the device's id for it: what a link to a page is looked up in. */
+  let known: Map<string, { notebook: string; page: number }> | undefined
+  const whereIs = (pageId: string): { notebook: string; page: number } | undefined => {
+    if (!known) {
+      known = new Map()
+      for (const state of store.all()) for (const [id, entry] of Object.entries(state.pages)) if (entry.status !== 'removed') known.set(id, { notebook: state.slug, page: entry.page })
+    }
+    return known.get(pageId)
+  }
   for (const path of paths) {
     const file = basename(path)
     if (extname(path) === '.mark') {
       log(`skip ${file}: marks on a PDF are read with freehand marks`)
       continue
     }
-    const slug = store.slugFor(file)
-    const notebook = reader.notebook(readFileSync(path))
-    const state: NotebookState = store.load(slug) ?? { freehand: 1, slug, source: file, pages: {} }
+    const notebook = reader.notebook(readFileSync(path), (message) => log(`${file}: ${message}`))
+    // The file a state was read from is gone when it isn't in this scan, and isn't in the downloader's
+    // record of what exists, or, with no record, isn't beside this file.
+    const gone = (source: string): boolean => !here.has(source) && (listed ? !listed.has(source) : !existsSync(join(dirname(path), source)))
+    const slug = store.slugFor(file, notebook.id, gone)
+    const had = store.load(slug)
+    if (had && had.source !== file) log(`${slug}: ${had.source} is now ${file}: the same notebook, renamed`)
+    const state: NotebookState = { freehand: 1, slug, source: file, ...(notebook.id ?? had?.id ? { id: notebook.id ?? had?.id } : {}), pages: had?.pages ?? {} }
     const counts: Counts = { new: 0, changed: 0, unchanged: 0, blank: 0, skipped: 0 }
     const seen = new Set<string>()
     const waiting: Waiting[] = []
@@ -146,13 +198,33 @@ export function scan(store: Store, reader: Reader, paths: string[], out: string,
         counts.blank++
         return
       }
+      const drawn = template ? picture : page.ink()
       const folder = join(out, slug)
       mkdirSync(folder, { recursive: true })
       const name = `p${String(i + 1).padStart(4, '0')}`
-      writeFileSync(join(folder, `${name}.png`), encodePng(picture))
+      writeFileSync(join(folder, `${name}.png`), encodePng(drawn))
+      const headings = page.headings.map((heading, n): WaitingHeading => {
+        const own = join(folder, `${name}-h${n + 1}.png`)
+        writeFileSync(own, encodePng(crop(drawn, heading.box, HEADING_ROOM)))
+        return { level: heading.level, box: heading.box, picture: own }
+      })
+      const links = page.links.map((link): WaitingLink => {
+        const at = link.box ?? null
+        if (link.url) return { box: at, url: link.url }
+        if (link.file) {
+          const target = store.all().find((other) => other.source === basename(link.file as string))
+          return { box: at, file: link.file, ...(target ? { notebook: target.slug } : {}) }
+        }
+        const pageId = link.page as string
+        const inThis = notebook.pages.findIndex((p) => p.id === pageId)
+        const found = inThis >= 0 && !link.notebook ? { notebook: slug, page: inThis + 1 } : whereIs(pageId)
+        return found ? { box: at, ...found } : { box: at, page_id: pageId, ...(link.notebook ? { notebook_id: link.notebook } : {}) }
+      })
       const details = {
         notebook: slug, page: i + 1, page_id: id, created: entry.created ?? null, status: entry.status,
-        keywords: page.keywords, titles: page.titles.filter(Boolean), handwriting: page.recognition(),
+        keywords: page.keywords, handwriting: page.recognition(),
+        // A heading is stored as a picture of its ink: what it says is in its own picture here, for the reader.
+        headings, tagged: page.tagged, links,
       }
       writeFileSync(join(folder, `${name}.json`), JSON.stringify(details, null, 2))
       waiting.push({ ...details, picture: join(folder, `${name}.png`) })

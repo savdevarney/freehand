@@ -7,7 +7,7 @@
  * Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Note`), compares each
  * one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
  * ones that changed into `--out`. It prints each downloaded path, one per line, records the new
- * times, and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
+ * times (and forgets notebooks that are no longer in the folder), and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
  * steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
  * (`_CONFLICT_` in the name) are skipped.
  *
@@ -75,13 +75,30 @@ export async function fetchNotebooks(o: Options, drive: Drive, log: (line: strin
   const excluded = new Set(o.exclude.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean))
   const record = join(o.state, '_drive.json')
   const known: Known = existsSync(record) ? JSON.parse(readFileSync(record, 'utf8')) as Known : {}
-  const todo = (await drive.list(o.folder)).filter((f) =>
+  const listing = await drive.list(o.folder)
+  const todo = listing.filter((f) =>
     f.name.endsWith('.note') && !f.name.includes('_CONFLICT_') && !excluded.has(f.name.toLowerCase())
     && !/[/\\]/.test(f.name) // a name is never a path: nothing is written outside --out
     && (o.all || known[f.id]?.modifiedTime !== f.modifiedTime))
+  // The record is also the list of notebooks that exist, which is how read-pages.ts tells a renamed
+  // notebook from a copy: forget the ones that are gone, and keep each one's name current.
+  const names = new Map(listing.map((f) => [f.id, f.name]))
+  let tidied = false
+  // An empty listing is more likely a folder that can't be seen just now than one with every notebook deleted: forget nothing.
+  for (const id of listing.length ? Object.keys(known) : []) {
+    const name = names.get(id)
+    if (name === undefined) { delete known[id]; tidied = true }
+    else if (known[id].name !== name) { known[id].name = name; tidied = true }
+  }
+  const save = (): void => {
+    mkdirSync(o.state, { recursive: true })
+    const sorted = Object.fromEntries(Object.keys(known).sort().map((id) => [id, { modifiedTime: known[id].modifiedTime, name: known[id].name }]))
+    writeFileSync(record, stateJson(sorted))
+  }
   const output = process.env.GITHUB_OUTPUT
   if (output) appendFileSync(output, `changed=${todo.length ? 'true' : 'false'}\n`)
   if (!todo.length) {
+    if (tidied) save()
     log('nothing changed in Drive')
     return []
   }
@@ -95,9 +112,7 @@ export async function fetchNotebooks(o: Options, drive: Drive, log: (line: strin
     paths.push(path)
     known[file.id] = { name: file.name, modifiedTime: file.modifiedTime }
   }
-  mkdirSync(o.state, { recursive: true })
-  const sorted = Object.fromEntries(Object.keys(known).sort().map((id) => [id, { modifiedTime: known[id].modifiedTime, name: known[id].name }]))
-  writeFileSync(record, stateJson(sorted))
+  save()
   return paths
 }
 

@@ -30,7 +30,7 @@ freehand pages --state ~/.freehand/pages scan "<your drive>/Supernote/Note/Ideas
 The scan does three things:
 
 1. **It records every page** in the notebook, in your **state folder**, `~/.freehand/pages`. That folder holds one small JSON file for each notebook: page ids, dates, a fingerprint of the ink and a status. It holds nothing about what your pages say.
-2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has any keywords you added on the device, and the device's own handwriting recognition, which is only a hint.
+2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has what the device knows about the page: the keywords you added, the headings you marked (each with a small picture of its own), the links you made, and the device's own handwriting recognition, which is only a hint.
 3. **It prints a summary** of every notebook and its waiting pages as JSON, which you've saved in `~/scan.json`. A line on the terminal gives the counts, for example `ideas: 14 pages | new 14 | changed 0 | unchanged 0 | blank 0 | skipped 0`.
 
 Open `p0001.png`. It's your page, drawn from the notebook file.

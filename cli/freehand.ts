@@ -28,6 +28,7 @@ export const COMMANDS: Record<string, Command> = {
   fetch: { script: 'skills/read/fetch-notebooks.ts', about: 'download the notebooks that changed in Google Drive' },
   pages: { script: 'skills/read/read-pages.ts', about: "notebook pages: what's new, changed and left to read, drawn for your AI" },
   marks: { script: 'skills/apply/read-marks.ts', about: 'the marks on a PDF, each marked page drawn with its ink' },
+  inspect: { script: 'skills/read/inspect-file.ts', about: "how a notebook or marks file is stored, for a bug report: nothing a page says" },
   init: { script: 'cli/init.ts', about: 'start local: write the config for watch, and send a test page' },
   'add-repo': { script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
   'check-settings': { script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },

@@ -24,6 +24,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 | [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
 | [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink |
+| [`inspect`](#inspect) | how a notebook or marks file is stored, for a bug report: nothing a page says |
 | [`init`](#init) | start local: write the config for watch, and send a test page |
 | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
@@ -201,7 +202,7 @@ Download the notebooks that changed in Google Drive since the last time, ready f
 Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Note`), compares each
 one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
 ones that changed into `--out`. It prints each downloaded path, one per line, records the new
-times, and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
+times (and forgets notebooks that are no longer in the folder), and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
 steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
 (`_CONFLICT_` in the name) are skipped.
 
@@ -222,7 +223,7 @@ The script's own notes:
 ```text
 Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
 
-  node skills/read/read-pages.ts --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD]
+  node skills/read/read-pages.ts --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD] [--no-template]
   node skills/read/read-pages.ts --state <dir> status [<notebook>]
   node skills/read/read-pages.ts --state <dir> set <notebook> <page>... <status>
 
@@ -233,8 +234,14 @@ recognition are only ever written to `--out`, a scratch folder (by default a new
 for your AI to read and then delete.
 
 `scan` records every page and draws each page still waiting to be read, new or changed, as
-`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it (keywords, titles and handwriting
-recognition from the e-ink device). It prints JSON: every notebook, its counts, and the pages waiting.
+`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
+the page (keywords and where each was put, the headings marked on it, each with its own picture
+`p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
+recognition). It prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
+draws the ink alone, without the page's ruled lines or other template.
+
+A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
+for it is the same, and the file it was is gone. A copy of a notebook starts new.
 
 Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
 A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
@@ -275,6 +282,29 @@ arrows, ticks and margin notes are not detected, so read those from the picture.
 the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
 `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
 the box is ticked.
+```
+
+## inspect
+
+`freehand inspect` — how a notebook or marks file is stored, for a bug report: nothing a page says.
+
+- **Runs:** [`skills/read/inspect-file.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/inspect-file.ts)
+
+The script's own notes:
+
+```text
+Show how a notebook (.note) or a marks file (.mark) is stored, for a bug report.
+
+  node skills/read/inspect-file.ts <file.note | file.pdf.mark>
+
+Prints JSON: the file's version and the e-ink device it was made on, and for each page how it is
+stored: its template, its layers and how big each is, whether it has handwriting recognition,
+and how many keywords, headings and links it has. It holds nothing a page says: no ink, no
+recognised text, no keyword, no link target, and no id of the notebook or its pages. So when
+Freehand can't read a file, or draws a page wrong, this is safe to paste into an issue.
+
+`readable` is true for a page Freehand can draw, or the reason it can't. A file from a newer
+e-ink device version than this Freehand knows has `read_as`: the version it was read as.
 ```
 
 ## init

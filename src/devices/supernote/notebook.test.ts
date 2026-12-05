@@ -105,7 +105,118 @@ test('marks on a PDF: each stored page says which PDF page it is, and only the l
   assert.deepEqual([ink.data[305 * w + 35], ink.data[25 * w + 700]], [0, 255], 'the mark is drawn; the page under it is the PDF\'s, not this file\'s')
 })
 
-test('a file that is not a Supernote\'s, or is newer than this knows, says so', () => {
+test('a file that is not a Supernote\'s says so; one newer than this knows is read the same way, with a warning', () => {
   assert.throws(() => supernote.notebook(Buffer.from('%PDF-1.7 and then some more bytes to be long enough')), /not a Supernote/)
-  assert.throws(() => supernote.notebook(sampleFile({ version: '20990001', pages: [] })), /version this Freehand doesn't know yet \(20990001\)/)
+  assert.throws(() => supernote.notebook(sampleFile({ version: '20190001', pages: [] })), /version this Freehand can't read \(20190001\)/)
+  const [w, h] = [1404, 1872]
+  const file = sampleFile({ version: '20990001', pages: [{ layers: [{ name: 'MAINLAYER', content: encodeRle(inked(w, h, [10, 10, 20, 20])) }], params: { LAYERINFO: JSON.stringify([{ layerId: 0, isVisible: true }]).replaceAll(':', '#') } }] })
+  const warnings: string[] = []
+  const notebook = supernote.notebook(file, (m) => warnings.push(m))
+  assert.equal(notebook.pages[0].picture().data[15 * w + 15], 0)
+  assert.equal(warnings.length, 1)
+  assert.match(warnings[0], /newer Supernote \(file version 20990001\) than this Freehand knows \(20260016\)/)
+  const marked: string[] = []
+  supernote.marks(sampleFile({ version: '20990001', pdfPages: [], pages: [] }), (m) => marked.push(m))
+  assert.equal(marked.length, 1)
+  const quiet: string[] = []
+  supernote.notebook(sampleFile({ pages: [] }), (m) => quiet.push(m))
+  assert.deepEqual(quiet, [])
+})
+
+test('a notebook has the device\'s id for it, when the device gives one', () => {
+  assert.equal(supernote.notebook(sampleFile({ header: { FILE_ID: 'F20260101abc' }, pages: [] })).id, 'F20260101abc')
+  assert.equal(supernote.notebook(sampleFile({ pages: [] })).id, undefined)
+  assert.match(supernote.notebook(fixture('blank-a6x-3.26.40-two-pages.note')).id ?? '', /^F\d{14}/)
+  assert.equal(supernote.notebook(fixture('test-a5x-20220011-old-pen-ids.note')).id, undefined, 'older files have none')
+})
+
+test('headings and keywords say where they are on the page', () => {
+  const old = supernote.notebook(fixture('test-a5x-20220011-old-pen-ids.note'))
+  // TITLERECT 121,100,341,93 and KEYWORDRECT 935,1024,213,180 in the file: left, top, width, height.
+  assert.deepEqual(old.pages[0].headings, [{ level: 1, box: [121, 100, 462, 193] }])
+  assert.deepEqual(old.pages[0].tagged, [{ keyword: 'dummy', box: [935, 1024, 1148, 1204] }])
+  // The heading's box is where its ink is: there is ink inside it on the page's picture.
+  const picture = old.pages[0].ink()
+  const [x0, y0, x1, y1] = old.pages[0].headings[0].box
+  let dark = 0
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (picture.data[y * picture.width + x] < 128) dark++
+  assert.ok(dark > 200, `ink inside the heading's box (${dark} pixels)`)
+
+  const [w, h] = [1404, 1872]
+  const made = supernote.notebook(sampleFile({
+    pages: [{ layers: [{ name: 'MAINLAYER', content: encodeRle(gray(w, h)) }] }],
+    titles: [{ page: 1, rect: '100,900,300,60', level: 2 }, { page: 1, rect: '100,200,300,60' }, { page: 1, rect: '1300,1800,400,400' }],
+    keywords: [{ page: 1, text: 'idea', rect: '50,60,70,80' }, { page: 1, text: 'no place' }],
+  })).pages[0]
+  assert.deepEqual(made.headings, [{ level: 1, box: [100, 200, 400, 260] }, { level: 2, box: [100, 900, 400, 960] }, { level: 1, box: [1300, 1800, 1700, 1872] }], 'from the top down, and kept on the page')
+  assert.deepEqual(made.tagged, [{ keyword: 'idea', box: [50, 60, 120, 140] }])
+  assert.deepEqual(made.keywords, ['idea', 'no place'], 'every keyword is still listed')
+})
+
+test('the ink without the template, and each writing layer by itself', () => {
+  const [w, h] = [1404, 1872]
+  const layers = [
+    { name: 'MAINLAYER', content: encodeRle(inked(w, h, [100, 100, 200, 200])) },
+    { name: 'LAYER1', content: encodeRle(inked(w, h, [300, 300, 400, 400])) },
+    { name: 'BGLAYER', content: encodeRle(inked(w, h, [0, 1000, w, 1002])) },
+  ]
+  const info = JSON.stringify([{ layerId: 1, name: 'Sketch', isBackgroundLayer: false, isVisible: false }, { layerId: 0, name: 'Main Layer', isBackgroundLayer: false, isVisible: true }, { layerId: -1, name: 'Background', isBackgroundLayer: true, isVisible: true }]).replaceAll(':', '#')
+  const page = supernote.notebook(sampleFile({ pages: [{ layers, order: 'LAYER1,MAINLAYER,BGLAYER', params: { LAYERINFO: info, PAGESTYLE: 'style_lined' } }] })).pages[0]
+  const at = (picture: Gray, x: number, y: number): number => picture.data[y * w + x]
+  assert.deepEqual([at(page.picture(), 150, 150), at(page.picture(), 700, 1001)], [0, 0], 'the picture has the template')
+  assert.deepEqual([at(page.ink(), 150, 150), at(page.ink(), 700, 1001), at(page.ink(), 350, 350)], [0, 255, 255], 'the ink has no template, and no hidden layer')
+  const each = page.layers()
+  assert.deepEqual(each.map((l) => [l.name, l.showing]), [['Sketch', false], ['Main Layer', true]], 'top first, named as the writer sees them')
+  assert.deepEqual([at(each[0].picture(), 350, 350), at(each[0].picture(), 150, 150), at(each[0].picture(), 700, 1001)], [0, 255, 255], 'a layer is drawn alone, hidden or not')
+  const plain = supernote.notebook(sampleFile({ pages: [{ layers: [{ name: 'MAINLAYER', content: encodeRle(gray(w, h)) }] }] })).pages[0]
+  assert.deepEqual(plain.layers().map((l) => l.name), ['Main layer'])
+})
+
+test('links: to a page, to a page of another notebook, to a file and to the web; links that arrive are left out', () => {
+  const [w, h] = [1404, 1872]
+  const blank = { layers: [{ name: 'MAINLAYER', content: encodeRle(gray(w, h)) }] }
+  const notebook = supernote.notebook(sampleFile({
+    header: { FILE_ID: 'Fthis' },
+    pages: [blank, blank],
+    links: [
+      { page: 1, type: 0, fileId: 'Fthis', pageId: 'Ptwo', rect: '10,20,30,40' },
+      { page: 1, type: 0, fileId: 'Fother', pageId: 'Pelsewhere' },
+      { page: 2, type: 4, target: 'https://example.com/a?b=c' },
+      { page: 2, type: 1, target: '/storage/emulated/0/Note/Plans.note', fileId: 'Fplans' },
+      { page: 2, type: 0, incoming: true, fileId: 'Fother', pageId: 'Pback' },
+      { page: 2, type: 9, target: 'something new' },
+    ],
+  }))
+  assert.deepEqual(notebook.pages[0].links, [
+    { box: [10, 20, 40, 60], page: 'Ptwo' },
+    { box: [10, 20, 40, 60], page: 'Pelsewhere', notebook: 'Fother' },
+  ])
+  assert.deepEqual(notebook.pages[1].links, [
+    { box: [10, 20, 40, 60], url: 'https://example.com/a?b=c' },
+    { box: [10, 20, 40, 60], file: '/storage/emulated/0/Note/Plans.note' },
+  ])
+  assert.deepEqual(supernote.notebook(fixture('line-n5-20260016-ruler-tool.note')).pages.map((p) => p.links), [[], [], []])
+})
+
+test('inspect shows how a file is stored and nothing a page says', () => {
+  const [w, h] = [1404, 1872]
+  const file = sampleFile({
+    header: { FILE_ID: 'Fsecretid' },
+    pages: [{ layers: [{ name: 'MAINLAYER', content: encodeRle(inked(w, h, [10, 10, 20, 20])) }], params: { PAGEID: 'P20260101secretpage', LAYERINFO: JSON.stringify([{ layerId: 0, name: 'My private layer', isVisible: true }]).replaceAll(':', '#') }, recognition: [{ label: 'a private thought', y: 10 }] }],
+    keywords: [{ page: 1, text: 'privatekeyword', rect: '1,2,3,4' }],
+    links: [{ page: 1, type: 4, target: 'https://private.example' }],
+  })
+  const report = supernote.inspect(file) as { version: number; screen: number[]; pages: { layers: { key: string; bytes: number }[]; keywords: number; links: number; readable: unknown; recognition_bytes: number; has_id: boolean }[] }
+  assert.equal(report.version, 20230015)
+  assert.deepEqual(report.screen, [1404, 1872])
+  assert.deepEqual([report.pages[0].keywords, report.pages[0].links, report.pages[0].readable, report.pages[0].has_id], [1, 1, true, true])
+  assert.equal(report.pages[0].layers[0].key, 'MAINLAYER')
+  assert.ok(report.pages[0].layers[0].bytes > 0 && report.pages[0].recognition_bytes > 0)
+  const text = JSON.stringify(report)
+  for (const secret of ['Fsecretid', 'secretpage', 'private']) assert.ok(!text.includes(secret), `${secret} is not in the report`)
+  // A page that can't be drawn says why, and the rest of the report is still there.
+  const broken = supernote.inspect(sampleFile({ pages: [{ layers: [{ name: 'MAINLAYER', content: Uint8Array.from([0x61, 0x05]) }], params: { LAYERINFO: JSON.stringify([{ layerId: 0, isVisible: true }]).replaceAll(':', '#') } }] })) as { pages: { readable: unknown }[] }
+  assert.match(String(broken.pages[0].readable), /6 pixels where/)
+  const real = JSON.stringify(supernote.inspect(fixture('test-a5x-20220011-old-pen-ids.note')))
+  assert.ok(!real.includes('dummy') && !real.includes('Different'), 'a real file\'s keywords are not in its report')
 })

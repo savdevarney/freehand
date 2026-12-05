@@ -26,9 +26,21 @@ Two steps, with a status for each, so a long notebook can be read over several s
 node skills/read/read-pages.ts --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
 ```
 
-Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: the keywords and titles the person added on the e-ink device, and the e-ink device's own handwriting recognition. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
+Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the e-ink device knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
+
+What the `.json` holds, beside the page's number, id and date:
+- `keywords`: the words the person tagged the page with, and `tagged`: where on the page each was put (`box` is left, top, right, bottom in the picture's pixels).
+- `headings`: the headings the person marked, from the top down, each with its `level`, its `box`, and a `picture` of that heading alone (`p<page>-h<n>.png`). The e-ink device stores a heading as ink, not text: read it from its picture.
+- `links`: the links the person made from their ink. Each goes to a page (`notebook` and `page`, when it's a page this state knows; otherwise the device's ids), to a `file` on the device, or to a `url`.
+- `handwriting`: the e-ink device's own handwriting recognition. A hint.
 
 **A first scan of an old notebook:** `--since <date>` sets aside pages created before that date (`skipped`), so a reader doesn't start with years of pages. Ask the person which date.
+
+**A page that is hard to read over its template** (dark ruled lines, a dense planner): `--no-template` draws the ink alone. The template is often part of the meaning (a planner's printed labels), so the default keeps it.
+
+**A renamed notebook** keeps its state, pages read and all: the scan says `<old> is now <new>`. Its state file keeps its first name, so notes that point at it still do. A copy of a notebook starts new.
+
+**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `node skills/read/inspect-file.ts <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
 
 ## 2. Parse: transcribe each page
 
@@ -38,7 +50,9 @@ Oldest first. For each waiting page:
 2. **Write exactly what's on the page,** in their words and order, and nothing more:
    - an unreadable word is `[?]`, and a guess is `[word?]`, never a plausible substitute;
    - a drawing is one line in italics describing it;
-   - their marks (circles, stars, arrows, hashtags) are part of the page: read them with `../apply/marks.md`, plus any meanings they've told you.
+   - their marks (circles, stars, arrows, hashtags) are part of the page: read them with `../apply/marks.md`, plus any meanings they've told you;
+   - a heading they marked on the e-ink device is a heading in the transcription (`#` for level 1, `##` for level 2, and so on), where it sits on the page;
+   - a link they made becomes a link in the transcription, on the words it was made from (its `box`): to the note for that page if their notes have one, or to the web address.
 3. **Save the transcription** where their notes go, as markdown with a small header:
    ```yaml
    ---

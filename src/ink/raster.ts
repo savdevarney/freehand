@@ -27,6 +27,15 @@ export function inkMask(picture: Gray): Gray {
   return { width: picture.width, height: picture.height, data }
 }
 
+/** The part of a picture inside a box (left, top, right, bottom), with some room around it, kept inside the picture. */
+export function crop(picture: Gray, box: readonly [number, number, number, number], room = 0): Gray {
+  const x0 = Math.max(0, Math.min(picture.width, box[0] - room)), y0 = Math.max(0, Math.min(picture.height, box[1] - room))
+  const x1 = Math.max(x0, Math.min(picture.width, box[2] + room)), y1 = Math.max(y0, Math.min(picture.height, box[3] + room))
+  const out = gray(x1 - x0, y1 - y0)
+  for (let y = y0; y < y1; y++) out.data.set(picture.data.subarray(y * picture.width + x0, y * picture.width + x1), (y - y0) * out.width)
+  return out
+}
+
 /** Whether the picture has no ink on it at all. */
 export function isBlank(picture: Gray): boolean {
   return picture.data.every((v) => v >= INK_BELOW)

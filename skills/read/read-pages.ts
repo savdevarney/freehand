@@ -2,7 +2,7 @@
 /**
  * Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
  *
- *   node skills/read/read-pages.ts --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD]
+ *   node skills/read/read-pages.ts --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD] [--no-template]
  *   node skills/read/read-pages.ts --state <dir> status [<notebook>]
  *   node skills/read/read-pages.ts --state <dir> set <notebook> <page>... <status>
  *
@@ -13,8 +13,14 @@
  * for your AI to read and then delete.
  *
  * `scan` records every page and draws each page still waiting to be read, new or changed, as
- * `<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it (keywords, titles and handwriting
- * recognition from the e-ink device). It prints JSON: every notebook, its counts, and the pages waiting.
+ * `<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
+ * the page (keywords and where each was put, the headings marked on it, each with its own picture
+ * `p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
+ * recognition). It prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
+ * draws the ink alone, without the page's ruled lines or other template.
+ *
+ * A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
+ * for it is the same, and the file it was is gone. A copy of a notebook starts new.
  *
  * Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
  * A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
@@ -54,10 +60,12 @@ function main(argv: string[]): void {
   }
   const store = new Store(state)
   const out = option('--out'), since = option('--since')
+  const template = !args.includes('--no-template')
+  args = args.filter((a) => a !== '--no-template')
   const [command, ...rest] = args
   if (command === 'scan' && rest.length) {
     const folder = out ?? mkdtempSync(join(tmpdir(), 'freehand-pages-'))
-    console.log(JSON.stringify({ out: folder, notebooks: scan(store, readerFor(rest[0]), rest, folder, since) }, null, 2))
+    console.log(JSON.stringify({ out: folder, notebooks: scan(store, readerFor(rest[0]), rest, folder, since, undefined, template) }, null, 2))
   } else if (command === 'status') {
     for (const line of status(store, rest[0])) console.log(line)
   } else if (command === 'set' && rest.length >= 3) {

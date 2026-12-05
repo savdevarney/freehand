@@ -10,10 +10,10 @@
  * so pictures and fingerprints come out the same as they did when Freehand read pages with it.
  */
 import { createHash } from 'node:crypto'
-import type { MarkedPage, Notebook, NotebookPage, Reader } from '../device.ts'
+import type { Box, Heading, InkLayer, Link, MarkedPage, Notebook, NotebookPage, Reader, Tagged, Warn } from '../device.ts'
 import { decodePng, gray, type Gray } from '../../ink/raster.ts'
 import { SPACE, strip } from '../../ink/text.ts'
-import { one, parse, type Layer, type Page, type SupernoteFile } from './format.ts'
+import { one, parse, rect, type Layer, type Page, type Rect, type SupernoteFile } from './format.ts'
 
 const TRANSPARENT = 0xff
 const strict = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
@@ -116,35 +116,108 @@ function visible(page: Page, layerNames: (string | undefined)[]): Record<string,
   return showing
 }
 
-function picture(file: SupernoteFile, page: Page): Gray {
+/** A page's layers, drawn: each one's picture by name, which are showing, and the order from the top down. */
+interface Drawn { width: number; height: number; layers: Record<string, Gray>; showing: Record<string, boolean>; order: string[] }
+
+function draw(file: SupernoteFile, page: Page): Drawn {
   const sideways = ['1090', '1270'].includes(one(page.params.ORIENTATION) ?? '1000')
   const [width, height] = sideways ? [file.height, file.width] : [file.width, file.height]
   const style = one(page.params.PAGESTYLE)
   const layerNames = names(page)
-  const drawn: Record<string, Gray> = {}
+  const layers: Record<string, Gray> = {}
   page.layers.forEach((layer: Layer, i) => {
     const name = layerNames[i]
     if (!layer.content || name === undefined) return
     if (name === 'BGLAYER' && style?.startsWith('user_')) {
-      drawn[name] = background(layer.content, file.width, file.height)
+      layers[name] = background(layer.content, file.width, file.height)
       return
     }
     const protocol = one(layer.params.LAYERPROTOCOL) ?? 'RATTA_RLE' // the only one devices have written since 2020
     if (protocol !== 'RATTA_RLE') throw new Error(`a Supernote page stored in a way this can't read (${protocol})`)
     const whiteStyle = name === 'BGLAYER' && style === 'style_white' && layer.content.length === WHITE_STYLE_BLOCK
-    drawn[name] = decodeRle(layer.content, width, height, file.version >= X2_FROM, whiteStyle)
+    layers[name] = decodeRle(layer.content, width, height, file.version >= X2_FROM, whiteStyle)
   })
+  return { width, height, layers, showing: visible(page, layerNames), order: one(page.params.LAYERSEQ)?.split(',') ?? [] }
+}
 
-  const out = gray(width, height)
-  const showing = visible(page, layerNames)
-  const order = one(page.params.LAYERSEQ)?.split(',') ?? []
-  for (const name of order.reverse()) { // the order lists the top layer first
-    const layer = drawn[name]
-    if (!showing[name] || !layer) continue
+/** The layers that pass `wanted`, laid over each other on white, the top one last. */
+function compose(drawn: Drawn, wanted: (name: string) => boolean): Gray {
+  const out = gray(drawn.width, drawn.height)
+  for (const name of [...drawn.order].reverse()) { // the order lists the top layer first
+    const layer = drawn.layers[name]
+    if (!layer || !wanted(name)) continue
     if (layer.data.length !== out.data.length) throw new Error('a Supernote page whose layers are different sizes')
     for (let i = 0; i < out.data.length; i++) if (layer.data[i] !== TRANSPARENT) out.data[i] = layer.data[i]
   }
   return out
+}
+
+/** The page as the writer sees it: every layer that is showing, the template included. */
+function picture(file: SupernoteFile, page: Page): Gray {
+  const drawn = draw(file, page)
+  return compose(drawn, (name) => drawn.showing[name])
+}
+
+/** The same without the template. */
+function ink(file: SupernoteFile, page: Page): Gray {
+  const drawn = draw(file, page)
+  return compose(drawn, (name) => name !== 'BGLAYER' && drawn.showing[name])
+}
+
+/** The names the writer sees for a page's layers, where the page records them. */
+function shownNames(page: Page): Record<string, string> {
+  const found: Record<string, string> = {}
+  try {
+    const info = one(page.params.LAYERINFO)
+    if (info === undefined || info === 'none') return found
+    const text = info.replaceAll('#', ':')
+    let list: { isBackgroundLayer?: boolean; layerId?: number; name?: string }[]
+    try { list = JSON.parse(text) } catch { list = JSON.parse(Buffer.from(text, 'base64').toString('utf8')) }
+    for (const layer of list) {
+      if (layer.isBackgroundLayer || !layer.name) continue
+      found[layer.layerId === 0 ? 'MAINLAYER' : `LAYER${layer.layerId}`] = layer.name
+    }
+  } catch { /* names are extra */ }
+  return found
+}
+
+/** The writing layers from the top down, each by itself. */
+function inkLayers(file: SupernoteFile, page: Page): InkLayer[] {
+  const drawn = draw(file, page)
+  const shown = shownNames(page)
+  return drawn.order.filter((name) => name !== 'BGLAYER' && drawn.layers[name]).map((name): InkLayer => ({
+    name: shown[name] ?? (name === 'MAINLAYER' ? 'Main layer' : `Layer ${name.slice(5)}`),
+    showing: Boolean(drawn.showing[name]),
+    picture: () => compose(drawn, (n) => n === name),
+  }))
+}
+
+/** A stored rectangle as a box on the page's picture, kept inside it. */
+function box(stored: Rect | undefined, file: SupernoteFile): Box | undefined {
+  if (!stored) return undefined
+  const [left, top, width, height] = stored
+  const edge = Math.max(file.width, file.height) // a page can be on its side
+  const within = (n: number): number => Math.min(Math.max(Math.round(n), 0), edge)
+  return [within(left), within(top), within(left + width), within(top + height)]
+}
+
+/** What a link's record says, as one of: a page, a file, a web address. Links that arrive here from elsewhere are left out. */
+function link(file: SupernoteFile, params: Record<string, string | string[]>): Link | undefined {
+  if (one(params.LINKINOUT) !== '0') return undefined
+  const at = box(rect(params.LINKRECT), file)
+  const none = (value: string | undefined): string | undefined => (value && value !== 'none' ? value : undefined)
+  let target = ''
+  try { target = strict.decode(Buffer.from(one(params.LINKFILE) ?? '', 'base64')) } catch { target = '' }
+  const type = one(params.LINKTYPE)
+  if (type === '4') return target ? { box: at, url: target } : undefined
+  if (type === '0') {
+    const page = none(one(params.PAGEID))
+    if (!page) return undefined
+    const notebook = none(one(params.LINKFILEID))
+    return { box: at, page, ...(notebook && notebook !== one(file.header.FILE_ID) ? { notebook } : {}) }
+  }
+  if (type === '1') return target ? { box: at, file: target } : undefined
+  return undefined
 }
 
 const WORD = '[\\p{L}\\p{N}_]'
@@ -187,26 +260,43 @@ function fingerprint(page: Page): string {
 /** Titles are stored as pictures of the handwriting; their bytes, read as text, only say whether a title changed. */
 const loose = new TextDecoder('utf-8', { ignoreBOM: true })
 
-function notebook(bytes: Uint8Array): Notebook {
+/** Says, once, that a file is newer than this knows and was read the same way. */
+function newer(file: SupernoteFile, warn: Warn): void {
+  if (file.readAs) warn(`written by a newer Supernote (file version ${file.version}) than this Freehand knows (${file.readAs}): read the same way. If a page looks wrong, update Freehand.`)
+}
+
+function notebook(bytes: Uint8Array, warn: Warn = console.error): Notebook {
   const file = parse(bytes)
+  newer(file, warn)
   const pages = file.pages.map((page, i): NotebookPage => {
     const id = one(page.params.PAGEID) || undefined
     const day = /^P(\d{4})(\d{2})(\d{2})/.exec(id ?? '') // a page id starts with P and when it was made
+    const headings = file.titles.filter((t) => t.page === i)
+      .flatMap((t): Heading[] => { const at = box(t.rect, file); return at ? [{ level: t.level, box: at }] : [] })
+      .sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0])
+    const tagged = file.keywords.filter((k) => k.page === i)
+      .flatMap((k): Tagged[] => { const at = box(k.rect, file); return at && strip(k.text) ? [{ keyword: strip(k.text), box: at }] : [] })
     return {
       id,
       created: day ? `${day[1]}-${day[2]}-${day[3]}` : undefined,
       keywords: file.keywords.filter((k) => k.page === i).map((k) => strip(k.text)),
       titles: file.titles.filter((t) => t.page === i).map((t) => strip(t.content ? loose.decode(t.content) : '')),
+      headings,
+      tagged,
+      links: file.links.filter((l) => l.page === i).flatMap((l) => link(file, l.params) ?? []),
       fingerprint: () => fingerprint(page),
       picture: () => picture(file, page),
+      ink: () => ink(file, page),
+      layers: () => inkLayers(file, page),
       recognition: () => recognition(file, page),
     }
   })
-  return { pages }
+  return { id: one(file.header.FILE_ID) || undefined, pages }
 }
 
-function marks(bytes: Uint8Array): MarkedPage[] {
+function marks(bytes: Uint8Array, warn: Warn = console.error): MarkedPage[] {
   const file = parse(bytes)
+  newer(file, warn)
   // The footer has one PAGE<n> key for each PDF page with marks, n being the PDF's page number.
   const numbers = Object.keys(file.footer).map((k) => /^PAGE(\d+)$/.exec(k)?.[1]).filter((n) => n !== undefined).map(Number)
   if (numbers.length !== file.pages.length) throw new Error("can't tell which PDF page each marked page belongs to")
@@ -217,4 +307,49 @@ function marks(bytes: Uint8Array): MarkedPage[] {
   }))
 }
 
-export const supernote: Reader = { notebook, marks }
+/** Page values that say how a page is stored, never what is on it. Addresses become "there" or "none". */
+const PAGE_FACTS = ['PAGESTYLE', 'LAYERSEQ', 'ORIENTATION', 'RECOGNSTATUS', 'RECOGNTYPE', 'RECOGNFILESTATUS', 'RECOGNLANGUAGE', 'THUMBNAILTYPE', 'LAYERSWITCH', 'DISABLE']
+const PAGE_ADDRESSES = ['TOTALPATH', 'RECOGNTEXT', 'RECOGNFILE', 'EXTERNALLINKINFO', 'IDTABLE', 'PAGETEXTBOX']
+/** Header values that describe the device and the file. FILE_ID is left out: it names the notebook. */
+const HEADER_FACTS = ['MODULE_LABEL', 'FILE_TYPE', 'APPLY_EQUIPMENT', 'DEVICE_DPI', 'SOFT_DPI', 'FILE_PARSE_TYPE', 'RATTA_ETMD', 'APP_VERSION', 'FILE_RECOGN_TYPE', 'FILE_RECOGN_LANGUAGE', 'STYLEUSAGETYPE', 'HORIZONTAL_CHECK', 'IS_OLD_APPLY_EQUIPMENT', 'ANTIALIASING_CONVERT']
+
+/**
+ * A file's structure, for a bug report: its version and device, and for each page how it is
+ * stored and how big each part is. No ink, no recognition, no keyword, no link target and no id.
+ */
+function inspect(bytes: Uint8Array): unknown {
+  const file = parse(bytes)
+  const facts = (params: Record<string, string | string[]>, keys: string[]): Record<string, string> =>
+    Object.fromEntries(keys.flatMap((k) => { const v = one(params[k]); return v === undefined ? [] : [[k, v]] }))
+  const count = (list: { page: number }[], i: number): number => list.filter((x) => x.page === i).length
+  return {
+    bytes: bytes.length,
+    version: file.version,
+    ...(file.readAs ? { read_as: file.readAs } : {}),
+    screen: [file.width, file.height],
+    header: { ...facts(file.header, HEADER_FACTS), other_keys: Object.keys(file.header).filter((k) => !HEADER_FACTS.includes(k)).sort() },
+    footer_keys: [...new Set(Object.keys(file.footer).map((k) => k.replace(/\d+$/, '#')))],
+    pages: file.pages.map((page, i) => {
+      let readable: true | string = true
+      try { picture(file, page) } catch (e) { readable = (e as Error).message }
+      return {
+        page: i + 1,
+        ...facts(page.params, PAGE_FACTS),
+        ...Object.fromEntries(PAGE_ADDRESSES.flatMap((k) => { const v = one(page.params[k]); return v === undefined ? [] : [[k, v === '0' ? 'none' : 'there']] })),
+        has_id: Boolean(one(page.params.PAGEID)),
+        layers: page.layers.flatMap((layer, n) => {
+          const key = names(page)[n]
+          return key === undefined ? [] : [{ key, type: one(layer.params.LAYERTYPE) ?? null, protocol: one(layer.params.LAYERPROTOCOL) ?? null, bytes: layer.content?.length ?? 0 }]
+        }),
+        recognition_bytes: page.recognition?.length ?? 0,
+        keywords: count(file.keywords, i),
+        titles: count(file.titles, i),
+        links: count(file.links, i),
+        other_keys: Object.keys(page.params).filter((k) => ![...PAGE_FACTS, ...PAGE_ADDRESSES, 'PAGEID', 'LAYERINFO', 'PAGESTYLEMD5', 'MAINLAYER', 'LAYER1', 'LAYER2', 'LAYER3', 'BGLAYER'].includes(k)).sort(),
+        readable,
+      }
+    }),
+  }
+}
+
+export const supernote: Reader = { notebook, marks, inspect }

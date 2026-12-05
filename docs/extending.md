@@ -50,8 +50,15 @@ A device is a handful of facts, spread over a few files today:
    disk, and whether marks live inside the PDF or beside it. Write it in `docs/connectors.md` with the date.
 2. **A reader first.** One folder, `src/devices/<device>/`, beside the Supernote's, that turns the
    device's files into what `src/devices/device.ts` asks for (`Reader`):
-   - a notebook's pages: each one's picture, its id, and a fingerprint of its ink;
-   - the marks on a PDF: for each marked page, its number and a picture of the ink.
+   - a notebook's pages: each one's picture, its id, and a fingerprint of its ink. The rest is
+     for devices that have it, and empty otherwise: the notebook's own id (how a renamed notebook
+     is known again), the ink without the page's template, its layers, where the writer's
+     headings and keywords are, and the links they made;
+   - the marks on a PDF: for each marked page, its number and a picture of the ink;
+   - `inspect`: a file's structure for a bug report, with nothing a page says.
+
+   A reader is handed `warn`, for anything a person should know that didn't stop the reading
+   (the Supernote's reads a file newer than it knows the same way, and says so).
 
    Everything after the reader is shared and never sees the device's format: the page tracker
    (`src/ink/pages.ts`: the state folder and statuses, holding nothing the pages say), the marks

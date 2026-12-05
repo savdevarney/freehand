@@ -55,5 +55,9 @@ The workflow downloads only the notebooks that changed (`freehand fetch`), recor
 - **Their words are yours.** A transcription is what the page says. Your AI's reading of it goes in its reply, never mixed into your words.
 - **Changed means read again.** A page whose ink or keywords change after it was read comes back as `changed`.
 - **Keywords you add on the device** are hints about where a page belongs.
+- **Headings and links you make on the device** come through: a heading becomes a heading in the transcription, and a link to another page or to the web becomes a link.
+- **Rename a notebook freely.** It keeps its pages' history: the device's own id for the notebook says it's the same one. A copy of a notebook starts new.
+- **A page that's hard to read over its template:** add `--no-template` to the scan to draw the ink alone.
+- **After a device update,** a notebook in a newer file version than Freehand knows is still read, with a line saying so. If Freehand can't read a file, `freehand inspect <file>` prints how it is stored and nothing a page says, ready to paste into [an issue](https://github.com/savdevarney/freehand/issues).
 - **Notebooks you don't want read:** list them under `exclude` in the config, or `FREEHAND_EXCLUDE` for the workflow.
 - **Encrypting transcriptions:** if you want pages encrypted at rest, encrypt them with a key only you hold, for example with [age](https://age-encryption.org).
