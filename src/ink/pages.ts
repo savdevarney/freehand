@@ -1,0 +1,198 @@
+/**
+ * Tracks a notebook's pages one by one: what's new, what changed, and what's left to read.
+ *
+ * The state is a folder a person keeps, for example in their notes repo: one small JSON file per
+ * notebook with each page's id, creation date, a fingerprint of its ink and its status, and
+ * nothing about what the page says, so it's safe to commit. Pictures and the device's handwriting
+ * recognition only ever go to a scratch folder, for an AI to read and then delete.
+ *
+ * Nothing here knows a device: a Reader (src/devices/) turns its files into pages.
+ */
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { basename, extname, join } from 'node:path'
+import type { Reader } from '../devices/device.ts'
+import { encodePng, isBlank } from './raster.ts'
+
+export const STATUSES = ['unparsed', 'changed', 'parsed', 'processed', 'blank', 'removed', 'archived', 'skipped'] as const
+export type Status = (typeof STATUSES)[number]
+/** Pages still to be read. */
+const WAITING: readonly string[] = ['unparsed', 'changed']
+/** Pages that were read: ink that differs now is a change, not a new page. */
+const READ: readonly string[] = ['parsed', 'processed', 'changed']
+
+export interface PageEntry { page: number; hash: string; created?: string; status: Status; seen_at?: string; read_at?: string }
+export interface NotebookState { freehand: 1; slug: string; source: string; pages: Record<string, PageEntry>; scanned_at?: string }
+
+/** A page waiting to be read: where its picture is, and what the device knows about it. */
+export interface Waiting {
+  notebook: string; page: number; page_id: string; created: string | null; status: Status
+  keywords: string[]; titles: string[]; handwriting: string; picture: string
+}
+export interface Counts { new: number; changed: number; unchanged: number; blank: number; skipped: number }
+export interface Scanned { notebook: string; file: string; pages: number; counts: Counts; waiting: Waiting[] }
+
+/** Thrown for a mistake in what was asked: the command prints it and exits 1. */
+export class Problem extends Error {}
+
+/** The time now, to the second, in UTC. */
+function now(): string {
+  return new Date().toISOString().slice(0, 19) + '+00:00'
+}
+
+/** A notebook's name as a file name: lower case, letters and digits, at most 60 characters. */
+export function slugify(name: string): string {
+  return name.replace(/\.note$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60).replace(/-+$/, '')
+}
+
+/**
+ * JSON as the state files have always been written: two spaces, and every character outside
+ * ASCII escaped, so a file written by an earlier Freehand doesn't change when nothing in it did.
+ */
+export function stateJson(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(/[\u0080-￿]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n'
+}
+
+/** The state folder: one <notebook>.json per notebook. */
+export class Store {
+  root: string
+  constructor(root: string) { this.root = root }
+
+  load(slug: string): NotebookState | undefined {
+    const path = join(this.root, `${slug}.json`)
+    return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) as NotebookState : undefined
+  }
+
+  save(slug: string, state: NotebookState): void {
+    mkdirSync(this.root, { recursive: true })
+    writeFileSync(join(this.root, `${slug}.json`), stateJson(state))
+  }
+
+  /** Every notebook's state. Files that start with _ are other records kept in the same folder. */
+  all(): NotebookState[] {
+    if (!existsSync(this.root)) return []
+    return readdirSync(this.root).filter((f) => f.endsWith('.json') && !f.startsWith('_')).sort()
+      .map((f) => JSON.parse(readFileSync(join(this.root, f), 'utf8')) as NotebookState)
+  }
+
+  /** Two notebooks can shorten to the same slug: add -2, -3... so each keeps its own state. */
+  slugFor(name: string): string {
+    const base = slugify(name)
+    for (let n = 1; ; n++) {
+      const slug = n === 1 ? base : `${base}-${n}`
+      const state = this.load(slug)
+      if (!state || state.source === name) return slug
+    }
+  }
+}
+
+/** A page by id or number. A removed page keeps its number, so prefer the page still there. */
+function find(state: NotebookState, page: string): PageEntry {
+  if (Object.hasOwn(state.pages, page)) return state.pages[page]
+  const hits = Object.values(state.pages).filter((e) => String(e.page) === page)
+  const found = hits.find((e) => e.status !== 'removed') ?? hits[0]
+  if (!found) throw new Problem(`no page ${page} in ${state.slug}`)
+  return found
+}
+
+/**
+ * Records every page of each notebook, and draws each page still waiting to be read, new or
+ * changed, as `<out>/<notebook>/p<page>.png` with `p<page>.json` beside it.
+ */
+export function scan(store: Store, reader: Reader, paths: string[], out: string, since?: string, log: (line: string) => void = console.error): Scanned[] {
+  const report: Scanned[] = []
+  for (const path of paths) {
+    const file = basename(path)
+    if (extname(path) === '.mark') {
+      log(`skip ${file}: marks on a PDF are read with freehand marks`)
+      continue
+    }
+    const slug = store.slugFor(file)
+    const notebook = reader.notebook(readFileSync(path))
+    const state: NotebookState = store.load(slug) ?? { freehand: 1, slug, source: file, pages: {} }
+    const counts: Counts = { new: 0, changed: 0, unchanged: 0, blank: 0, skipped: 0 }
+    const seen = new Set<string>()
+    const waiting: Waiting[] = []
+
+    notebook.pages.forEach((page, i) => {
+      const id = page.id ?? `index-${i}`
+      seen.add(id)
+      const tags = [...page.keywords, ...page.titles].filter(Boolean)
+      let hash = page.fingerprint()
+      // a keyword added after the page was read is a change too
+      if (tags.length) hash = createHash('sha256').update(hash + '[' + tags.map((t) => JSON.stringify(t)).join(', ') + ']').digest('hex').slice(0, 16)
+      const before = state.pages[id] as PageEntry | undefined
+      let entry: PageEntry
+
+      if (before && before.hash === hash) {
+        before.page = i + 1
+        counts.unchanged++
+        if (!WAITING.includes(before.status)) return
+        entry = before // still waiting from an earlier scan: draw it again below
+      } else if (since && page.created && page.created < since && !before) {
+        state.pages[id] = { page: i + 1, hash, created: page.created, status: 'skipped' }
+        counts.skipped++
+        return
+      } else {
+        const status: Status = before && READ.includes(before.status) ? 'changed' : 'unparsed'
+        entry = { page: i + 1, hash, ...(page.created ? { created: page.created } : {}), status, seen_at: now() }
+        counts[status === 'changed' ? 'changed' : 'new']++
+        state.pages[id] = entry
+      }
+
+      const picture = page.picture()
+      if (isBlank(picture)) {
+        entry.status = 'blank'
+        counts.blank++
+        return
+      }
+      const folder = join(out, slug)
+      mkdirSync(folder, { recursive: true })
+      const name = `p${String(i + 1).padStart(4, '0')}`
+      writeFileSync(join(folder, `${name}.png`), encodePng(picture))
+      const details = {
+        notebook: slug, page: i + 1, page_id: id, created: entry.created ?? null, status: entry.status,
+        keywords: page.keywords, titles: page.titles.filter(Boolean), handwriting: page.recognition(),
+      }
+      writeFileSync(join(folder, `${name}.json`), JSON.stringify(details, null, 2))
+      waiting.push({ ...details, picture: join(folder, `${name}.png`) })
+    })
+
+    for (const [id, entry] of Object.entries(state.pages)) if (!seen.has(id)) entry.status = 'removed'
+    state.scanned_at = now()
+    store.save(slug, state)
+    log(`${slug}: ${notebook.pages.length} pages | ` + Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(' | '))
+    report.push({ notebook: slug, file, pages: notebook.pages.length, counts, waiting })
+  }
+  return report
+}
+
+/** One line per notebook: how many pages have each status, and the next pages to read. */
+export function status(store: Store, slug?: string): string[] {
+  const states = slug ? [store.load(slug)] : store.all()
+  return states.map((state) => {
+    if (!state) throw new Problem(`no state for ${slug}`)
+    const tally: Record<string, number> = {}
+    const todo: number[] = []
+    for (const entry of Object.values(state.pages)) {
+      tally[entry.status] = (tally[entry.status] ?? 0) + 1
+      if (WAITING.includes(entry.status)) todo.push(entry.page)
+    }
+    const next = todo.length ? ` | next: [${todo.sort((a, b) => a - b).slice(0, 10).join(', ')}]` : ''
+    return `${state.slug}: ` + Object.keys(tally).sort().map((k) => `${k} ${tally[k]}`).join(', ') + next
+  })
+}
+
+/** Sets the status of pages, by number or id, and returns the notebook's status line. */
+export function setStatus(store: Store, slug: string, pages: string[], status_: string): string[] {
+  if (!(STATUSES as readonly string[]).includes(status_)) throw new Problem(`status must be one of ${[...STATUSES].sort().join(', ')}`)
+  const state = store.load(slug)
+  if (!state) throw new Problem(`no state for ${slug}`)
+  for (const page of pages) {
+    const entry = find(state, page)
+    entry.status = status_ as Status
+    if (status_ === 'parsed' || status_ === 'processed') entry.read_at = now()
+  }
+  store.save(slug, state)
+  return status(store, slug)
+}

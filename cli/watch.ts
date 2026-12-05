@@ -59,7 +59,7 @@ const agentPath = (): string => join(homedir(), 'Library', 'LaunchAgents', `${AG
 
 /**
  * The launch agent: this same command with --once, every minute, logging to ~/.freehand/watch.log.
- * launchd starts programs with a bare PATH (/usr/bin:/bin:...), which would miss uv and whatever a
+ * launchd starts programs with a bare PATH (/usr/bin:/bin:...), which would miss whatever a
  * `then:` runs (claude, say), so the agent keeps the PATH it was installed from.
  */
 export function launchAgent(program: readonly string[], logFile: string, path = process.env.PATH ?? ''): string {

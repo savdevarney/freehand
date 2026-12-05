@@ -1,2 +1,0 @@
-google-api-python-client>=2.150
-google-auth>=2.35

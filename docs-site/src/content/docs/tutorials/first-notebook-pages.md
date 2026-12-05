@@ -27,7 +27,7 @@ Pick the notebook you wrote in. In the rest of this tutorial it's `Ideas.note`: 
 freehand pages --state ~/.freehand/pages scan "<your drive>/Supernote/Note/Ideas.note" --out ~/pages-scratch > ~/scan.json
 ```
 
-The first time, uv installs the Python library that reads Supernote files, which takes a moment. Then the scan does three things:
+The scan does three things:
 
 1. **It records every page** in the notebook, in your **state folder**, `~/.freehand/pages`. That folder holds one small JSON file for each notebook: page ids, dates, a fingerprint of the ink and a status. It holds nothing about what your pages say.
 2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has any keywords you added on the device, and the device's own handwriting recognition, which is only a hint.

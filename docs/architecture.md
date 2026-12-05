@@ -34,16 +34,18 @@ Every job in those loops has the same three parts, and each part can run in more
 - **Anything that must happen while every computer is off.** The script's every-minute trigger is
   the one part of Freehand that's always on, at no cost.
 
-**Anywhere Node runs, with Python as a detail:** everything else. Rendering markdown, clipping articles, reading
+**Anywhere Node runs:** everything else. Rendering markdown, clipping articles, reading
 notebooks and marks, and deciding what Send to paper should send are all plain scripts. Apps Script
-can't run them (no Node, Python or Chromium, and six minutes a run), which is why the script hands
+can't run them (no Node or Chromium, and six minutes a run), which is why the script hands
 that work to a GitHub workflow today.
 
-**Python stays where it earns its place.** Reading Supernote files uses supernotelib, a Python
-library whose maintainers follow the device's format changes. The commands that need it (`pages`,
-`marks`, `fetch`) print JSON, so nothing calling them knows what language they are; each script
-declares its own dependencies, and with uv installed it just runs. A TypeScript reader replaces it
-only when there's a reason: reading notebooks on the device itself (Ask Agent), or a Node-only install.
+**One reader per device, and everything after it shared.** A device's files are read by one small
+folder in `src/devices/` (`supernote/` today), behind the interface in `src/devices/device.ts`: a
+notebook's pages, and the ink on a PDF's pages, as plain pictures. The page tracker
+(`src/ink/pages.ts`) and the marks reader (`src/ink/marks.ts`, with pdf.js for the PDF's own page
+and words) work on those and never see a device's format. The Supernote reader follows
+supernotelib, the Python library Freehand read with at first, and was checked against it page for
+page before the Python was retired: the same pictures to the pixel, the same fingerprints, the same text.
 
 ## The pieces
 
@@ -57,7 +59,8 @@ only when there's a reason: reading notebooks on the device itself (Ask Agent), 
 | **Skills** (`skills/`) | How an AI uses all of the above. | built |
 | **Ask Agent** (`ask-agent/`) | The Supernote plugin. | built |
 | **Placing files from the CLI** | `freehand paper` and `render` saving straight into the device's folder on disk, following the same rules as the script (names, rounds, keeping a marked copy). Needs those rules moved from `script/paper.ts` into `src/`. | next |
-| **A Supernote reader in TypeScript** | The `.note` and `.mark` formats read without Python, checked page for page against supernotelib before the Python is retired. Lets Ask Agent read notebooks on the device. | next |
+| **A Supernote reader in TypeScript** (`src/devices/supernote/`) | The `.note` and `.mark` formats read on Node alone, so installing Freehand is all `pages`, `marks` and `fetch` need. | built |
+| **Reading notebooks on the device** | Ask Agent reading a notebook's pages on the Supernote itself. The reader is TypeScript now, but leans on Node's zlib and crypto, which the plugin doesn't have. | next |
 | **Releases** (`release.yml`) | A tag `v<version>` publishes every piece: the CLI as an installable package (built to `dist/`, because Node won't run `.ts` inside `node_modules`), both Apps Scripts to paste, and the shared workflows at that tag. | built |
 | **Installing as a user** (`deploy-script.yml`, `script/install.example.yml`) | Anyone's own repo installs a named release into their Google account with clasp. Freehand's repo deploys nobody's script, its maintainer's included. | built |
 | **More packaging** | The CLI on the npm registry; the skills as a Claude Code plugin; a local MCP server over the CLI; a check that a caller's `uses: …@ref` and `freehand-ref` match. | later |

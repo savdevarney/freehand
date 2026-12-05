@@ -10,7 +10,7 @@ To support something new, you add a piece at one seam and leave the loop alone.
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| [**A device**](#a-device) | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/core.ts` `PAGE`, `src/watch.ts`, `cli/init.ts` `DEVICES`, `skills/read/`, `skills/apply/` |
+| [**A device**](#a-device) | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/core.ts` `PAGE`, `src/watch.ts`, `cli/init.ts` `DEVICES`, `src/devices/` |
 | [**A way in**](#a-way-in-what-you-send) | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | [**A page**](#a-page-how-it-looks-on-paper) | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | [**A place**](#a-place-how-files-reach-the-device) | Google Drive (in the cloud, or synced to disk) | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -41,20 +41,25 @@ A device is a handful of facts, spread over a few files today:
 | The page: size, margins, line spacing | `PAGE` in `src/core.ts` | 6 × 8 in, a wide right margin |
 | Its folders inside the synced drive | `DEVICES` in `cli/init.ts`, and `settings.json` | `Supernote/Note`, `Supernote/Document` |
 | Which synced files mean "new ink" | `wantedFile` in `src/watch.ts` | `.note` notebooks, `.mark` files beside PDFs |
-| Reading a notebook's pages | `skills/read/read-pages.py` | supernotelib |
-| Reading the marks on a PDF | `skills/apply/read-marks.py` | supernotelib, the `.mark` beside the PDF |
+| Reading a notebook's pages | `Reader.notebook` in `src/devices/` | `src/devices/supernote/`: the `.note` format |
+| Reading the marks on a PDF | `Reader.marks` in `src/devices/` | `src/devices/supernote/`: the `.mark` beside the PDF |
 
 **To add one:**
 
 1. **Learn how it syncs.** Which folder it syncs to, what a notebook and a marked PDF look like on
    disk, and whether marks live inside the PDF or beside it. Write it in `docs/connectors.md` with the date.
-2. **Readers first.** A pages reader and a marks reader beside the Supernote ones
-   (`read-pages-<device>.py`, `read-marks-<device>.py`). They must print the same JSON as the
-   Supernote ones, so every skill after them works unchanged:
-   - marks: one entry per page with `picture`, `page_text`, `marked` and `handwriting`;
-   - pages: the same state folder and statuses (`new`, `changed`, `read`, `filed`), holding nothing the pages say.
+2. **A reader first.** One folder, `src/devices/<device>/`, beside the Supernote's, that turns the
+   device's files into what `src/devices/device.ts` asks for (`Reader`):
+   - a notebook's pages: each one's picture, its id, and a fingerprint of its ink;
+   - the marks on a PDF: for each marked page, its number and a picture of the ink.
 
-   Many devices export an annotated PDF. Then a marks reader only needs a picture of each page.
+   Everything after the reader is shared and never sees the device's format: the page tracker
+   (`src/ink/pages.ts`: the state folder and statuses, holding nothing the pages say), the marks
+   reader (`src/ink/marks.ts`: pen from highlighter, the ink over the PDF's page, the words
+   underlined) and the commands' JSON, so every skill works unchanged. Name the reader in
+   `src/devices/index.ts`.
+
+   Many devices export an annotated PDF. Then `Reader.marks` only needs a picture of each page.
 3. **Its folders and files:** an entry in `DEVICES`, and its file types in `wantedFile`.
 4. **Its page,** if it isn't 6 × 8 in.
 5. **Tests** beside each piece (`*.test.ts`, or a small sample file for a reader), and one real
@@ -72,7 +77,7 @@ export interface Device {
   page: Page                        // what PAGE holds today
   folders: { notebooks: string; documents: string }
   inkFiles: (name: string) => boolean   // what wantedFile checks today
-  readers: { pages: string; marks: string } // the scripts that turn its files into the shared JSON
+  reader: Reader                    // src/devices/device.ts: turns its files into pages and marks
 }
 ```
 

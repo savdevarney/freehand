@@ -20,7 +20,7 @@ freehand watch --install
 
 This writes `~/Library/LaunchAgents/dev.freehand.watch.plist` and loads it. The agent runs the same command with `--once` every minute, and logs to `~/.freehand/watch.log`.
 
-launchd starts programs with a bare `PATH`, which would miss `uv`, `claude` and anything else your `then:` command runs. So the agent keeps the `PATH` you installed it from. If you install a tool later, run `freehand watch --install` again.
+launchd starts programs with a bare `PATH`, which would miss `claude` and anything else your `then:` command runs. So the agent keeps the `PATH` you installed it from. If you install a tool later, run `freehand watch --install` again.
 
 ## Check it
 

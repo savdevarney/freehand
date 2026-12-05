@@ -37,6 +37,7 @@
     "skills/",
     "script/",
     "!**/*.test.ts",
+    "!**/fixtures/",
     "docs/",
     "settings.example.json"
   ],
@@ -61,10 +62,13 @@
   },
   "dependencies": {
     "@ghostery/adblocker-playwright": "2.20.3",
+    "@napi-rs/canvas": "1.2.1",
     "defuddle": "0.19.13",
+    "google-auth-library": "11.3.4",
     "linkedom": "0.18.15",
     "marked": "12.0.2",
     "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "playwright": "1.63.0",
     "yaml": "2.9.1"
   },

@@ -7,11 +7,11 @@ description: "Read someone's handwritten notebook pages from a Supernote, page b
 
 Pages come back from paper here. A notebook on the e-ink device syncs to Google Drive as a `.note` file. This skill reads it a page at a time, keeps track of which pages are new, changed or already read, writes down what each page says in the person's own words, and then files it where it belongs.
 
-Two steps, with a status for each, so a long notebook can be read over several sessions: **parse** (transcribe: `unparsed` → `parsed`), then **process** (file it: `parsed` → `processed`). Marks on PDFs (`.mark` files) aren't notebooks: a proof's marks are freehand-apply's, and a reading copy's are read with `../apply/read-marks.py`.
+Two steps, with a status for each, so a long notebook can be read over several sessions: **parse** (transcribe: `unparsed` → `parsed`), then **process** (file it: `parsed` → `processed`). Marks on PDFs (`.mark` files) aren't notebooks: a proof's marks are freehand-apply's, and a reading copy's are read with `../apply/read-marks.ts`.
 
 ## What you need
 
-- **Python 3.10+** with `pip install -r skills/read/requirements.txt` (supernotelib, Pillow).
+- **Node 22.18+** and Freehand's packages (`npm ci` in a clone, or the `freehand` command installed).
 - **The notebooks:** on a Mac with Google Drive for desktop, they're already at `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Supernote/Note/`. Otherwise, download the changed `.note` files with the Drive connector (`download_file_content`) into a scratch folder. A year's notebook can be hundreds of MB, so download only what changed since the last scan.
 - **A state folder** the person keeps, ideally in their notes repo, for example `freehand/pages/`. It's plain JSON (page ids, dates, ink fingerprints, statuses) with nothing about what the pages say, so it's safe to commit.
 - **Where notes go:** their notes system (a folder of markdown, Obsidian, a repo, a Google Doc). Ask once and save the answers in `freehand/settings.json`:
@@ -23,7 +23,7 @@ Two steps, with a status for each, so a long notebook can be read over several s
 ## 1. Scan
 
 ```sh
-python3 skills/read/read-pages.py --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
+node skills/read/read-pages.ts --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
 ```
 
 Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: the keywords and titles the person added on the e-ink device, and the e-ink device's own handwriting recognition. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
@@ -49,7 +49,7 @@ Oldest first. For each waiting page:
    keywords: [idea]
    ---
    ```
-4. **Mark it read:** `read-pages.py --state <dir> set <notebook> <page> parsed`.
+4. **Mark it read:** `read-pages.ts --state <dir> set <notebook> <page> parsed`.
 
 When the person corrects a reading, fix the transcription, and add the correction to their glossary if they keep one.
 
@@ -75,6 +75,6 @@ Tell the person what's new, in a few lines grouped by topic: what you filed, and
 
 ## Reading automatically
 
-The freehand script's watcher (`../../script/watch.ts`) notices when a sync brings new pages and starts a GitHub workflow in the person's notes repo. `supernote.example.yml`, beside this file, is that workflow: a short file that calls Freehand's shared workflow (`../../.github/workflows/read-notebooks.yml`), so fixes on Freehand's main reach the person without copying anything again. Copy it into the notes repo as `.github/workflows/supernote.yml`. It downloads only the notebooks that changed (`fetch-notebooks.py`, with a read-only Google service account), records every page, and, given an `ANTHROPIC_API_KEY` secret, has Claude follow this skill on the waiting pages and commit the notes. Its comments list the settings it needs. Without a key it only records what's waiting, and the reading happens in a session. Tested 2026-12-03 in a fresh private repo, as a new user would set it up: keyless sign-in, a year of real notebooks (about 650 MB) downloaded and recorded without a key, then a test notebook transcribed and filed by Claude, in about a minute.
+The freehand script's watcher (`../../script/watch.ts`) notices when a sync brings new pages and starts a GitHub workflow in the person's notes repo. `supernote.example.yml`, beside this file, is that workflow: a short file that calls Freehand's shared workflow (`../../.github/workflows/read-notebooks.yml`), so fixes on Freehand's main reach the person without copying anything again. Copy it into the notes repo as `.github/workflows/supernote.yml`. It downloads only the notebooks that changed (`fetch-notebooks.ts`, with a read-only Google service account), records every page, and, given an `ANTHROPIC_API_KEY` secret, has Claude follow this skill on the waiting pages and commit the notes. Its comments list the settings it needs. Without a key it only records what's waiting, and the reading happens in a session. Tested 2026-12-03 in a fresh private repo, as a new user would set it up: keyless sign-in, a year of real notebooks (about 650 MB) downloaded and recorded without a key, then a test notebook transcribed and filed by Claude, in about a minute. That test ran the workflow's first readers, written in Python; the workflow has not been run again since they were rewritten in TypeScript.
 
 To use a fork, change the file's `uses:` line and add `freehand-repo` under `with:`, as its comments say. If that repo is private, add a `FREEHAND_TOKEN` secret (a fine-grained token that can read its contents) and let the person's repos use its workflows (Settings, Actions, General, Access).

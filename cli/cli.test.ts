@@ -26,9 +26,7 @@ function folder(files: Record<string, number>): string {
 test('every command points at a script that exists', () => {
   for (const [name, c] of Object.entries(COMMANDS)) assert.ok(existsSync(join(import.meta.dirname, '..', c.script)), name)
   assert.equal(invocation('marks', ['a.pdf'])[1].at(-1), 'a.pdf')
-  const [uv, uvArgs] = invocation('marks', ['a.pdf'], true)
-  assert.deepEqual([uv, uvArgs.slice(0, 3)], ['uv', ['run', '--quiet', '--script']], 'with uv, Python is a detail')
-  assert.equal(invocation('marks', ['a.pdf'], false)[0], 'python3')
+  for (const name of Object.keys(COMMANDS)) assert.equal(invocation(name, [])[0], process.execPath, `${name} runs on Node alone`)
 })
 
 test('freehand lists its commands, runs one with its arguments, and passes its exit code on', () => {
@@ -111,7 +109,7 @@ function sleepyConfig(): { config: string; state: string; seen: string; pidFile:
   const top = mkdtempSync(join(tmpdir(), 'freehand-term-'))
   const marks = join(top, 'marks')
   mkdirSync(marks)
-  writeFileSync(join(marks, 'Doc.pdf.mark'), 'ink') // no PDF beside it: skipped, so no Python is needed
+  writeFileSync(join(marks, 'Doc.pdf.mark'), 'ink') // no PDF beside it: skipped, so nothing is read
   utimesSync(join(marks, 'Doc.pdf.mark'), minutesAgo(10), minutesAgo(10))
   const [seen, pidFile, state, config] = ['scratch.txt', 'pid.txt', 'state.json', 'config.yml'].map((f) => join(top, f))
   const before = { marks: { lastSeen: minutesAgo(60).toISOString() } }

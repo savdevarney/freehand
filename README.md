@@ -58,8 +58,8 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
 | [`src/core.ts`](src/core.ts) | The rules every part shares (names and rounds, the footer, the page, the Done page, the record, the tag line), as pure functions that run unchanged in Apps Script and in Node. | built |
 | [`skills/setup/`](skills/setup/) **freehand-setup** (skill) | Asks a few questions, finds or makes the Drive folders, writes and checks your settings (`check-settings.ts`), links the skills, gives you a short timed list of the steps only you can do, and proves the install works end to end. Also checks an existing install. | built |
 | [`skills/adapt/`](skills/adapt/) **freehand-adapt** (skill) | For your fork: where each choice lives (the page, the e-ink device's files, your notes system, your marks, your sources), what every part relies on and must not break, and how to test a change on your real device. | built |
-| [`skills/read/`](skills/read/) **freehand-read** (skill) | Reads handwritten notebook pages: `read-pages.py` tracks every page (new, changed, read, filed) in a small state folder with nothing about what pages say, and draws the ones waiting into a scratch folder; your AI transcribes them in your words and files them into whatever notes system you use. | built |
-| [`skills/apply/`](skills/apply/) **freehand-apply** (skill) | Reads the marks on a finished proof and applies them to the source (a Doc, a repo through a pull request, or a file); turns a reading copy's marks into notes. `read-marks.py` puts each marked page back together, the PDF's page under the ink, and `marks.md` is the guide to reading marks. | built |
+| [`skills/read/`](skills/read/) **freehand-read** (skill) | Reads handwritten notebook pages: `read-pages.ts` tracks every page (new, changed, read, filed) in a small state folder with nothing about what pages say, and draws the ones waiting into a scratch folder; your AI transcribes them in your words and files them into whatever notes system you use. | built |
+| [`skills/apply/`](skills/apply/) **freehand-apply** (skill) | Reads the marks on a finished proof and applies them to the source (a Doc, a repo through a pull request, or a file); turns a reading copy's marks into notes. `read-marks.ts` puts each marked page back together, the PDF's page under the ink, and `marks.md` is the guide to reading marks. | built |
 
 ## Use one piece, or all of them
 
@@ -70,16 +70,16 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 | Google Docs on your e-ink device, from a panel in the Doc or a tag | the freehand script ([script/README.md](script/README.md)) | a Google account: paste the release's `freehand-Code.js`, or install it from a repo of yours ([`script/install.example.yml`](script/install.example.yml)) |
 | A markdown file or a web article as a PDF to mark up | `freehand render`, `freehand clip` | Node 22.18+ |
 | A repo's docs on the device on every commit | `freehand watch` with `placed_by: local` ([Start local](#start-local-about-10-minutes)), or Send to paper in CI ([`skills/send/paper.example.yml`](skills/send/paper.example.yml)) | nothing more on your computer; in CI, the freehand script and a GitHub token for it |
-| Notebook pages and marks back, ready for your AI | `freehand pages`, `freehand marks`, and the freehand-read and freehand-apply skills | [uv](https://docs.astral.sh/uv/) (or Python 3.10+ with the requirements files) |
+| Notebook pages and marks back, ready for your AI | `freehand pages`, `freehand marks`, and the freehand-read and freehand-apply skills | Node 22.18+ |
 | New pages noticed as soon as you sync | `freehand watch` on your computer, or the script's watcher | either; both together hand off to each other |
 | Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
 | Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
 
-**The `freehand` command:** `npm install -g @savdevarney/freehand`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Python is a detail: with uv installed, the commands that read Supernote files install what they need on first use.
+**The `freehand` command:** `npm install -g @savdevarney/freehand`, then `freehand` lists what it does. From a clone: `npm run build:cli && npm link`, or `node cli/freehand.ts` with no build. Every command runs on Node alone.
 
 ## Start local (about 10 minutes)
 
-The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, [uv](https://docs.astral.sh/uv/) to read pages, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
+The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
 
 1. **Install the command:** `npm install -g @savdevarney/freehand`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
@@ -90,7 +90,7 @@ It stops while the computer is off. To keep sending and reading with the laptop 
 
 ## Install everything (about 20 minutes)
 
-You need a Google account your e-ink device syncs to (Google Drive), Node 22.18 or later (and Python 3.10 or later to read pages and marks), and an AI agent that uses [Agent Skills](https://agentskills.io) (Claude Code, for example).
+You need a Google account your e-ink device syncs to (Google Drive), Node 22.18 or later, and an AI agent that uses [Agent Skills](https://agentskills.io) (Claude Code, for example).
 
 Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the skills linked), say "set up Freehand". freehand-setup makes the folders and settings (step 2), gives you a short timed list for the script (steps 3, 4 and 6), and checks the whole install once you are done.
 
@@ -143,14 +143,15 @@ Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/extending.md](docs/exten
 ```
 README.md               this guide
 settings.example.json   the settings your freehand folder needs
-src/                    the shared rules, with tests: core.ts (sending), watch.ts (watching), place.ts (placing)
+src/                    the shared rules, with tests: core.ts (sending), watch.ts (watching), place.ts (placing),
+                        ink/ (reading pages and marks, for any device) and devices/ (each device's file format)
 cli/                    the freehand command (freehand.ts), freehand watch (watch.ts, config.ts, steps.ts) and placing on disk (place.ts)
 script/                 the freehand Apps Script: main.ts, watch.ts, panel.ts; dist/ is what gets installed
 skills/                 the skills your AI uses, one folder each:
   send/                 freehand-send: SKILL.md, render.ts, clip.ts
   convert/              freehand-convert: SKILL.md (which route for each conversion)
-  apply/                freehand-apply: SKILL.md, marks.md, read-marks.py (Python: Supernote files)
-  read/                 freehand-read: SKILL.md, read-pages.py, fetch-notebooks.py, supernote.example.yml (the workflow)
+  apply/                freehand-apply: SKILL.md, marks.md, read-marks.ts
+  read/                 freehand-read: SKILL.md, read-pages.ts, fetch-notebooks.ts, supernote.example.yml (the workflow)
   setup/                freehand-setup: SKILL.md, check-settings.ts
   adapt/                freehand-adapt: SKILL.md (changing a fork for your own setup)
   google-doc-images/    optional glue for images in Docs: SKILL.md, README.md, apps-script/
@@ -180,4 +181,4 @@ Ask Agent sends Claude only what you ask about: a picture of what you lassoed an
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The Supernote reader in `src/devices/supernote/` follows [supernotelib](https://github.com/jya-dev/supernote-tool), which is Apache-2.0: see the [notice](src/devices/supernote/NOTICE.md) beside it.
