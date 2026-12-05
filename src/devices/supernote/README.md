@@ -48,9 +48,17 @@ is newer, and a written file only counts as right once a device has opened it:
   showed. `--as template`: the device took a template it has no name for. `--as ink`: the eraser
   does not take the picture off the main layer. `--as layer`: the layers panel shows the picture's
   layer and can hide it. The blank page writes like any other.
-- **Not known yet:** what the lasso does to a picture on the main layer, whether the pictures are
-  still there after the device saves the notebook and syncs it back, and anything at all on a
-  Manta or an A6 X. And one thing made after that trial: on a layer or the main layer, an image's
+- **What the device saved** (the same notebook, read after the Nomad synced it back): every
+  template and picture is the same bytes as written, on pages that were written on and pages
+  that weren't. It added its own header keys and a page. On the one page whose layers panel was
+  opened, it wrote `LAYERINFO` again (as base64) and changed `LAYERSEQ` from
+  `MAINLAYER,LAYER1,BGLAYER` to `LAYER1,MAINLAYER,BGLAYER`: Layer 1 can move down, the Main Layer
+  up. So the device's own order has Layer 1 **over** the Main Layer, and the order written here
+  (Main over Layer 1) lasts only until the panel is used. To keep a picture under the pen's ink,
+  `LAYERINFO` has to say so the device's way, which needs a notebook where the device itself moved
+  Layer 1 below the Main Layer.
+- **Not known yet:** what the lasso does to a picture on the main layer, whether the device draws
+  a page by `LAYERSEQ` before the panel is used, and anything at all on a Manta or an A6 X. And one thing made after that trial: on a layer or the main layer, an image's
   own white is stored as the device's white ink (`0x65`) inside the image's rectangle, so a
   template's dots don't show through it. The trial's pictures had see-through white on a white
   template; no device has shown the white-ink kind over dots yet.
