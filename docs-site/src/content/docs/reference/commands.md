@@ -44,6 +44,16 @@ freehand-send's renderer for markdown: one file in, one PDF out, shaped for mark
   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
                       [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]
+  node skills/send/render.ts <Doc name.md> --doc <the Google Doc's link> [--mode proof|copy] --place <drive>
+
+--doc is for a Google Doc you downloaded as markdown (in Docs: File, Download, Markdown): give
+the Doc's link, and the record names the Doc as the source, so the marks go back to it. The
+title is the file's name unless --title says otherwise, and the version is the day it was
+exported (--revision <id> records the Doc's revision ID too, if you have it). Nothing is fetched
+from Google: the link only says where the words came from.
+
+A proof sent with --place and no --round is the next round of its title: one more than the last
+in the sent folder. So sending the same file again, after an edit, makes `proof 2`.
 
 --page picks the page, in a few words: a preset (study, article, edit, worksheet, reference) and
 what to change (margin or no-margin, room or no-room; small, medium, large, huge; tight, normal,

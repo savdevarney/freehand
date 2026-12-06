@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, folderPath, footerLabel, formatTag, nextRound,
+  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, docId, folderPath, footerLabel, formatTag, nextRound,
   pageLayout, pageWords, parseRecordName, parseTag, pdfName, readPage, recordName, resolvePage, snapshot, textWidthPt, withTag,
 } from './core.ts'
 
@@ -9,6 +9,15 @@ test('a proof is a new file every round; a copy keeps its title', () => {
   assert.equal(pdfName('freehand', 'proof', 2, '2026-11-30'), 'freehand - proof 2.pdf')
   assert.equal(pdfName('freehand', 'copy', 3, '2026-11-30'), 'freehand.pdf')
   assert.equal(recordName('freehand', 'copy', 3, '2026-11-30'), 'freehand (copy 3, 2026-11-30)')
+})
+
+test("a Google Doc's ID is read from its link, or taken as it is", () => {
+  const id = '1aBcD-efGhIjKlMnOpQrStUvWxYz_0123456789'
+  assert.equal(docId(`https://docs.google.com/document/d/${id}/edit?tab=t.0#heading=h.abc`), id)
+  assert.equal(docId(`https://docs.google.com/document/u/1/d/${id}/edit`), id)
+  assert.equal(docId(id), id)
+  assert.equal(docId('https://example.com/a-page'), null)
+  assert.equal(docId('notes.md'), null)
 })
 
 test('record names read back into their parts', () => {

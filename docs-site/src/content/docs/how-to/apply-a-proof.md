@@ -11,6 +11,7 @@ When you tick the **Done** box on a proof's last page and sync, your AI can appl
 
 - Your AI agent has Freehand's skills. `freehand skills` links them into Claude Code (`~/.claude/skills`). For another agent, run `freehand skills --to <its skills folder>`.
 - You have a proof on your device that you've marked, with the Done box ticked, and synced.
+- For a proof of a Google Doc, your AI can edit your Docs (a Google Docs connector).
 
 ## Apply it
 

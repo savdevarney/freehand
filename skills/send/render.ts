@@ -5,6 +5,16 @@
  *   node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
  *                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
  *                       [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]
+ *   node skills/send/render.ts <Doc name.md> --doc <the Google Doc's link> [--mode proof|copy] --place <drive>
+ *
+ * --doc is for a Google Doc you downloaded as markdown (in Docs: File, Download, Markdown): give
+ * the Doc's link, and the record names the Doc as the source, so the marks go back to it. The
+ * title is the file's name unless --title says otherwise, and the version is the day it was
+ * exported (--revision <id> records the Doc's revision ID too, if you have it). Nothing is fetched
+ * from Google: the link only says where the words came from.
+ *
+ * A proof sent with --place and no --round is the next round of its title: one more than the last
+ * in the sent folder. So sending the same file again, after an edit, makes `proof 2`.
  *
  * --page picks the page, in a few words: a preset (study, article, edit, worksheet, reference) and
  * what to change (margin or no-margin, room or no-room; small, medium, large, huge; tight, normal,
@@ -30,16 +40,16 @@
  * in the proofs folder, a copy in the copies folder or in --folder under the documents folder, and
  * the record and snapshot in sent/. The rules are the freehand script's own (cli/place.ts).
  */
-import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
 import { PDFDocument } from 'pdf-lib'
 import {
-  DONE_PAGE, buildRecord, checkPage, cleanMarkdown, footerLabel, pageLayout, pdfName, readPage, recordName,
+  DONE_PAGE, buildRecord, checkPage, cleanMarkdown, docId, footerLabel, nextRound, pageLayout, pdfName, readPage, recordName,
   resolvePage, snapshot, type Mode, type OwnPresets, type PageOptions, type SourceRef,
 } from '../../src/core.ts'
 import { parse as parseYaml } from 'yaml'
@@ -54,16 +64,34 @@ const args = process.argv.slice(2)
 const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
 const file = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')))
 const mode = opt('--mode') ?? 'proof'
-const title = opt('--title')
-const sourceLabel = opt('--source')
-const version = opt('--version') ?? 'unversioned'
-const round = Number(opt('--round') ?? '1')
 const date = opt('--date') ?? new Date().toISOString().slice(0, 10)
 const place = opt('--place')
+// A Google Doc downloaded as markdown: the file is named for the Doc, and the Doc is the source.
+const doc = opt('--doc')
+const docIs = doc === undefined ? null : docId(doc)
+if (doc !== undefined && (!docIs || opt('--source-ref'))) {
+  console.error(docIs ? '--doc names the source: leave --source-ref out' : `--doc takes a Google Doc's link or ID, not "${doc}"`)
+  process.exit(2)
+}
+const title = opt('--title') ?? (docIs && file ? basename(file).replace(/\.md$/i, '') : undefined)
+const sourceLabel = opt('--source') ?? (docIs ? title : undefined)
+const version = opt('--version') ?? (docIs ? `exported ${date}` : 'unversioned')
+/** With --place and no --round, a proof is the next round of its title, counted from the sent folder. */
+function roundFor(): number {
+  if (opt('--round') !== undefined) return Number(opt('--round'))
+  if (!place || mode !== 'proof' || !title) return 1
+  try {
+    const { sent } = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
+    return nextRound(title, 'proof', existsSync(sent) ? readdirSync(sent).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [])
+  } catch {
+    return 1 // no settings to find the sent folder with: placing says so, below
+  }
+}
+const round = roundFor()
 const outDir = resolve(opt('--out') ?? (place ? mkdtempSync(join(tmpdir(), 'freehand-render-')) : '.'))
 const tags = (opt('--images') ?? '').split(',').map((t) => t.trim()).filter(Boolean)
 if (!file || !existsSync(file) || !title || !sourceLabel || (mode !== 'proof' && mode !== 'copy') || !(round >= 1)) {
-  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>] [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]')
+  console.error('usage: node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id> --source-ref <json> [--images <tags>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>] [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]\n       node skills/send/render.ts <Doc name.md> --doc <the Google Doc\'s link> [--mode proof|copy] --place <drive>')
   process.exit(2)
 }
 const m: Mode = mode
@@ -93,7 +121,9 @@ try {
   process.exit(2)
 }
 const PAGE = pageLayout(choice)
-const source = { label: sourceLabel, ...JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') } as SourceRef
+const source = (docIs
+  ? { label: sourceLabel, kind: 'google-doc', id: docIs, revision: opt('--revision') ?? version }
+  : { label: sourceLabel, ...JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') }) as SourceRef
 if (source.kind === 'file' && !('path' in source)) Object.assign(source, { path: file })
 mkdirSync(outDir, { recursive: true })
 

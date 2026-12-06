@@ -2,7 +2,7 @@
 title: Your first notebook pages
 description: Write on a Supernote notebook, sync, and have Freehand record and draw the new pages for your AI. About 15 minutes.
 sidebar:
-  order: 2
+  order: 4
 ---
 
 In this tutorial you will write a page in a Supernote notebook, and then scan it: Freehand records the page and draws it, ready for your AI to read. By the end you'll have seen how Freehand keeps track of which pages are new, which have changed and which are read.
@@ -76,4 +76,4 @@ The state folder stays. It has nothing private in it.
 
 ## What you've done
 
-You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/how-to/read-supernote-notebooks/). The last tutorial takes a draft the whole way round: [a repo on paper, there and back](/docs/tutorials/first-repo-loop/).
+You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/how-to/read-supernote-notebooks/).

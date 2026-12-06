@@ -144,7 +144,12 @@ rm -r ~/proof-marks
 
 ## Where to go next
 
-- **Read your handwritten notebooks.** [Your first notebook pages](/docs/tutorials/first-notebook-pages/) is the next tutorial.
-- **Take a draft all the way round.** [A repo on paper, there and back](/docs/tutorials/first-repo-loop/) sends a file from a git repo, turns your marks into edits, and sends the next round.
-- **Let your AI make the edits.** [Apply a proof's marks](/docs/how-to/apply-a-proof/) shows how your AI applies them to the source.
+Take something of your own all the way round: out as a proof, back as edits, and out again. Pick the tutorial for where your words live:
+
+- **In Google Docs:** [a Google Doc on paper, there and back](/docs/tutorials/first-doc-loop/).
+- **In files, in a git repo:** [a repo on paper, there and back](/docs/tutorials/first-repo-loop/).
+
+Then:
+
+- **Read your handwritten notebooks.** [Your first notebook pages](/docs/tutorials/first-notebook-pages/) is the loop's other half.
 - **Understand what you just did.** [The loop](/docs/explanation/the-loop/) explains how the pieces fit.

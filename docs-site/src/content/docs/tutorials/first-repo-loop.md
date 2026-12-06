@@ -7,7 +7,7 @@ sidebar:
 
 In this tutorial you will keep a draft in a git repo and take it round the whole loop: send it to your device as a proof, mark it with your pen, see what came back, turn the marks into edits, and send the next round. Every step runs on your own computer. There's no Apps Script, no GitHub and no token.
 
-It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config.
+It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config. If your words live in Google Docs and not in files, [a Google Doc on paper, there and back](/docs/tutorials/first-doc-loop/) is the same loop for a Doc.
 
 ## 1. Make a repo with a draft in it
 
@@ -180,6 +180,7 @@ You took a draft round the whole loop on your own computer: out as a proof, back
 
 ## Where to go next
 
+- **Read your handwritten notebooks.** The loop's other half: [your first notebook pages](/docs/tutorials/first-notebook-pages/).
 - **Stop sending by hand.** `freehand watch` sends whenever a commit lands: [keep a repo's docs on paper](/docs/how-to/keep-a-repo-on-paper/).
 - **Look back over your marks.** By day, or since you last looked: [review your marks](/docs/how-to/review-your-marks/).
 - **Keep going with the laptop shut.** When you want that, or Google Docs, [step up to the cloud](/docs/how-to/step-up-to-the-cloud/).

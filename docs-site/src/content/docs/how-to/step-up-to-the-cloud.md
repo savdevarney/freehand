@@ -5,7 +5,7 @@ sidebar:
   order: 10
 ---
 
-Everything in the tutorials runs on your computer: you send from it, your sync app carries the PDFs, and your marks are read from the folders on disk. That's a whole loop, and you can stay there.
+Everything in the tutorials runs on your computer: you send from it, your sync app carries the PDFs, and your marks are read from the folders on disk. That's a whole loop, for a Google Doc as much as for a file in git, and you can stay there.
 
 The cloud adds the things a computer can't do while it's shut, and the things that only happen inside a Google account. You can take one piece and leave the rest.
 
@@ -13,7 +13,7 @@ The cloud adds the things a computer can't do while it's shut, and the things th
 
 | You want | Add | It needs |
 |---|---|---|
-| A Google Doc on paper, as a proof or a reading copy | The freehand script | A Google account |
+| A Google Doc sent from a line in its description, with no download, laid out by Google's own export | The freehand script | A Google account |
 | The Freehand panel in every Doc | The freehand script | The same |
 | A repo sent on every push, with the laptop shut | Send to paper, in GitHub Actions | The script, and a token for that one repo |
 | Notebook pages read when you sync, with the laptop shut | A workflow in your notes repo | The script, a read-only Google service account, and an API key if your AI reads them |
@@ -30,7 +30,7 @@ There are two ways, and they end in the same place:
 
 Your `freehand/settings.json` stays the one both sides read. `freehand init` wrote it with folder paths. The script also wants each folder's Drive ID: the [settings reference](/docs/reference/settings-json/) says where they go, and `freehand check-settings` checks the file before you put it back.
 
-## 2. Send a Google Doc
+## 2. Send a Google Doc without downloading it
 
 Open a Doc's **Details** in Drive and add `freehand: proof` to its description. Within five minutes the proof is on your device and the line says so. [Send a Google Doc, a markdown file or a web page](/docs/how-to/send-a-doc-or-file/) has the panel and the other ways.
 

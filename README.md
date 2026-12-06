@@ -83,13 +83,13 @@ The quickest way in: everything runs on your computer, and your sync app carries
 
 1. **Install the command:** `npm install -g @savdevarney/freehand`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
-3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
-4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).
+3. **Send a file or a Google Doc:** `freehand render notes.md --mode proof --title "My notes" --source notes.md --place "<your drive>"`. For a Google Doc, download it as markdown (File, Download, Markdown) and run `freehand render "<Doc name>.md" --doc "<the Doc's link>" --place "<your drive>"`.
+4. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
+5. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).
+6. **See what came back:** `freehand marks scan` lists every marked PDF Freehand sent, and says which proofs are ready to apply. `--since <day>` keeps what changed since a day, and `--state <folder>` remembers what you've seen ([review your marks](https://freehand.sh/docs/how-to/review-your-marks/)).
+7. **Give your AI the skills:** `freehand skills` links them into Claude Code, so "apply my proof" and "read my new pages" work. Without an AI, `freehand marks scan --out <folder>` draws the pages and `freehand marks close` closes a round you edited by hand.
 
-5. **See what came back:** `freehand marks scan` lists every marked PDF Freehand sent, and says which proofs are ready to apply. `--since <day>` keeps what changed since a day, and `--state <folder>` remembers what you've seen ([review your marks](https://freehand.sh/docs/how-to/review-your-marks/)).
-6. **Give your AI the skills:** `freehand skills` links them into Claude Code, so "apply my proof" and "read my new pages" work. Without an AI, `freehand marks scan --out <folder>` draws the pages and `freehand marks close` closes a round you edited by hand.
-
-That's the whole loop, on your computer. [A repo on paper, there and back](https://freehand.sh/docs/tutorials/first-repo-loop/) walks one draft round it.
+That's the whole loop, on your computer. The tutorials walk one draft round it: [a Google Doc](https://freehand.sh/docs/tutorials/first-doc-loop/), or [a file in a git repo](https://freehand.sh/docs/tutorials/first-repo-loop/).
 
 It stops while the computer is off. To keep sending and reading with the laptop shut, install everything below. A repo moves to CI by changing `placed_by: local` back to `workflow`.
 

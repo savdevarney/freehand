@@ -239,6 +239,12 @@ export function parseRecordName(base: string): ParsedName | null {
   return { title: m[1], mode: m[2] === 'copy' ? 'copy' : 'proof', round: Number(m[3]), date: m[4] }
 }
 
+/** A Google Doc's ID, from its link or the ID itself; null if it is neither. */
+export function docId(link: string): string | null {
+  const m = /\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/.exec(link) ?? /^([A-Za-z0-9_-]{20,})$/.exec(link.trim())
+  return m ? m[1] : null
+}
+
 /** The next round for this title and mode, given the base names already in the sent folder. */
 export function nextRound(title: string, mode: Mode, existing: readonly string[]): number {
   let max = 0

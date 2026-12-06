@@ -112,7 +112,7 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 
 **Whenever:** set the tag (`freehand: proof`) and the script sends it within five minutes. For a copy, set `freehand: copy` once; the script keeps it current after each writing session. A page goes in the tag too: `freehand: copy, folder: articles, page: article`.
 
-**No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
+**No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), or have the person download it (File, Download, Markdown). On their computer, `freehand render "<Doc name>.md" --doc <the Doc's link> --place <drive>` does the rest: it names the Doc as the source and picks the next round. Otherwise get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
 
 ## Send markdown
 
