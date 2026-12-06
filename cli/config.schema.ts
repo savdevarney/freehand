@@ -35,7 +35,7 @@ export const configSchema = {
       'Folders of marked PDFs to read when marks sync, from the top of the drive or in full. Only the folder\'s own `.mark` files count.',
     ),
     repos: paths(
-      'Repos whose `paper.yml` says `placed_by: local`. A new commit sends whatever its `paper.yml` has due, straight into the device\'s folders on disk. Needs `drive`.',
+      'Repos this computer sends. A new commit sends whatever its `paper.yml` has due, straight into the device\'s folders on disk. A repo that has the Send to paper workflow is left to GitHub. Needs `drive`.',
     ),
     run_renderers: paths(
       'The repos, from `repos`, whose own renderer the watcher may run. A renderer named in a repo\'s `paper.yml` is that repo\'s code, and the watcher runs whatever commit is checked out, so it runs one only for the repos listed here. Without this, such a repo is sent only when you run `freehand send` in it yourself.',

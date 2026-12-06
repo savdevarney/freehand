@@ -44,11 +44,10 @@ Your marks come back the way they always did. `freehand marks scan` lists a Doc'
 
 For a repo that should be sent on every push, whether or not your computer is on:
 
-1. In a checkout, run `freehand add-repo .` to add the workflow.
-2. Change `placed_by: local` to `placed_by: workflow` in its `paper.yml`. With `edits: pull-request`, a proof's edits come back as a pull request.
-3. Give the script a token for that repo.
+1. In a checkout, run `freehand add-repo .` to add the workflow, and commit it.
+2. Give the script a token for that repo.
 
-The steps are in [keep a repo's docs on paper](/docs/how-to/keep-a-repo-on-paper/#3b-send-from-github-actions). A repo is sent by your laptop or by the workflow, never both, and each repo chooses for itself. `freehand watch` leaves a repo alone once its `paper.yml` says `workflow`, so it can stay in your config.
+The steps are in [keep a repo's docs on paper](/docs/how-to/keep-a-repo-on-paper/#3b-send-from-github-actions). With `edits: pull-request` in `paper.yml`, a proof's edits come back as a pull request. `freehand watch` leaves a repo alone once it has the workflow, so the repo can stay in your config, and `freehand send` in the repo still sends from your computer when you ask.
 
 ## 4. Have your notebooks read with the laptop shut
 
@@ -68,11 +67,11 @@ While your computer is on, `freehand watch` does the reading and the script leav
 
 ## What stays the same
 
-- **`paper.yml`** in each repo. Only `placed_by` changes.
+- **`paper.yml`** in each repo. It says what goes to paper, whoever sends it.
 - **The records** in `freehand/sent`. The script and the command write the same ones, so a round started on one side can be applied from the other.
 - **The commands.** `freehand send`, `freehand marks scan` and the rest keep working on the synced folders.
 - **The skills.** Your AI applies a proof and reads pages the same way. It reaches the files through the Drive connector when it isn't on your computer.
 
 ## Stepping back down
 
-Change a repo's `placed_by` back to `local`, and put it back under `repos:` in your watch config. Remove a Doc's `freehand:` line to stop sending it. The script can stay installed with nothing to do.
+Delete the workflow file from a repo, and keep the repo under `repos:` in your watch config, and your laptop sends it again. Remove a Doc's `freehand:` line to stop sending it. The script can stay installed with nothing to do.

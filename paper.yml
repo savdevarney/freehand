@@ -1,7 +1,10 @@
 # What in this repo goes to paper: reading copies kept current on the e-ink device, and proofs to
-# mark up by hand. This repo is placed from a laptop (placed_by: local): `freehand watch` sees a
-# new commit and runs `freehand paper --place`, so Send to paper (.github/workflows/own-paper.yml)
-# steps aside. The whole format: skills/send/SKILL.md in Freehand, "A git repo".
+# mark up by hand. The whole format: skills/send/SKILL.md in Freehand, "A git repo".
+#
+# This repo is sent from a laptop: `freehand watch` sees a new commit and sends. It also has the
+# Send to paper workflow (.github/workflows/own-paper.yml), so that the shared workflow runs on
+# every push here. placed_by: local keeps that workflow from sending. It is an older key that is
+# going away: most repos need no such line, since a repo is sent by whichever sender is set up.
 
 placed_by: local
 

@@ -25,7 +25,7 @@ freehand send --plan
 ```
 
 - **"Nothing is due"** means every reading copy is as it was when last sent, and the proofs queue is empty. To send a proof, add the file under `proofs:` in `paper.yml` and commit.
-- **"paper.yml says placed_by: workflow"** means GitHub Actions sends this repo, not your computer. Push, and the workflow sends it.
+- **"already current"** or **"not sent again"** means that copy, or a proof with those exact words, has already gone, so it wasn't sent twice. For a proof, take its line off `proofs:` in `paper.yml`, or pull if another computer or GitHub sent it.
 
 ## A Doc you tagged, or sent from the panel, isn't on the device
 
@@ -90,7 +90,7 @@ tail ~/.freehand/watch.log     # for the launch agent
 - **It starts from now.** What synced before the watcher first ran isn't replayed. Scan it by hand once.
 - **Marks aren't watched until you say so.** `freehand init` writes `notebooks:` and no `marks:`. Add the folders you mark PDFs in, for example `marks: [Supernote/Document/proofs]`.
 - **Your `then:` command failed.** The same changes are tried again after five minutes, and the reason is in the log. The launch agent keeps the `PATH` it was installed with, so after installing a new tool, run `freehand watch --install` again.
-- **A repo isn't sent.** The watcher sends a repo when its checked-out commit moves on, and only a repo whose `paper.yml` says `placed_by: local`.
+- **A repo isn't sent.** The watcher sends a repo when its checked-out commit moves on. A repo that has the Send to paper workflow is left to GitHub, and the log says so: `freehand send` in the repo still sends from your computer.
 - **"this repo's paper.yml has a renderer of its own".** A repo's own renderer is the repo's code, so the watcher runs one only for repos you list under `run_renderers:` in `~/.freehand/config.yml`. Add the repo there, or send it yourself with `freehand send`.
 
 ## A file Freehand can't read

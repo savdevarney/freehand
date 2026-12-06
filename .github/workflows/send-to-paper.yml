@@ -136,7 +136,7 @@ jobs:
             fi
             sleep $((i * 5))
           done
-          echo "::error::could not push the record after 3 tries; the next run sends these again" >&2
+          echo "::error::could not push the record of what was sent after 3 tries. Is this branch protected from the workflow? The next run renders these again, and the placer leaves alone what it already has." >&2
           exit 1
 
       - name: Report files that would not render

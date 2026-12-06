@@ -21,7 +21,6 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 | `page` | text | your usual page | This repo's page, in [page words](/docs/reference/page/): `article`, `study large`. A `page` on a `copies` or `proofs` entry adds to it for those files, and a file's own frontmatter (`freehand: {page: worksheet}`) adds to both. When your laptop sends the repo, `page` in `settings.json` sits under all of them; a GitHub workflow can't read your settings, so say everything here. Not passed to a renderer of the repo's own. |
 | `presets` | map | none | Page presets of this repo's own, by name: `{quiz: worksheet large}`. They add to the ones in `settings.json`. |
 | `edits` | `pull-request` or `main` | `pull-request` | How a proof's edits come back to the repo: as a pull request, or straight to the main branch. |
-| `placed_by` | `workflow` or `local` | `workflow` | Who sends this repo. `workflow` means GitHub Actions renders and the freehand script places the PDFs in Drive. `local` means `freehand watch` on your computer does both. Each only sends a repo that names it, so a repo is never sent twice. |
 | `renderers` | map | Freehand's own | A repo's own renderer for `copy`, `proof` or both. See below. |
 | `drive` | map | from `settings.json` | Drive folders by full path and ID. Optional: the folders come from `settings.json`, so `paper.yml` needs no IDs. See below. |
 | `follow` | list | none | Files to send a new proof round for whenever they've moved on. Read by your AI, not by Freehand's code: it checks each followed file once a day, and sends the next round only when the last is closed and the file has settled. |
@@ -29,7 +28,6 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 ## Example
 
 ```yaml
-placed_by: local
 folder: study/my-repo
 page: study
 copies:
@@ -80,4 +78,23 @@ A copy goes into the nearest known folder, and any missing folders below it are 
 
 ## What a send leaves behind
 
-Freehand writes `freehand/paper.json` in the repo: each copy's fingerprint and each title's last round, so a copy goes again only when something changed. With `placed_by: workflow`, the workflow commits it. With `local`, it writes the file and leaves committing to you.
+Freehand keeps its note of what it has sent in the repo, in two files:
+
+- **`freehand/paper.json`**: each copy's fingerprint (its words, its pictures, its page and the renderer) and each title's last round. A copy goes again only when its fingerprint changes.
+- **`paper.yml`**: a line under `proofs:` is taken off once its round has gone.
+
+Who commits them depends on who sent. The Send to paper workflow commits both itself, as `freehand-send`, which is why it needs `contents: write` and a branch it may push to. `freehand send` and `freehand watch` on your computer write the files and leave committing to you.
+
+If the note is lost (a commit that never landed, a second checkout, a branch the workflow can't push to), nothing is sent twice. Every record in `freehand/sent` carries the same fingerprint, and whoever places a PDF checks it: a copy that hasn't changed is left as it is, and a proof with the same words as that title's last proof is not another round.
+
+## Who sends a repo
+
+`paper.yml` says what goes to paper. It doesn't say who sends it: that is decided where each sender is set up.
+
+| Sender | Set up by | When it sends |
+|---|---|---|
+| You | nothing | `freehand send` in the repo, whenever you run it |
+| The watcher | the repo under `repos:` in `~/.freehand/config.yml` | on each new commit, unless the repo has the workflow |
+| The workflow | `.github/workflows/send-to-paper.yml` in the repo (`freehand add-repo`) | on each push |
+
+An older `paper.yml` may have a `placed_by` key. `placed_by: local` is still read for now: it tells the workflow to leave the repo to a computer. `placed_by: workflow` does nothing. The key is going away, so delete the line, and remove the workflow file if your computer should be the one that sends.

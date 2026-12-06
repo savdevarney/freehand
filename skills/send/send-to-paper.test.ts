@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, globRegex, wholeFolder, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, globRegex, leftTo, placeFor, placeHere, plan, readPaper, record, render, setupRenderers, summary, titleOf, wholeFolder, workflowFor, type Manifest, type Plan, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -172,13 +172,13 @@ console.log(JSON.stringify({ pdf: out + '/x.pdf', pages: 4, to: 'study/old name.
   assert.equal(plan(dir, m, 'notes', RENDERER).due.length, 1, 'the renderer changed')
 })
 
-test('the plan says what is due and who sends it, and never that something was sent', () => {
+test('the plan says what is due and who has it, and never that something was sent', () => {
   const due = [{ mode: 'copy', path: 'a.md', place: { path: 'study/A.pdf' } }, { mode: 'proof', path: 'b.md', place: { path: 'proofs/B - proof 1.pdf' } }] as unknown as Plan['due']
-  assert.equal(summary({ due }, { placedBy: 'local', here: true, planning: true }), 'Due: 1 copy and 1 proof.\n- copy: a.md → study/A.pdf\n- proof: b.md → proofs/B - proof 1.pdf')
-  assert.match(summary({ due }, { placedBy: 'local', here: false, planning: true }), /^Due: 1 copy and 1 proof\. paper\.yml says placed_by: local, so this computer sends it, with `freehand send`\.\n/)
-  assert.match(summary({ due }, { placedBy: 'workflow', here: false, planning: false }), /^Nothing sent from here: paper\.yml says placed_by: workflow, so the Send to paper workflow sends it\. Due: 1 copy and 1 proof\.\n/)
-  assert.match(summary({ due }, { placedBy: 'local', here: true, planning: false }), /^Sending 1 copy and 1 proof to paper\.\n/)
-  assert.equal(summary({ due: [] }, { placedBy: 'local', here: true, planning: false }), 'Nothing is due: every copy is current, and no proof is waiting.')
+  assert.equal(summary({ due }, { planning: true }), 'Due: 1 copy and 1 proof.\n- copy: a.md → study/A.pdf\n- proof: b.md → proofs/B - proof 1.pdf')
+  assert.match(summary({ due }, { planning: true, leftTo: 'GitHub sends it.' }), /^Due: 1 copy and 1 proof\. Not sent from here: GitHub sends it\.\n/)
+  assert.match(summary({ due }, { planning: false, leftTo: 'GitHub sends it.' }), /^Nothing sent from here: GitHub sends it\. Due: 1 copy and 1 proof\.\n/)
+  assert.match(summary({ due }, { planning: false }), /^Sending 1 copy and 1 proof to paper\.\n/)
+  assert.equal(summary({ due: [] }, { planning: false }), 'Nothing is due: every copy is current, and no proof is waiting.')
 })
 
 test('paper.yml is checked as it is read: a typo is said, not sent around', () => {
@@ -231,4 +231,62 @@ test("the watcher's send refuses a repo's own renderer unless the config allows 
   assert.equal(r.status, 1, r.stderr)
   assert.match(r.stderr, /has a renderer of its own, which runs the repo's code.*run_renderers:/s)
   assert.ok(!existsSync(join(dir, 'ran-the-renderer')), 'the renderer was not run')
+})
+
+test('the workflow that sends a repo is found by what it calls, wherever it is named', () => {
+  const dir = repo({ 'paper.yml': 'copies: []\n' })
+  assert.equal(workflowFor(dir), null, 'no workflows folder')
+  mkdirSync(join(dir, '.github/workflows'), { recursive: true })
+  writeFileSync(join(dir, '.github/workflows/check.yml'), 'jobs:\n  check:\n    uses: someone/else/.github/workflows/check.yml@v1\n')
+  writeFileSync(join(dir, '.github/workflows/paper.yml'), 'jobs:\n  send:\n    # uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.7.0\n')
+  assert.equal(workflowFor(dir), null, 'a line that is commented out sends nothing')
+  writeFileSync(join(dir, '.github/workflows/paper.yml'), 'jobs:\n  send:\n    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.7.0\n')
+  assert.equal(workflowFor(dir), '.github/workflows/paper.yml')
+  writeFileSync(join(dir, '.github/workflows/paper.yml'), 'jobs:\n  send:\n    uses: ./.github/workflows/send-to-paper.yml  # a fork calls its own\n')
+  assert.equal(workflowFor(dir), '.github/workflows/paper.yml')
+})
+
+test('each sender is chosen where it is set up, and only the watcher steps aside for the workflow', () => {
+  const none = { placedBy: null }
+  const workflow = '.github/workflows/send-to-paper.yml'
+  assert.equal(leftTo(none, { here: false, unlessWorkflow: false, workflow }), null, 'the workflow sends the repo that has it')
+  assert.equal(leftTo(none, { here: true, unlessWorkflow: false, workflow }), null, 'a typed freehand send always sends')
+  assert.equal(leftTo(none, { here: true, unlessWorkflow: true, workflow: null }), null, 'the watcher sends a repo with no workflow, and no key to say so')
+  assert.match(leftTo(none, { here: true, unlessWorkflow: true, workflow }) ?? '', /has the Send to paper workflow \(\.github\/workflows\/send-to-paper\.yml\), so GitHub sends it/)
+  assert.equal(leftTo({ placedBy: 'workflow' }, { here: true, unlessWorkflow: false, workflow }), null, 'placed_by: workflow no longer turns a typed send away')
+  // An older paper.yml: placed_by: local still keeps the workflow off, and the watcher on.
+  assert.match(leftTo({ placedBy: 'local' }, { here: false, unlessWorkflow: false, workflow }) ?? '', /placed_by: local, which leaves this repo to a computer.*going away/)
+  assert.equal(leftTo({ placedBy: 'local' }, { here: true, unlessWorkflow: true, workflow }), null)
+})
+
+test('a sender that lost its note of what it sent sends nothing twice, and a repeated proof keeps its place in the queue', () => {
+  const dir = repo({ 'paper.yml': 'copies: [a.md]\nproofs:\n  - plan.md\n', 'a.md': '# A\n', 'plan.md': '# Plan\n' })
+  const top = mkdtempSync(join(tmpdir(), 'paper-drive-'))
+  for (const f of ['Supernote/Document/proofs', 'Supernote/Document/study', 'freehand/sent']) mkdirSync(join(top, f), { recursive: true })
+  writeFileSync(join(top, 'freehand/settings.json'), JSON.stringify({ freehand: 1, tablet: 'supernote', documents: { folder: 'Supernote/Document' },
+    proofs: { folder: 'Supernote/Document/proofs' }, copies: { folder: 'Supernote/Document/study' }, sent: { folder: 'freehand/sent' } }))
+  const said: string[] = []
+  const send = (manifest: Manifest): void => placeHere(plan(dir, manifest, 'notes', RENDERER), { repo: dir, repoSlug: 'me/notes', commit: 'abc1234def', manifestPath: 'freehand/paper.json', drive: top, renderer: fake, log: (s) => { said.push(s) } })
+  const pdfs = (): string[] => [...readdirSync(join(top, 'Supernote/Document/proofs')), ...readdirSync(join(top, 'Supernote/Document/study'))].sort()
+
+  send(emptyManifest())
+  assert.deepEqual(pdfs(), ['A.pdf', 'notes Plan - proof 1.pdf'])
+  assert.match(readFileSync(join(dir, 'paper.yml'), 'utf8'), /proofs: \[\]/, 'the round went out, so its line came off')
+  const records = readdirSync(join(top, 'freehand/sent')).length
+
+  // Another checkout of the repo, or this one with the note thrown away: the line is back, and
+  // all it knows is the round numbers it can count in the sent folder.
+  writeFileSync(join(dir, 'paper.yml'), 'copies: [a.md]\nproofs:\n  - plan.md\n')
+  writeFileSync(join(top, 'Supernote/Document/study/A.pdf.mark'), 'ink')
+  said.length = 0
+  send({ ...emptyManifest(), rounds: { 'copy:A': 1, 'proof:notes Plan': 1 } })
+  assert.deepEqual(pdfs(), ['A.pdf', 'A.pdf.mark', 'notes Plan - proof 1.pdf'], 'no second round, and the marked copy was not rewritten')
+  assert.equal(readdirSync(join(top, 'freehand/sent')).length, records, 'no record was filed for what was not sent')
+  assert.ok(said.includes('already current: copies/A.pdf'), said.join('\n'))
+  assert.ok(said.some((s) => /^plan\.md is still under proofs: in paper\.yml/.test(s)), said.join('\n'))
+  assert.match(readFileSync(join(dir, 'paper.yml'), 'utf8'), /- plan\.md/, 'the line stays for a pull, or the person, to take off')
+  const m = JSON.parse(readFileSync(join(dir, 'freehand/paper.json'), 'utf8')) as Manifest
+  assert.equal(m.rounds['proof:notes Plan'], 1, 'the round that was not sent is not counted')
+  assert.equal(m.copies['a.md']?.round, 1)
+  assert.deepEqual(plan(dir, m, 'notes', RENDERER).due.map((d) => d.mode), ['proof'], 'and the copy is noted as current again')
 })

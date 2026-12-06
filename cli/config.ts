@@ -7,7 +7,7 @@
  *   settings: freehand/settings.json        optional: the settings the freehand script reads (default)
  *   notebooks: [Supernote/Note]             folders of notebooks to read when pages sync
  *   marks: [Supernote/Document/proofs]      folders of marked PDFs to read when marks sync
- *   repos: [~/notes]                        repos whose paper.yml says placed_by: local
+ *   repos: [~/notes]                        repos to send from here when a commit lands
  *   alive: freehand/inbox                   optional: the freehand script leaves the work to this
  *                                           computer while it runs (see src/watch.ts, the handoff)
  *   on:
