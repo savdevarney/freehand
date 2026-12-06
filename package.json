@@ -1,6 +1,6 @@
 {
   "name": "@savdevarney/freehand",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "license": "MIT",
   "description": "Keep your pen in the loop: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
   "keywords": [
