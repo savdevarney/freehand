@@ -250,6 +250,22 @@ export function parseRecordName(base: string): ParsedName | null {
   return { title: m[1], mode: m[2] === 'copy' ? 'copy' : 'proof', round: Number(m[3]), date: m[4] }
 }
 
+/**
+ * Of these record base names, the newest one with the same title and mode as `base`: the highest
+ * round, and for one round the latest date. Null if there is none, or `base` isn't a record's name.
+ */
+export function newestRecordLike(base: string, existing: readonly string[]): string | null {
+  const want = parseRecordName(base)
+  if (!want) return null
+  let newest: (ParsedName & { name: string }) | null = null
+  for (const name of existing) {
+    const r = parseRecordName(name)
+    if (!r || r.mode !== want.mode || r.title !== want.title) continue
+    if (!newest || r.round > newest.round || (r.round === newest.round && r.date > newest.date)) newest = { ...r, name }
+  }
+  return newest?.name ?? null
+}
+
 /** A Google Doc's ID, from its link or the ID itself; null if it is neither. */
 export function docId(link: string): string | null {
   const m = /\/document\/(?:u\/\d+\/)?d\/([A-Za-z0-9_-]{20,})/.exec(link) ?? /^([A-Za-z0-9_-]{20,})$/.exec(link.trim())

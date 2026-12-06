@@ -7,9 +7,10 @@
  * the top of the drive) are joined to where the drive is on disk. So one settings file serves both,
  * and nothing here needs a Drive ID.
  */
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
+import { newestRecordLike } from '../src/core.ts'
 import { placeEntry, type Batch, type PaperEntry, type Placed, type Roots, type Store } from '../src/place.ts'
 
 /** A folder on disk, as src/place.ts's Store: folders and files are paths. */
@@ -85,7 +86,11 @@ function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: 
       throw new Error(`"${files.name}" was already sent with different words, and a record is written once. Send this as the next round (leave --round out, and Freehand counts it).`)
     }
   }
-  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone))
+  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone), () => (files ? lastFingerprint(folders.sent, files.name) : null))
+  if (placed.unchanged) {
+    log(e.mode === 'proof' ? `not sent again: ${e.source} is word for word what the last proof of it was` : `already current: ${e.path}`)
+    return placed
+  }
   if (files) {
     mkdirSync(folders.sent, { recursive: true })
     const snapshotAt = join(folders.sent, `${files.name}.md`)
@@ -93,13 +98,29 @@ function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: 
     // The snapshot first: it is what the check above compares, so a stop between the two is put right by the next run.
     if (!existsSync(snapshotAt)) copyFileSync(files.snapshot, snapshotAt, constants.COPYFILE_EXCL)
     if (!existsSync(recordAt)) {
-      const record = { ...(JSON.parse(readFileSync(files.record, 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId }
+      const record = { ...(JSON.parse(readFileSync(files.record, 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId, ...(e.fingerprint ? { fingerprint: e.fingerprint } : {}) }
       writeFileSync(recordAt, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' })
     }
   }
   log(placed.already ? `already there: ${e.path} (sent by a run that stopped before recording it)`
     : `placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
   return placed
+}
+
+/**
+ * The fingerprint the newest record of this title and mode was filed with (src/place.ts says what
+ * it is for), or null: no such record, or one filed before records kept a fingerprint.
+ */
+export function lastFingerprint(sent: string, recordName: string): string | null {
+  if (!existsSync(sent)) return null
+  const newest = newestRecordLike(recordName, readdirSync(sent).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)))
+  if (!newest) return null
+  try {
+    const fp = (JSON.parse(readFileSync(join(sent, `${newest}.json`), 'utf8')) as { fingerprint?: unknown }).fingerprint
+    return typeof fp === 'string' ? fp : null
+  } catch {
+    return null // a record that can't be read says nothing about what was sent
+  }
 }
 
 /**

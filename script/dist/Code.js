@@ -147,6 +147,17 @@ var Freehand = (() => {
     if (!m) return null;
     return { title: m[1], mode: m[2] === "copy" ? "copy" : "proof", round: Number(m[3]), date: m[4] };
   }
+  function newestRecordLike(base, existing) {
+    const want = parseRecordName(base);
+    if (!want) return null;
+    let newest = null;
+    for (const name of existing) {
+      const r = parseRecordName(name);
+      if (!r || r.mode !== want.mode || r.title !== want.title) continue;
+      if (!newest || r.round > newest.round || r.round === newest.round && r.date > newest.date) newest = { ...r, name };
+    }
+    return newest?.name ?? null;
+  }
   function nextRound(title, mode, existing) {
     let max = 0;
     for (const base of existing) {
@@ -471,7 +482,8 @@ var Freehand = (() => {
   }
 
   // src/place.ts
-  function placeEntry(store, e, pdf, roots, stamp) {
+  function placeEntry(store, e, pdf, roots, stamp, last = () => null) {
+    const same = () => !!e.fingerprint && last() === e.fingerprint;
     if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
     if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
     const id = e.folder.id || e.folder.setting && roots[e.folder.setting];
@@ -480,11 +492,14 @@ var Freehand = (() => {
     for (const name of e.under) folder = store.child(folder, name);
     if (e.mode === "proof") {
       const sent = store.file(folder, e.name);
-      return sent ? { fileId: store.idOf(sent), already: true } : { fileId: store.create(folder, e.name, pdf), created: true };
+      if (sent) return { fileId: store.idOf(sent), already: true };
+      if (same()) return { fileId: "", unchanged: true };
+      return { fileId: store.create(folder, e.name, pdf), created: true };
     }
     if (e.mode !== "copy") throw new Error(`unknown mode: ${String(e.mode)}`);
     const old = store.file(folder, e.name);
     if (!old) return { fileId: store.create(folder, e.name, pdf), created: true };
+    if (same()) return { fileId: store.idOf(old), unchanged: true };
     const kept = keepMarked(store, folder, old, e.name, roots, stamp);
     return { fileId: store.replace(old, pdf), kept };
   }
@@ -588,7 +603,7 @@ var Freehand = (() => {
         const pdf = files[e.file];
         if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`);
         const result = placeEntry2(e, pdf.setName(e.name).setContentType("application/pdf"), folders);
-        if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId));
+        if (!result.unchanged && e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId), !!result.already);
         done.push(e.file);
         props2().setProperty(key, JSON.stringify(done));
         record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result });
@@ -645,18 +660,38 @@ var Freehand = (() => {
     const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept() {
       return kept.id;
     } };
-    const placed = placeEntry(store, e, pdf, roots, stamp);
+    const placed = placeEntry(store, e, pdf, roots, stamp, () => e.record_name ? lastFingerprint(folders.sent, e.record_name) : null);
     return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed;
   }
-  function fileRecord(e, files, sentId, pdfId) {
+  function fileRecord(e, files, sentId, pdfId, already = false) {
     const rec = files[e.record];
     const snap = files[e.snapshot];
     if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`);
     if (e.record_name.includes("/")) throw new Error(`not a record name: ${e.record_name}`);
     const sent = DriveApp.getFolderById(sentId);
-    const record = { ...JSON.parse(rec.getDataAsString()), pdf_id: pdfId };
+    if (already && firstLive(sent.getFilesByName(`${e.record_name}.json`))) return;
+    const record = { ...JSON.parse(rec.getDataAsString()), pdf_id: pdfId, ...e.fingerprint ? { fingerprint: e.fingerprint } : {} };
     sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + "\n", "application/json");
     sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), "text/markdown");
+  }
+  function lastFingerprint(sentId, recordName2) {
+    const want = parseRecordName(recordName2);
+    if (!want) return null;
+    const byName = {};
+    const found = DriveApp.getFolderById(sentId).searchFiles(`title contains '${want.title.replace(/[\\']/g, "\\$&")}' and trashed = false`);
+    while (found.hasNext()) {
+      const f = found.next();
+      const name = f.getName();
+      if (name.endsWith(".json")) byName[name.slice(0, -5)] = f;
+    }
+    const newest = newestRecordLike(recordName2, Object.keys(byName));
+    if (!newest) return null;
+    try {
+      const fp = JSON.parse(byName[newest].getBlob().getDataAsString()).fingerprint;
+      return typeof fp === "string" ? fp : null;
+    } catch {
+      return null;
+    }
   }
   function firstLive(it) {
     while (it.hasNext()) {

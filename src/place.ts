@@ -10,6 +10,11 @@
  * - A reading copy goes over its old file (so the device keeps its marks beside it, by name), or is
  *   created. Before a copy with marks is rewritten, the old PDF and its .mark are kept in
  *   kept/<name>/<time>/.
+ * - Sending the same thing twice changes nothing. An entry carries a fingerprint of what it was
+ *   made from (the words, the pictures, the page and the renderer), and each record is filed with
+ *   it. A copy whose newest record has the same fingerprint is left as it is, marks and all. A
+ *   proof whose title's newest proof has the same fingerprint is not sent as another round. So two
+ *   senders, or one sender whose own note of what it sent was lost, can't send a thing twice.
  * - Folders are found by the IDs paper.yml gives, or else by settings.json's (documents, copies or
  *   proofs); any missing folder below one is made.
  */
@@ -59,10 +64,20 @@ export interface Store<Folder, File, Pdf> {
 /** The person's folders: from settings.json (IDs in Drive, paths on disk). */
 export interface Roots { documents: string; copies: string; proofs: string; kept: string }
 
-export interface Placed { fileId: string; created?: true; kept?: string | false; already?: true }
+/**
+ * What became of one PDF. `already`: a proof of that name was there, from a run that stopped before
+ * recording it. `unchanged`: nothing was written, because the newest record of this title was made
+ * from the same words, pictures and page; a proof's `fileId` is then empty, since no round was made.
+ */
+export interface Placed { fileId: string; created?: true; kept?: string | false; already?: true; unchanged?: true }
 
-/** Put one PDF where its entry says. `stamp` names the kept folder, if a marked copy is rewritten. */
-export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string): Placed {
+/**
+ * Put one PDF where its entry says. `stamp` names the kept folder, if a marked copy is rewritten.
+ * `last` gives the fingerprint the newest record of this entry's title and mode was filed with, or
+ * null: it is asked only when the answer could matter, since a placer may have to search for it.
+ */
+export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string, last: () => string | null = () => null): Placed {
+  const same = (): boolean => !!e.fingerprint && last() === e.fingerprint
   if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
   if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
   const id = e.folder.id || (e.folder.setting && roots[e.folder.setting])
@@ -71,11 +86,14 @@ export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf:
   for (const name of e.under) folder = store.child(folder, name)
   if (e.mode === 'proof') {
     const sent = store.file(folder, e.name)
-    return sent ? { fileId: store.idOf(sent), already: true } : { fileId: store.create(folder, e.name, pdf), created: true }
+    if (sent) return { fileId: store.idOf(sent), already: true }
+    if (same()) return { fileId: '', unchanged: true }
+    return { fileId: store.create(folder, e.name, pdf), created: true }
   }
   if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
   const old = store.file(folder, e.name)
-  if (!old) return { fileId: store.create(folder, e.name, pdf), created: true }
+  if (!old) return { fileId: store.create(folder, e.name, pdf), created: true } // gone from the device: put it back, even unchanged
+  if (same()) return { fileId: store.idOf(old), unchanged: true }
   const kept = keepMarked(store, folder, old, e.name, roots, stamp)
   return { fileId: store.replace(old, pdf), kept }
 }
