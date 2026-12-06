@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. Today it's built for a Supernote and Claude, and sends a Google Doc, a markdown file or a web article.
+Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. Today it's built for a Supernote, sends a Google Doc, a markdown file or a web article, and is used every day with Claude.
 
 - **Send anything to your e-ink device** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the e-ink device (your marks become notes).
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
