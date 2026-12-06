@@ -30,8 +30,9 @@
  * repo, always sends. Whoever sends second finds it done: what was sent is in the repo, and the
  * placer leaves alone a copy or a proof that is the same as the last one (src/place.ts).
  *
- * An older paper.yml may say `placed_by: local`. It is still read for now, and tells the workflow
- * to leave the repo to a computer; `placed_by: workflow` does nothing.
+ * An older paper.yml may have a `placed_by` line. It is still read for now, as it always was: any
+ * value but `workflow` (`local`, or a word of the repo's own such as `mac`) tells the workflow to
+ * leave the repo to a computer, and `placed_by: workflow` does nothing.
  *
  * Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
  * (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)
@@ -89,8 +90,11 @@ export interface Paper {
   page: string | null
   presets: OwnPresets
   edits: 'pull-request' | 'main'
-  /** Read for older files only: `local` tells the workflow to stand down. Null when not written. */
-  placedBy: 'workflow' | 'local' | null
+  /**
+   * Read for older files only, as written. Any value but `workflow` tells the workflow to stand
+   * down: the key was never checked, so a repo may have a word of its own there. Null when not written.
+   */
+  placedBy: string | null
   drive: { root: FolderRef; proofs: FolderRef | null; copies: FolderRef | null; folders: FolderRef[] }
 }
 
@@ -184,7 +188,7 @@ export function readPaper(text: string): Paper {
     page: str(raw.page, 'page'),
     presets,
     edits: oneOf(raw.edits, 'edits', ['pull-request', 'main'], 'pull-request'),
-    placedBy: raw.placed_by === undefined ? null : oneOf<'workflow' | 'local'>(raw.placed_by, 'placed_by', ['workflow', 'local'], 'workflow'),
+    placedBy: raw.placed_by === undefined || raw.placed_by === null ? null : String(raw.placed_by),
     drive: {
       root, proofs: ref(d.proofs, 'drive.proofs'), copies: ref(d.copies, 'drive.copies'),
       folders: list(d.folders, 'drive.folders').flatMap((f, i) => { const r = ref(f, `drive.folders[${i}]`); return r?.path ? [r] : [] }),
@@ -557,17 +561,22 @@ export function workflowFor(repo: string): string | null {
   return null
 }
 
+/** Whether an older paper.yml keeps the workflow off: a placed_by line that says anything but `workflow`. */
+export function leftToAComputer(paper: Pick<Paper, 'placedBy'>): boolean {
+  return paper.placedBy !== null && paper.placedBy !== 'workflow'
+}
+
 /**
  * Why this run should send nothing, or null when it should send. `here` is a computer (--place);
  * `unlessWorkflow` is the watcher asking, which leaves a repo to the workflow that has it.
  */
 export function leftTo(paper: Pick<Paper, 'placedBy'>, o: { here: boolean; unlessWorkflow: boolean; workflow: string | null }): string | null {
   if (!o.here) {
-    return paper.placedBy === 'local'
-      ? 'paper.yml says placed_by: local, which leaves this repo to a computer. placed_by is going away: remove this workflow to keep sending from a computer, or remove the line to send from GitHub.'
+    return leftToAComputer(paper)
+      ? `paper.yml says placed_by: ${paper.placedBy}, which leaves this repo to a computer. placed_by is going away: remove this workflow to keep sending from a computer, or remove the line to send from GitHub.`
       : null
   }
-  if (o.unlessWorkflow && o.workflow && paper.placedBy !== 'local') {
+  if (o.unlessWorkflow && o.workflow && !leftToAComputer(paper)) {
     return `this repo has the Send to paper workflow (${o.workflow}), so GitHub sends it on every push. \`freehand send\` in the repo still sends from this computer.`
   }
   return null

@@ -97,4 +97,4 @@ If the note is lost (a commit that never landed, a second checkout, a branch the
 | The watcher | the repo under `repos:` in `~/.freehand/config.yml` | on each new commit, unless the repo has the workflow |
 | The workflow | `.github/workflows/send-to-paper.yml` in the repo (`freehand add-repo`) | on each push |
 
-An older `paper.yml` may have a `placed_by` key. `placed_by: local` is still read for now: it tells the workflow to leave the repo to a computer. `placed_by: workflow` does nothing. The key is going away, so delete the line, and remove the workflow file if your computer should be the one that sends.
+An older `paper.yml` may have a `placed_by` key. It is still read for now: any value but `workflow` (`local`, usually) tells the workflow to leave the repo to a computer. `placed_by: workflow` does nothing. The key is going away, so delete the line, and remove the workflow file if your computer should be the one that sends.
