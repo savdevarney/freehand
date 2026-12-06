@@ -224,6 +224,10 @@ main > .halves { padding-top: 0; }
   border-top: 2px solid var(--ink);
 }
 .foot a { font: 14px var(--mono); color: var(--ink-2); }
+/* For an AI agent that lands here: where to read first (llms.txt). A person can read it too. */
+.foot .for-agents { display: inline-flex; align-items: center; gap: 8px; padding: 0; background: none; font: 20px/1 var(--hand); color: var(--ink); }
+.foot .for-agents .icon { display: block; width: 30px; height: 30px; }
+.foot .for-agents:hover .icon { opacity: 0.6; }
 
 /* ---- the easter egg ---- */
 /* A real photo of Ask Agent at the very end, small and a little crooked, like a snapshot left on the

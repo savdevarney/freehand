@@ -487,6 +487,22 @@ def nav_icons() -> dict[str, str]:
                                                   ('extend', plus), ('docs', page), ('github', code))}
 
 
+def robot() -> str:
+    """A small robot, for the site's link to what an AI agent should read (llms.txt): a square head
+    with an antenna, two eyes and a smile, ears like bolts, and the top of its shoulders. Drawn in a
+    48 box with the nav icons' pen, and shown at about 30px."""
+    pen = 2.8
+    body = line([(24, 12), (24.4, 7)], 431, stroke=pen - 0.4)                        # the antenna
+    body += f'<circle cx="24.3" cy="5.2" r="2.4" fill="{INK}"/>'                      # and its bulb
+    body += box(9, 12, 30, 21, 432, stroke=pen)                                       # the head
+    body += f'<circle cx="18" cy="20.5" r="2.3" fill="{INK}"/><circle cx="30.2" cy="20.2" r="2.3" fill="{INK}"/>'
+    body += line([(18.5, 26.5), (24, 28.8), (29.5, 26.2)], 433, stroke=pen - 0.8)     # the smile
+    body += line([(5, 19), (5, 26)], 434, stroke=pen) + line([(43, 19), (43, 26)], 435, stroke=pen)  # the ears
+    body += line([(24, 33), (24, 37)], 436, stroke=pen - 0.4)                         # the neck
+    body += line([(12, 45), (13, 38), (35, 38), (36, 45)], 437, stroke=pen)           # the shoulders
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-hidden="true">{body}</svg>\n'
+
+
 def ask_device() -> str:
     """Ask Agent on the site: a notebook page with a question lassoed, Claude answering beside it."""
     b = box(14, 14, 792, 472, 310, stroke=3.2, fill='url(#hatch)')
@@ -571,6 +587,7 @@ if __name__ == '__main__':
         ROOT / 'site' / 'images' / 'ask.svg': ask_device(),
         ROOT / 'site' / 'images' / 'shell.svg': shell(),
         ROOT / 'site' / 'images' / 'underline.svg': underline(),
+        ROOT / 'site' / 'images' / 'robot.svg': robot(),
         ROOT / 'site' / 'favicon.svg': favicon(),
         ROOT / 'site' / 'images' / 'og.svg': og(),
         HERE / 'github-social-preview.svg': og(1280, 640),
