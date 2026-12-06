@@ -29,14 +29,15 @@ This is the one step the cloud would do for you. Everything after it is the same
 
 ## 3. Send it as a proof
 
-Use your drive's path from `~/.freehand/config.yml` (the line that starts with `drive:`), and the Doc's link:
+Send the file, with the Doc's link:
 
 ```sh
-freehand render ~/Downloads/"Trip notes.md" --doc "<the Doc's link>" --place "<your drive>"
+freehand send ~/Downloads/"Trip notes.md" --doc "<the Doc's link>"
 ```
 
 ```text
 placed proofs/Trip notes - proof 1.pdf
+Sent "Trip notes" as proof 1 (2 pages). It's on the device after its next sync.
 ```
 
 `--doc` says where the words came from. Freehand doesn't fetch anything from Google with it. It writes the link into the proof's **record**, kept in your drive's `freehand/sent` folder beside the words exactly as they were printed. That's how the marks find their way back to the Doc later. The proof is named for the file, so it has the Doc's name.
@@ -103,11 +104,12 @@ Either way, run `freehand marks scan` again. The line now ends `applied 2026-12-
 Download the Doc as markdown again, and run the same command:
 
 ```sh
-freehand render ~/Downloads/"Trip notes.md" --doc "<the Doc's link>" --place "<your drive>"
+freehand send ~/Downloads/"Trip notes.md" --doc "<the Doc's link>"
 ```
 
 ```text
 placed proofs/Trip notes - proof 2.pdf
+Sent "Trip notes" as proof 2 (2 pages). It's on the device after its next sync.
 ```
 
 It's a new file, `proof 2`, made from the Doc as it is now. Freehand counted the rounds of that title in `freehand/sent`. Round 1 stays where it is, with your marks beside it.

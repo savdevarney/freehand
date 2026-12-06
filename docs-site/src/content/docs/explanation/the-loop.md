@@ -29,7 +29,7 @@ Each job is made of the same three parts, and each part can run in more than one
 
 ## Local first, then the cloud
 
-The three jobs can all be done from your own computer, by hand: `freehand render` or `freehand paper` sends, `freehand marks scan` and `freehand pages scan` notice, and your AI, or you, read and apply. That's a whole loop with nothing installed anywhere else. `freehand watch` then starts the jobs for you while the computer is on.
+The three jobs can all be done from your own computer, by hand: `freehand send` sends, `freehand marks scan` and `freehand pages scan` notice, and your AI, or you, read and apply. That's a whole loop with nothing installed anywhere else. `freehand watch` then starts the jobs for you while the computer is on.
 
 The cloud is the same loop with two things added: it keeps going with every computer off, and it reaches inside a Google account. [Step up to the cloud](/docs/how-to/step-up-to-the-cloud/) takes it a piece at a time.
 

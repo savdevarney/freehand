@@ -52,23 +52,23 @@ git commit -m "The plan, and what goes to paper"
 
 ## 3. See what would go
 
+In the repo, `freehand send` with nothing named means "what this repo's `paper.yml` has due". Add `--plan` to see it first:
+
 ```sh
-freehand paper --plan
+freehand send --plan
 ```
 
 ```text
-Not sending (paper.yml says placed_by: local). Would send 0 copies and 1 proof:
+Due: 0 copies and 1 proof.
 - proof: plan.md → proofs/paper-demo The plan - proof 1.pdf
 ```
 
-`--plan` never sends anything. Its first line is for GitHub Actions, which leaves this repo to your laptop. The second is what you want to see: one proof, named for the repo and the file's heading.
+`--plan` never sends anything. It lists one proof, named for the repo and the file's heading.
 
 ## 4. Send it
 
-Use your drive's path from `~/.freehand/config.yml` (the line that starts with `drive:`):
-
 ```sh
-freehand paper --place "<your drive>"
+freehand send
 ```
 
 ```text
@@ -165,7 +165,7 @@ Commit, and send again:
 
 ```sh
 git commit -am "Round 2 of the plan"
-freehand paper --place "<your drive>"
+freehand send
 ```
 
 ```text

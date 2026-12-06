@@ -16,8 +16,8 @@ Every route ends with a PDF in the e-ink device's folder and a record in `sent/`
 | From | Route | Don't |
 |---|---|---|
 | A Google Doc | the **freehand script** (its inbox, the panel or the Doc's tag) makes the PDF with Google's own export | render it yourself from an export: the connector can't resize images already in the Doc, so diagrams run off the page. Do this only when no script is installed, and say so |
-| Markdown | `freehand render` | print it from a browser: you lose the footer, the round, the Done page and the record |
-| A web article | `freehand clip`, check it, then `freehand render --mode copy` | get past a paywall or bot check; use the person's own signed-in browser |
+| Markdown | `freehand send` (or `freehand render`, step by step) | print it from a browser: you lose the footer, the round, the Done page and the record |
+| A web article | `freehand send <url>`, or `freehand clip`, check it, then `freehand render --mode copy` | get past a paywall or bot check; use the person's own signed-in browser |
 | A PDF you already have (a paper, a manual) | place it as is in a reading-copy folder, and write a record with `source.kind` `file` or `web` | render it again: its layout is already made for reading |
 | A .docx | first to markdown or a Doc (below), then one of the routes above | |
 

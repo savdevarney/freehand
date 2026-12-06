@@ -15,6 +15,7 @@ import type { Mode, SentRecord, SourceRef } from '../../src/core.ts'
 import type { Marked } from '../../src/ink/marks.ts'
 import { slugify, stateJson } from '../../src/ink/pages.ts'
 import { isBlank, type Gray } from '../../src/ink/raster.ts'
+import { wantsJson } from '../../src/output.ts'
 import { wantedFile } from '../../src/watch.ts'
 import { DEFAULT_CONFIG, readConfig } from '../../cli/config.ts'
 import { expand, localFolders } from '../../cli/place.ts'
@@ -339,12 +340,15 @@ export function closeMain(argv: readonly string[], log: (line: string) => void =
 
 const FLAGS = ['--config', '--sent', '--state', '--since', '--against', '--out']
 
+
 /** `freehand marks scan [<folder | file.pdf>...] [flags]`. Returns the exit code. */
 export async function main(argv: readonly string[], log: (line: string) => void = console.log, say: (line: string) => void = console.error): Promise<number> {
   const found: Record<string, string> = {}
   const rest: string[] = []
+  const json = wantsJson(argv)
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = argv[i].startsWith('--') ? argv[i].split(/=(.*)/s) : [argv[i]]
+    if (argv[i] === '--json') continue
     if (!argv[i].startsWith('--')) { rest.push(argv[i]); continue }
     if (!FLAGS.includes(name)) { say(`freehand marks scan: unrecognized argument: ${argv[i]}`); return 2 }
     const value = inline ?? argv[++i]
@@ -374,7 +378,8 @@ export async function main(argv: readonly string[], log: (line: string) => void 
       sentOnly: !named,
     })
     for (const line of summary(scanned)) say(line)
-    log(JSON.stringify(scanned, null, 2))
+    if (json) log(JSON.stringify(scanned, null, 2))
+    else if (found['--out'] && scanned.some((s) => s.pages.some((p) => p.picture))) say(`The marked pages are drawn in ${expand(found['--out'])}. They're handwriting: delete the folder once they're read.`)
     return 0
   } catch (e) {
     say((e as Error).message)

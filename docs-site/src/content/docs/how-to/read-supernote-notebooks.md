@@ -15,19 +15,19 @@ The `freehand-read` skill is this guide written for an agent. `freehand skills` 
 
 - [Your first notebook pages](/docs/tutorials/first-notebook-pages/), if you haven't done it. This guide assumes you know what a scan does.
 - Your AI agent has Freehand's skills: `freehand skills` links them into Claude Code, and `--to <folder>` into another agent.
-- A **state folder**, ideally in your notes repo, for example `freehand/pages/`. It holds page ids, dates, ink fingerprints and statuses, with nothing about what your pages say, so it's safe to commit.
+- A **state folder**. It holds page ids, dates, ink fingerprints and statuses, with nothing about what your pages say, so it's safe to commit. It's `~/.freehand/pages` unless you say otherwise. To keep it in your notes repo, set `on.pages.state` in your [config](/docs/reference/config/), or pass `--state <dir>`.
 
 ## From your computer
 
-1. **Scan the notebooks that changed:**
+1. **Scan your notebooks:**
 
    ```sh
-   freehand pages --state freehand/pages scan "<your drive>/Supernote/Note/Ideas.note" --out ~/pages-scratch > ~/scan.json
+   freehand pages scan --out ~/pages-scratch
    ```
 
-   Every page is recorded. Each page still waiting is drawn as `<out>/<notebook>/p<page>.png` with a `.json` beside it. For a first scan of an old notebook, add `--since <date>` to set aside older pages.
+   With nothing named, it reads every notebook in your config's `notebooks:` folders. Name a notebook or a folder to scan only that. Every page is recorded. Each page still waiting is drawn as `<out>/<notebook>/p<page>.png` with a `.json` beside it. For a first scan of an old notebook, add `--since <date>` to set aside older pages.
 2. **Ask your AI:** "read my new pages." It follows the skill:
-   - **Parse:** it looks at each waiting page, oldest first, and writes down exactly what's on it in your words. An unreadable word is `[?]`, a guess is `[word?]`, a drawing is one line in italics. Then it runs `freehand pages … set <notebook> <page> parsed`.
+   - **Parse:** it looks at each waiting page, oldest first, and writes down exactly what's on it in your words. An unreadable word is `[?]`, a guess is `[word?]`, a drawing is one line in italics. Then it runs `freehand pages set <notebook> <page> parsed`.
    - **Process:** it files each parsed page the way your notes system works: a thought into a note of its own, a task into your to-do list, something about a person, book or project onto theirs. A question or instruction for the AI gets done or raised with you. What it can't place, it leaves with a question. Then `set … processed`.
 3. **Delete the pictures.** They're your handwriting and live only in the scratch folder.
 

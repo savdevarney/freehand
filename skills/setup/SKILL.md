@@ -18,9 +18,9 @@ freehand skills                          # links these skills into ~/.claude/ski
 cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -
 ```
 
-`init` finds the drive, writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, and sends a test page. Ask them to sync and look for it. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages --state <state folder> status` what's waiting in their notebooks.
+`init` finds the drive, writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, and sends a test page. Ask them to sync and look for it. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
 
-From here they can send a markdown file, a web article, a Google Doc they downloaded as markdown, or a repo with a `paper.yml` (freehand-send), apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
+From here `freehand send` takes a markdown file, a web address, a Google Doc they downloaded as markdown, or (run in a repo) what its `paper.yml` has due (freehand-send). They can apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
 
 ## The step up: the script in their Google account
 
@@ -109,7 +109,7 @@ When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
 2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
-3. **Reading, if they asked for it:** `freehand pages --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
+3. **Reading, if they asked for it:** a first `freehand pages scan --since <a date they choose>` lists the pages waiting, and `freehand pages status` shows the counts. Both use the state folder in their config; `--state <dir>` names another.
 
 ## 7. Write down where things are
 

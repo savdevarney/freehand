@@ -24,16 +24,17 @@
  * To see every marked PDF at once, and what changed:
  *
  *   node skills/apply/read-marks.ts scan [<folder | file.pdf>...] [--since YYYY-MM-DD] [--state <dir>]
- *                                        [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>]
+ *                                        [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>] [--json]
  *
  * `scan` looks through the folders you name for marked PDFs, Freehand's or not. With none named it
  * uses your config (~/.freehand/config.yml, or --config): its `marks:` folders, or else the
  * device's documents folder, for the PDFs Freehand sent.
- * It prints JSON, one entry for each marked PDF: when its marks last changed (`marked_at`), each
+ * At a terminal it prints a line for each marked PDF. Piped, or with --json, it also prints JSON,
+ * one entry for each marked PDF: when its marks last changed (`marked_at`), each
  * marked page, and, when the PDF is one Freehand sent, what it was sent as, from the record in
  * --sent (by default the drive's freehand/sent): title, mode, round, version and source. A proof
  * also has `done_page_marked`, `applied`, and `ready`: its Done page has ink and the round is
- * still open. A line for each PDF goes to the terminal. Nothing is drawn or written without --out.
+ * still open. Nothing is drawn or written without --out.
  *
  *   --since    only pages that changed on or after a day, and only the PDFs that have one.
  *   --state    a folder you keep, to remember what you have seen. It holds a fingerprint of each

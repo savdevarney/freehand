@@ -15,36 +15,78 @@ freehand --version           print the version
 
 Every command runs on Node alone: installing Freehand is all a command needs.
 
-| Command | What it does |
-|---|---|
-| [`render`](#render) | a markdown file to a PDF for the e-ink device, with its record |
-| [`clip`](#clip) | a web article to clean markdown, ready for render |
-| [`paper`](#paper) | this repo's paper.yml: what is due (--plan), or render it (--out) |
-| [`watch`](#watch) | watch the synced folders on this computer, and run a command when pages arrive |
-| [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
-| [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
-| [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan) |
-| [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
-| [`skills`](#skills) | give your AI agent Freehand's skills, by linking them into its skills folder |
-| [`init`](#init) | start local: write the config for watch, and send a test page |
-| [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
-| [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
+| | Command | What it does |
+|---|---|---|
+| **Send to paper** | [`send`](#send) | a markdown file, a web address or this repo's paper.yml to the e-ink device, in one step |
+|  | [`render`](#render) | what send runs for a file: markdown to a PDF with its record, every option yours |
+|  | [`clip`](#clip) | what send runs for a web address: an article to clean markdown, ready for render |
+|  | [`paper`](#paper) | what send runs in a repo: its paper.yml, listed (--plan) or rendered (--out), as CI does |
+| **Bring it back** | [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan) |
+|  | [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
+| **Keep it going** | [`watch`](#watch) | watch the synced folders on this computer, and run a command when pages arrive |
+| **Set up** | [`init`](#init) | start local: write the config for watch, and send a test page |
+|  | [`skills`](#skills) | give your AI agent Freehand's skills, by linking them into its skills folder |
+|  | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
+|  | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
+| **A device's own files** | [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
+| **For CI** | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
+
+## send
+
+`freehand send` — a markdown file, a web address or this repo's paper.yml to the e-ink device, in one step.
+
+- **Runs:** [`cli/send.ts`](https://github.com/savdevarney/freehand/blob/main/cli/send.ts)
+
+Its own notes, as `freehand send --help` prints them:
+
+```text
+freehand send: one thing to the e-ink device, whatever it starts as. It works out the title, the
+source and the version, and reads where your drive is from the config `freehand init` wrote.
+
+  freehand send <file.md> [--copy] [--title <title>] [--page <words>] [--folder <path>] [--round <n>]
+  freehand send <file.md> --doc <the Google Doc's link>
+  freehand send <web address> [--html <saved page.html>] [--page <words>] [--folder <path>]
+  freehand send [--plan]        in a repo with a paper.yml: send what it has due, or list it
+
+  --drive <path>   the top of your synced drive. Default: `drive:` in ~/.freehand/config.yml
+  --config <file>  another config to read the drive from
+  --out <dir>      with no synced drive: leave the PDF, its record and snapshot in this folder
+  --json           print the record as JSON (it always is when the output is piped)
+
+A markdown file goes as a proof: one round of edits, ending in a Done page. Send it again and it
+is the next round. --copy makes it a reading copy instead: one name, rewritten in place, with
+--folder to say where under the documents folder. The title is --title, else the file's first
+heading, else its name. In a git repo, a file with nothing uncommitted is recorded by its commit,
+so its edits can come back as a pull request (or straight to main, when there's no remote);
+any other file is recorded by its path and the day.
+
+--doc is for a Google Doc downloaded as markdown (in Docs: File, Download, Markdown): the record
+names the Doc, so the marks go back to it. The title is the file's name.
+
+A web address is clipped (the article, without the ads) and sent as a reading copy on the
+article page, in the articles folder. A page behind a bot check or a paywall is not sent: save
+it from your own browser and give that file with --html. To check a clip before it goes, run
+`freehand clip` and `freehand render` yourself.
+
+`render`, `clip` and `paper` are the commands underneath, each with every option, for CI and
+for anything this doesn't cover.
+```
 
 ## render
 
-`freehand render` — a markdown file to a PDF for the e-ink device, with its record.
+`freehand render` — what send runs for a file: markdown to a PDF with its record, every option yours.
 
 - **Runs:** [`skills/send/render.ts`](https://github.com/savdevarney/freehand/blob/main/skills/send/render.ts)
 
-The script's own notes:
+Its own notes, as `freehand render --help` prints them:
 
 ```text
 freehand-send's renderer for markdown: one file in, one PDF out, shaped for marking up by hand.
 
-  node skills/send/render.ts <file.md> --mode proof|copy --title <title> --source <label> --version <id>
+  freehand render <file.md> --mode proof|copy --title <title> --source <label> --version <id>
                       --source-ref <json> [--images <tag,tag,...>] [--round <n>] [--date YYYY-MM-DD] [--out <dir>]
                       [--page <words>] [--page-default <words>] [--presets <json>] [--place <drive> [--settings <file>] [--folder <path>]]
-  node skills/send/render.ts <Doc name.md> --doc <the Google Doc's link> [--mode proof|copy] --place <drive>
+  freehand render <Doc name.md> --doc <the Google Doc's link> [--mode proof|copy] --place <drive>
 
 --doc is for a Google Doc you downloaded as markdown (in Docs: File, Download, Markdown): give
 the Doc's link, and the record names the Doc as the source, so the marks go back to it. The
@@ -82,16 +124,16 @@ the record and snapshot in sent/. The rules are the freehand script's own (cli/p
 
 ## clip
 
-`freehand clip` — a web article to clean markdown, ready for render.
+`freehand clip` — what send runs for a web address: an article to clean markdown, ready for render.
 
 - **Runs:** [`skills/send/clip.ts`](https://github.com/savdevarney/freehand/blob/main/skills/send/clip.ts)
 
-The script's own notes:
+Its own notes, as `freehand clip --help` prints them:
 
 ```text
 freehand-clip: a web article in, clean markdown out, ready for render.ts.
 
-  node skills/send/clip.ts <url> --out <dir> [--html <saved page.html>] [--date YYYY-MM-DD]
+  freehand clip <url> --out <dir> [--html <saved page.html>] [--date YYYY-MM-DD]
 
 1. Loads the page in Chromium with Ghostery's ad blocker (EasyList and friends), so ads,
    trackers, cookie banners and pop-ups never load. If the filter lists can't be fetched (a
@@ -113,11 +155,11 @@ the person's own browser.
 
 ## paper
 
-`freehand paper` — this repo's paper.yml: what is due (--plan), or render it (--out).
+`freehand paper` — what send runs in a repo: its paper.yml, listed (--plan) or rendered (--out), as CI does.
 
 - **Runs:** [`skills/send/send-to-paper.ts`](https://github.com/savdevarney/freehand/blob/main/skills/send/send-to-paper.ts)
 
-The script's own notes:
+Its own notes, as `freehand paper --help` prints them:
 
 ```text
 send-to-paper: markdown in git to the e-ink device, with no computer on. The "Send to paper" workflow
@@ -132,9 +174,9 @@ artifact. Pull, not push: the workflow needs no Google account and no secrets.
 What was sent is committed back to the repo: freehand/paper.json (each copy's fingerprint, each
 title's last round) and paper.yml without the proofs that went out.
 
-  node skills/send/send-to-paper.ts --plan                     what is due; writes copies=, proofs=, live= to GITHUB_OUTPUT
-  node skills/send/send-to-paper.ts --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
-  node skills/send/send-to-paper.ts --place <drive> [--settings <file>]
+  freehand paper --plan                     what is due, and nothing sent; writes copies=, proofs=, live= to GITHUB_OUTPUT
+  freehand paper --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
+  freehand paper --place <drive> [--settings <file>]
        on a computer, no CI: render and save straight into the device's folders on disk, where
        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
 
@@ -147,13 +189,131 @@ Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json)
 and GITHUB_REPOSITORY (owner/name; on a computer, the origin remote's).
 ```
 
+## marks
+
+`freehand marks` — the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan).
+
+- **Runs:** [`skills/apply/read-marks.ts`](https://github.com/savdevarney/freehand/blob/main/skills/apply/read-marks.ts)
+
+Its own notes, as `freehand marks --help` prints them:
+
+```text
+Read the marks on a PDF from an e-ink device: each marked page, with the ink drawn over the PDF's own page.
+
+A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds
+ink only, for the pages you marked; this puts each of those pages back together (the PDF page,
+fitted to the screen as the e-ink device showed it, with your pen in red and your highlighter as a yellow
+tint) and pulls out what text can be read mechanically. Your AI reads the rest from the pictures.
+
+  freehand marks <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>
+
+Writes `<dir>/page-<n>.png` for each marked page (n is the PDF's page number) and prints JSON:
+
+  {"pdf": ..., "pages": [{"page": 3, "picture": "<dir>/page-3.png", "page_text": "...",
+     "marked": [{"kind": "underline", "text": "..."}], "handwriting": "..."}],
+   "done_page": 12, "done_page_marked": true}
+
+`marked` finds underlines and highlights from where the ink sits; strike-throughs, carets, circles,
+arrows, ticks and margin notes are not detected, so read those from the picture. `handwriting` is
+the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
+`done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
+the box is ticked.
+
+To see every marked PDF at once, and what changed:
+
+  freehand marks scan [<folder | file.pdf>...] [--since YYYY-MM-DD] [--state <dir>]
+                                       [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>] [--json]
+
+`scan` looks through the folders you name for marked PDFs, Freehand's or not. With none named it
+uses your config (~/.freehand/config.yml, or --config): its `marks:` folders, or else the
+device's documents folder, for the PDFs Freehand sent.
+At a terminal it prints a line for each marked PDF. Piped, or with --json, it also prints JSON,
+one entry for each marked PDF: when its marks last changed (`marked_at`), each
+marked page, and, when the PDF is one Freehand sent, what it was sent as, from the record in
+--sent (by default the drive's freehand/sent): title, mode, round, version and source. A proof
+also has `done_page_marked`, `applied`, and `ready`: its Done page has ink and the round is
+still open. Nothing is drawn or written without --out.
+
+  --since    only pages that changed on or after a day, and only the PDFs that have one.
+  --state    a folder you keep, to remember what you have seen. It holds a fingerprint of each
+             marked page's ink and a time, and nothing a mark says, so it's safe to commit. With
+             it each page is `new`, `changed` or `unchanged` since it was last drawn for you.
+  --against  a commit of the git repo the state folder is in: compare with what was remembered
+             then, so "what changed since that commit". It changes nothing.
+  --out      draw the pages, as above, into `<dir>/<pdf>/page-<n>.png`: all the pages listed, or
+             with --state (and no --since) only the new and changed ones. Those pages are then
+             remembered in --state as seen.
+
+A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
+changed no later than that. Without --state, every page has the file's time. The device keeps
+no time for each page.
+
+To close a proof's round when you made its edits yourself:
+
+  freehand marks close <file.pdf> [--edits <n>] [--waiting "<line>"]... [--pull-request <url>]
+                                        [--sent <dir>] [--config <file>]
+
+`close` writes `<record name>.applied.json` beside the proof's record, as the freehand-apply
+skill does when your AI applies one: the day, how many edits, and the lines still waiting for
+an answer. A closed round is no longer `ready` in a scan. It never changes or removes the proof.
+```
+
+## pages
+
+`freehand pages` — notebook pages: what's new, changed and left to read, drawn for your AI.
+
+- **Runs:** [`skills/read/read-pages.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/read-pages.ts)
+
+Its own notes, as `freehand pages --help` prints them:
+
+```text
+Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
+
+  freehand pages scan [<file.note | folder>...] [--out <dir>] [--since YYYY-MM-DD] [--no-template]
+  freehand pages status [<notebook>]
+  freehand pages set <notebook> <page>... <status>
+                                 each with [--state <dir>] [--config <file>] [--json]
+
+With nothing named, `scan` reads every notebook in your config's `notebooks:` folders
+(~/.freehand/config.yml, which `freehand init` writes, or --config). A folder named is read the
+same way: its notebooks, and its subfolders'.
+
+`--state` is a folder you keep, for example in your notes repo. By default it is your config's
+`on.pages.state` (~/.freehand/pages unless you changed it), the one `freehand watch` keeps, so a
+scan by hand and the watcher agree on what has been read. It holds one small JSON file per
+notebook with each page's id, creation date, a fingerprint of its ink and its status, and nothing
+about what the page says, so it's safe to commit. The pictures and the e-ink device's handwriting
+recognition are only ever written to `--out`, a scratch folder (by default a new temporary one),
+for your AI to read and then delete.
+
+`scan` records every page and draws each page still waiting to be read, new or changed, as
+`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
+the page (keywords and where each was put, the headings marked on it, each with its own picture
+`p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
+recognition). At a terminal it prints a line for each notebook and where the pictures are. Piped,
+or with --json, it prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
+draws the ink alone, without the page's ruled lines or other template.
+
+A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
+for it is the same, and the file it was is gone. A copy of a notebook starts new.
+
+Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
+A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
+again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
+`skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
+scan of an old notebook.
+
+A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
+skills/apply/read-marks.ts for those.
+```
+
 ## watch
 
 `freehand watch` — watch the synced folders on this computer, and run a command when pages arrive.
 
 - **Runs:** [`cli/watch.ts`](https://github.com/savdevarney/freehand/blob/main/cli/watch.ts)
 
-The script's own notes:
+Its own notes, as `freehand watch --help` prints them:
 
 ```text
 freehand watch: the watcher, on your computer. It watches the e-ink device's folders as Google
@@ -197,139 +357,84 @@ for desktop's streaming mode shows files before their contents arrive), events a
 laptop sleeps, and listing a few folders every 30 seconds costs nothing.
 ```
 
-## fetch
+## init
 
-`freehand fetch` — download the notebooks that changed in Google Drive.
+`freehand init` — start local: write the config for watch, and send a test page.
 
-- **Runs:** [`skills/read/fetch-notebooks.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/fetch-notebooks.ts)
+- **Runs:** [`cli/init.ts`](https://github.com/savdevarney/freehand/blob/main/cli/init.ts)
 
-The script's own notes:
+Its own notes, as `freehand init --help` prints them:
 
 ```text
-Download the notebooks that changed in Google Drive since the last time, ready for read-pages.ts.
+freehand init: the start-local setup, in three questions. It writes ~/.freehand/config.yml for
+`freehand watch`, checks it, and sends a test page to the device.
 
-  node skills/read/fetch-notebooks.ts --folder <Drive folder id> --state <dir> --out <dir> [--all] [--exclude a.note,b.note]
+  freehand init [--drive <path>] [--device supernote] [--repo <path>]... [--config <file>]
+                [--force] [--no-test-page]
 
-Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Note`), compares each
-one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
-ones that changed into `--out`. It prints each downloaded path, one per line, records the new
-times (and forgets notebooks that are no longer in the folder), and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
-steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
-(`_CONFLICT_` in the name) are skipped.
+  --drive   where the synced drive is on disk. Default: Google Drive for desktop's, found in
+            ~/Library/CloudStorage (asked if there are several)
+  --device  which e-ink device: its folders inside the drive (only supernote, for now)
+  --repo    a repo whose paper.yml should be sent from this computer; repeat for more
+  --force   write over an existing config
 
-Credentials, read-only: a Google service account that the notebooks folder is shared with (as a
-Viewer). In GitHub Actions, sign it in without a key through Workload Identity Federation
-(google-github-actions/auth), or put a key's JSON in GOOGLE_SERVICE_ACCOUNT_JSON. Locally,
-`gcloud auth application-default login` works too.
+Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
+GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
 ```
 
-## pages
+## skills
 
-`freehand pages` — notebook pages: what's new, changed and left to read, drawn for your AI.
+`freehand skills` — give your AI agent Freehand's skills, by linking them into its skills folder.
 
-- **Runs:** [`skills/read/read-pages.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/read-pages.ts)
+- **Runs:** [`cli/skills.ts`](https://github.com/savdevarney/freehand/blob/main/cli/skills.ts)
 
-The script's own notes:
+Its own notes, as `freehand skills --help` prints them:
 
 ```text
-Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
+Give your AI agent Freehand's skills: sending, applying a proof's marks, reading notebook pages
+and the rest. Each skill is a folder of plain instructions; this links every one into the
+agent's skills folder (Claude Code: ~/.claude/skills; another agent's with --to <dir>).
 
-  node skills/read/read-pages.ts --state <dir> scan <file.note>... [--out <dir>] [--since YYYY-MM-DD] [--no-template]
-  node skills/read/read-pages.ts --state <dir> status [<notebook>]
-  node skills/read/read-pages.ts --state <dir> set <notebook> <page>... <status>
+  freehand skills [--to <skills dir>]
 
-`--state` is a folder you keep, for example in your notes repo. It holds one small JSON file per
-notebook with each page's id, creation date, a fingerprint of its ink and its status, and nothing
-about what the page says, so it's safe to commit. The pictures and the e-ink device's handwriting
-recognition are only ever written to `--out`, a scratch folder (by default a new temporary one),
-for your AI to read and then delete.
-
-`scan` records every page and draws each page still waiting to be read, new or changed, as
-`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
-the page (keywords and where each was put, the headings marked on it, each with its own picture
-`p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
-recognition). It prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
-draws the ink alone, without the page's ruled lines or other template.
-
-A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
-for it is the same, and the file it was is gone. A copy of a notebook starts new.
-
-Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
-A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
-again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
-`skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
-scan of an old notebook.
-
-A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
-skills/apply/read-marks.ts for those.
+Links, not copies, so the skills move on when Freehand does: with `npm install -g` again, or a
+`git pull` in a clone. A folder of that name that isn't a link is left alone. It works the same
+from an installed copy and from a clone, and needs nothing but the files.
 ```
 
-## marks
+## add-repo
 
-`freehand marks` — the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan).
+`freehand add-repo` — add Send to paper to a repo checkout.
 
-- **Runs:** [`skills/apply/read-marks.ts`](https://github.com/savdevarney/freehand/blob/main/skills/apply/read-marks.ts)
+- **Runs:** [`skills/setup/add-repo.ts`](https://github.com/savdevarney/freehand/blob/main/skills/setup/add-repo.ts)
 
-The script's own notes:
+Its own notes, as `freehand add-repo --help` prints them:
 
 ```text
-Read the marks on a PDF from an e-ink device: each marked page, with the ink drawn over the PDF's own page.
+Add Send to paper to a repo: writes paper.yml (if it has none) and the small workflow that calls
+Freehand's shared one, into a local checkout. It commits nothing: the agent commits the way that
+repo wants (a pull request, or straight to main), then adds the repo to freehand/repos.json in
+Drive and asks the script whether it can reach it (skills/setup/SKILL.md, "Add a repo").
 
-A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds
-ink only, for the pages you marked; this puts each of those pages back together (the PDF page,
-fitted to the screen as the e-ink device showed it, with your pen in red and your highlighter as a yellow
-tint) and pulls out what text can be read mechanically. Your AI reads the rest from the pictures.
+  freehand add-repo <checkout> [--time-zone America/Los_Angeles] [--branch main] [--force]
 
-  node skills/apply/read-marks.ts <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>
+Prints one JSON line: { repo, owner, wrote: [...], kept: [...] }. An existing paper.yml is never
+changed; an existing workflow is kept unless --force.
+```
 
-Writes `<dir>/page-<n>.png` for each marked page (n is the PDF's page number) and prints JSON:
+## check-settings
 
-  {"pdf": ..., "pages": [{"page": 3, "picture": "<dir>/page-3.png", "page_text": "...",
-     "marked": [{"kind": "underline", "text": "..."}], "handwriting": "..."}],
-   "done_page": 12, "done_page_marked": true}
+`freehand check-settings` — check a freehand settings.json before it goes into Drive.
 
-`marked` finds underlines and highlights from where the ink sits; strike-throughs, carets, circles,
-arrows, ticks and margin notes are not detected, so read those from the picture. `handwriting` is
-the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
-`done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
-the box is ticked.
+- **Runs:** [`skills/setup/check-settings.ts`](https://github.com/savdevarney/freehand/blob/main/skills/setup/check-settings.ts)
 
-To see every marked PDF at once, and what changed:
+Its own notes, as `freehand check-settings --help` prints them:
 
-  node skills/apply/read-marks.ts scan [<folder | file.pdf>...] [--since YYYY-MM-DD] [--state <dir>]
-                                       [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>]
+```text
+Checks a freehand settings.json before it goes into Drive, so a typo is caught here and not as a
+script error a minute later.
 
-`scan` looks through the folders you name for marked PDFs, Freehand's or not. With none named it
-uses your config (~/.freehand/config.yml, or --config): its `marks:` folders, or else the
-device's documents folder, for the PDFs Freehand sent.
-It prints JSON, one entry for each marked PDF: when its marks last changed (`marked_at`), each
-marked page, and, when the PDF is one Freehand sent, what it was sent as, from the record in
---sent (by default the drive's freehand/sent): title, mode, round, version and source. A proof
-also has `done_page_marked`, `applied`, and `ready`: its Done page has ink and the round is
-still open. A line for each PDF goes to the terminal. Nothing is drawn or written without --out.
-
-  --since    only pages that changed on or after a day, and only the PDFs that have one.
-  --state    a folder you keep, to remember what you have seen. It holds a fingerprint of each
-             marked page's ink and a time, and nothing a mark says, so it's safe to commit. With
-             it each page is `new`, `changed` or `unchanged` since it was last drawn for you.
-  --against  a commit of the git repo the state folder is in: compare with what was remembered
-             then, so "what changed since that commit". It changes nothing.
-  --out      draw the pages, as above, into `<dir>/<pdf>/page-<n>.png`: all the pages listed, or
-             with --state (and no --since) only the new and changed ones. Those pages are then
-             remembered in --state as seen.
-
-A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
-changed no later than that. Without --state, every page has the file's time. The device keeps
-no time for each page.
-
-To close a proof's round when you made its edits yourself:
-
-  node skills/apply/read-marks.ts close <file.pdf> [--edits <n>] [--waiting "<line>"]... [--pull-request <url>]
-                                        [--sent <dir>] [--config <file>]
-
-`close` writes `<record name>.applied.json` beside the proof's record, as the freehand-apply
-skill does when your AI applies one: the day, how many edits, and the lines still waiting for
-an answer. A closed round is no longer `ready` in a scan. It never changes or removes the proof.
+  freehand check-settings <settings.json>    prints "ok" or one line per problem, exits 1 on problems
 ```
 
 ## supernote
@@ -338,17 +443,17 @@ an answer. A closed round is no longer `ready` in a scan. It never changes or re
 
 - **Runs:** [`src/devices/supernote/cli.ts`](https://github.com/savdevarney/freehand/blob/main/src/devices/supernote/cli.ts)
 
-The script's own notes:
+Its own notes, as `freehand supernote --help` prints them:
 
 ```text
 Supernote files: see how one is stored, make a notebook with your images in it, or add an image
 to a notebook you already have.
 
-  node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
-  node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
-                                         [--as layer|ink|template] [--place top|middle|fill]
-  node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
-                                        [--as layer|ink|template] [--place top|middle|fill]
+  freehand supernote inspect <file.note | file.pdf.mark>
+  freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
+                                         [--as layer|ink|template] [--at top|middle|fill]
+  freehand supernote add <image>... --to <notebook.note> [--after <page>]
+                                        [--as layer|ink|template] [--at top|middle|fill]
                                         [--out <copy.note>] [--backups <folder>]
 
 `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -369,8 +474,8 @@ a new file, and never changes a notebook the device wrote.
   --as      where the image goes. `layer` (default): on a layer of its own, over the page's
             template, to hide when you like. `ink`: on the main layer, with your ink.
             `template`: as the page's template, in place of the one it would have had.
-  --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
-            `fill`: over the whole page.
+  --at      `top` (default): at the top of the page, with room to write under it. `middle`, or
+            `fill`: over the whole page. (It was called --place, which still works.)
 
 It prints the notebook's path, and each page's image and where it went.
 
@@ -384,88 +489,34 @@ the file here is the latest, and after, before writing in that notebook again.
   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
              kept in --backups (default ~/.freehand/backups).
   --out      write the result here instead, and leave the notebook alone.
-  --as, --place  as for `note`.
+  --as, --at  as for `note`.
 
 It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
 `note` is there when the pages went somewhere other than asked, and says why.
 ```
 
-## skills
+## fetch
 
-`freehand skills` — give your AI agent Freehand's skills, by linking them into its skills folder.
+`freehand fetch` — download the notebooks that changed in Google Drive.
 
-- **Runs:** [`cli/skills.ts`](https://github.com/savdevarney/freehand/blob/main/cli/skills.ts)
+- **Runs:** [`skills/read/fetch-notebooks.ts`](https://github.com/savdevarney/freehand/blob/main/skills/read/fetch-notebooks.ts)
 
-The script's own notes:
-
-```text
-Give your AI agent Freehand's skills: sending, applying a proof's marks, reading notebook pages
-and the rest. Each skill is a folder of plain instructions; this links every one into the
-agent's skills folder (Claude Code: ~/.claude/skills; another agent's with --to <dir>).
-
-  node cli/skills.ts [--to <skills dir>]
-
-Links, not copies, so the skills move on when Freehand does: with `npm install -g` again, or a
-`git pull` in a clone. A folder of that name that isn't a link is left alone. It works the same
-from an installed copy and from a clone, and needs nothing but the files.
-```
-
-## init
-
-`freehand init` — start local: write the config for watch, and send a test page.
-
-- **Runs:** [`cli/init.ts`](https://github.com/savdevarney/freehand/blob/main/cli/init.ts)
-
-The script's own notes:
+Its own notes, as `freehand fetch --help` prints them:
 
 ```text
-freehand init: the start-local setup, in three questions. It writes ~/.freehand/config.yml for
-`freehand watch`, checks it, and sends a test page to the device.
+Download the notebooks that changed in Google Drive since the last time, ready for read-pages.ts.
 
-  freehand init [--drive <path>] [--device supernote] [--repo <path>]... [--config <file>]
-                [--force] [--no-test-page]
+  freehand fetch --folder <Drive folder id> --state <dir> --out <dir> [--all] [--exclude a.note,b.note]
 
-  --drive   where the synced drive is on disk. Default: Google Drive for desktop's, found in
-            ~/Library/CloudStorage (asked if there are several)
-  --device  which e-ink device: its folders inside the drive (only supernote, for now)
-  --repo    a repo whose paper.yml should be sent from this computer; repeat for more
-  --force   write over an existing config
+Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Note`), compares each
+one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
+ones that changed into `--out`. It prints each downloaded path, one per line, records the new
+times (and forgets notebooks that are no longer in the folder), and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
+steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
+(`_CONFLICT_` in the name) are skipped.
 
-Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
-GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
-```
-
-## add-repo
-
-`freehand add-repo` — add Send to paper to a repo checkout.
-
-- **Runs:** [`skills/setup/add-repo.ts`](https://github.com/savdevarney/freehand/blob/main/skills/setup/add-repo.ts)
-
-The script's own notes:
-
-```text
-Add Send to paper to a repo: writes paper.yml (if it has none) and the small workflow that calls
-Freehand's shared one, into a local checkout. It commits nothing: the agent commits the way that
-repo wants (a pull request, or straight to main), then adds the repo to freehand/repos.json in
-Drive and asks the script whether it can reach it (skills/setup/SKILL.md, "Add a repo").
-
-  node skills/setup/add-repo.ts <checkout> [--time-zone America/Los_Angeles] [--branch main] [--force]
-
-Prints one JSON line: { repo, owner, wrote: [...], kept: [...] }. An existing paper.yml is never
-changed; an existing workflow is kept unless --force.
-```
-
-## check-settings
-
-`freehand check-settings` — check a freehand settings.json before it goes into Drive.
-
-- **Runs:** [`skills/setup/check-settings.ts`](https://github.com/savdevarney/freehand/blob/main/skills/setup/check-settings.ts)
-
-The script's own notes:
-
-```text
-Checks a freehand settings.json before it goes into Drive, so a typo is caught here and not as a
-script error a minute later.
-
-  node skills/setup/check-settings.ts <settings.json>    prints "ok" or one line per problem, exits 1 on problems
+Credentials, read-only: a Google service account that the notebooks folder is shared with (as a
+Viewer). In GitHub Actions, sign it in without a key through Workload Identity Federation
+(google-github-actions/auth), or put a key's JSON in GOOGLE_SERVICE_ACCOUNT_JSON. Locally,
+`gcloud auth application-default login` works too.
 ```

@@ -24,14 +24,14 @@ Pick the notebook you wrote in. In the rest of this tutorial it's `Ideas.note`: 
 ## 2. Scan it
 
 ```sh
-freehand pages --state ~/.freehand/pages scan "<your drive>/Supernote/Note/Ideas.note" --out ~/pages-scratch > ~/scan.json
+freehand pages scan "<your drive>/Supernote/Note/Ideas.note" --out ~/pages-scratch
 ```
 
 The scan does three things:
 
 1. **It records every page** in the notebook, in your **state folder**, `~/.freehand/pages`. That folder holds one small JSON file for each notebook: page ids, dates, a fingerprint of the ink and a status. It holds nothing about what your pages say.
 2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has what the device knows about the page: the keywords you added, the headings you marked (each with a small picture of its own), the links you made, and the device's own handwriting recognition, which is only a hint.
-3. **It prints a summary** of every notebook and its waiting pages as JSON, which you've saved in `~/scan.json`. A line on the terminal gives the counts, for example `ideas: 14 pages | new 14 | changed 0 | unchanged 0 | blank 0 | skipped 0`.
+3. **It prints a line of counts** for the notebook, for example `ideas: 14 pages | new 14 | changed 0 | unchanged 0 | blank 0 | skipped 0`, and where the pictures are. When a program runs the scan (your AI, or a script), it gets the same thing in full as JSON: every notebook and its waiting pages.
 
 Open `p0001.png`. It's your page, drawn from the notebook file.
 
@@ -42,7 +42,7 @@ A first scan of an old notebook can hold years of pages. Add `--since 2026-11-01
 ## 3. See what's left to read
 
 ```sh
-freehand pages --state ~/.freehand/pages status
+freehand pages status
 ```
 
 ```text
@@ -59,7 +59,7 @@ Every page has a status. The ones you care about start as **unparsed**: nobody h
 Read `p0001.png` yourself, as your AI would, and then tell Freehand you have:
 
 ```sh
-freehand pages --state ~/.freehand/pages set ideas 1 parsed
+freehand pages set ideas 1 parsed
 ```
 
 The notebook name is the one in the scan's output. `status` now shows one page fewer waiting. Write something new on that page on your Supernote, sync, and scan again: the page comes back as **changed**, because its ink is different. Freehand never assumes a changed page says what it said before.
@@ -69,7 +69,7 @@ The notebook name is the one in the scan's output. `status` now shows one page f
 The pictures are of your handwriting, so they live only as long as you need them:
 
 ```sh
-rm -r ~/pages-scratch ~/scan.json
+rm -r ~/pages-scratch
 ```
 
 The state folder stays. It has nothing private in it.

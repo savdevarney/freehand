@@ -21,25 +21,35 @@ The `freehand-send` skill is this guide written for an agent. `freehand skills` 
 Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.
 
 ```sh
-freehand render notes.md --mode proof --title "My notes" --source "notes.md" --version "v1" \
-  --place "<your drive>"
+freehand send notes.md
 ```
 
-`--place` takes the top of your synced drive, the folder Google Drive for desktop keeps on disk. It saves the PDF straight into the device's folder, and the record and snapshot into `freehand/sent/`. For a reading copy, use `--mode copy`; add `--folder <path>` to put it somewhere other than your copies folder.
+That's a proof, saved straight into the device's folder, with its record and snapshot in `freehand/sent/`. `send` reads where your drive is from `~/.freehand/config.yml`, which `freehand init` writes; `--drive <path>` names another.
 
-Send a proof again and it's the next round, a new file. `--round <n>` picks the round yourself. The command's [full options](/docs/reference/commands/#render) are in the reference.
+- **The title** is the file's first heading, or its name. `--title "My notes"` says otherwise.
+- **A reading copy:** add `--copy`, and `--folder <path>` to put it somewhere other than your copies folder.
+- **The next round:** send a proof again and it's a new file, `proof 2`. `--round <n>` picks the round yourself.
+- **In a git repo,** a file with nothing uncommitted is recorded by its commit, so its edits can come back as a pull request. Any other file is recorded by its path and the day.
 
-Without a synced drive, leave out `--place` and use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the device yourself.
+Without a synced drive, use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the device yourself.
 
 ## Send a web page
 
-A web page is markdown with one step in front: clip it, then send the markdown as a reading copy. It's never a proof, because it isn't your page and your marks can't become edits to it.
+```sh
+freehand send https://example.com/some-article
+```
+
+`send` loads the page with an ad blocker, pulls out the article, saves its images, and sends it as a reading copy in your `articles` folder, on the article page: even margins and larger type for reading straight through. `--folder` and `--page` change either. It's never a proof, because it isn't your page and your marks can't become edits to it.
+
+If the page is **blocked** (a bot check or an error) or **looks cut short** (a paywall), Freehand stops there. It never works around either. Save the page from your own signed-in browser (in Chrome, Save Page As, Webpage, HTML Only) and give that file with `--html <file>`.
+
+**To check the clip before it goes,** do the two steps yourself. `clip` writes the article as `<slug>.md` with `page.png` beside it, the page as a reader saw it:
 
 ```sh
 freehand clip https://example.com/some-article --out ./clip
 ```
 
-`clip` loads the page with an ad blocker, pulls out the article, saves its images beside it, and writes `<slug>.md` and `page.png`. Check the markdown against `page.png`, and remove anything the extraction kept that isn't the article (a newsletter box, "Related" links). Then render it as a copy. Any folder works; this one keeps articles together. `--page article` gives it even margins and larger type for reading straight through; leave it out to keep the wide margin for notes:
+Check the markdown against `page.png`, and remove anything that isn't the article (a newsletter box, "Related" links). Then render it as a copy:
 
 ```sh
 freehand render clip/<slug>.md --mode copy --page article --title "<article title>" --source "<publication>: <article title>" \
@@ -47,7 +57,7 @@ freehand render clip/<slug>.md --mode copy --page article --title "<article titl
   --place "<your drive>" --folder articles
 ```
 
-If `clip` reports **`blocked`** (a bot check or an error) or **`looks_truncated`** (a paywall cut it short), Freehand stops there. It never works around either. Save the page from your own signed-in browser (in Chrome, Save Page As, Webpage, HTML Only) and clip that file with `--html <file>`.
+`render` is what `send` runs underneath, with every option yours to set: the source's label, the version in the footer, the record's source. Its [full options](/docs/reference/commands/#render) are in the reference.
 
 ## Send a Google Doc
 
@@ -58,10 +68,10 @@ There are two ways, and the marks come back the same from both.
 Download the Doc as markdown (in Docs: **File**, **Download**, **Markdown (.md)**), and send that file with the Doc's link:
 
 ```sh
-freehand render ~/Downloads/"My essay.md" --doc "<the Doc's link>" --place "<your drive>"
+freehand send ~/Downloads/"My essay.md" --doc "<the Doc's link>"
 ```
 
-`--doc` records the Doc as the source, so a proof's edits go back to it. The title is the file's name, and each send of a proof is the next round. For a reading copy, add `--mode copy`. [A Google Doc on paper, there and back](/docs/tutorials/first-doc-loop/) walks through the whole loop this way.
+`--doc` records the Doc as the source, so a proof's edits go back to it. The title is the file's name, and each send of a proof is the next round. For a reading copy, add `--copy`. [A Google Doc on paper, there and back](/docs/tutorials/first-doc-loop/) walks through the whole loop this way.
 
 ### With the freehand script
 

@@ -37,10 +37,10 @@ The whole format is in the [paper.yml reference](/docs/reference/paper-yml/).
 From the repo's root:
 
 ```sh
-freehand paper --plan
+freehand send --plan
 ```
 
-It lists the copies whose words, pictures or renderer changed since they were last sent, and the proofs waiting in the queue.
+In a repo, `freehand send` with nothing named means "what this repo's `paper.yml` has due". `--plan` lists it and sends nothing: the copies whose words, pictures or renderer changed since they were last sent, and the proofs waiting in the queue.
 
 ## 3a. Send from your laptop
 
@@ -53,9 +53,11 @@ repos: [~/notes]
 (`freehand init --repo ~/notes` writes that for you.) Then send now and keep sending:
 
 ```sh
-freehand paper --place "<your drive>"     # send what's due, right now
-freehand watch                            # then send whenever a new commit lands
+freehand send      # send what's due, right now
+freehand watch     # then send whenever a new commit lands
 ```
+
+`freehand send` here is `freehand paper` with your drive filled in. `freehand paper --place "<your drive>"` is the same thing spelled out, and `freehand paper` is what the workflow below runs.
 
 To keep it running without a terminal, see [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). The watcher writes `freehand/paper.json` (what was sent, so a copy goes again only when it changed) but leaves committing it to you.
 

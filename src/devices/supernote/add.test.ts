@@ -156,6 +156,7 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   assert.ok(readFileSync(notebook).equals(Buffer.from(real)))
   assert.equal(supernote.notebook(readFileSync(copy)).pages[1].picture().data[200 * 1404 + 702], 0)
 
+  // --place is --at's old name, and still works.
   const report = await add([image, image, '--to', notebook, '--backups', backups, '--as', 'ink', '--place', 'middle'], NOW)
   const backup = join(backups, 'My notes 20261205-093015.note')
   assert.deepEqual(report, { notebook, added: [{ image, page: 3, as: 'ink', place: 'middle' }, { image, page: 4, as: 'ink', place: 'middle' }], pages: 4, backup })

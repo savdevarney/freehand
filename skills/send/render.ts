@@ -170,7 +170,12 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(titl
   <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
 const inch = (n: number): string => `${n}in`
-const browser = await chromium.launch()
+let browser: Browser
+try { browser = await chromium.launch() } catch (e) {
+  if (!/Executable doesn't exist/.test((e as Error).message)) throw e
+  console.error('Freehand prints with Chromium, and it isn\'t installed yet. Get it once:\n  cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium\n(in a clone of Freehand: npx playwright install chromium)')
+  process.exit(1)
+}
 const work = mkdtempSync(join(tmpdir(), 'freehand-send-'))
 let bytes: Uint8Array
 let pages = 0

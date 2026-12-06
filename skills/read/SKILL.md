@@ -13,7 +13,7 @@ Two steps, with a status for each, so a long notebook can be read over several s
 
 - **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
 - **The notebooks:** on a Mac with Google Drive for desktop, they're already at `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Supernote/Note/`. Otherwise, download the changed `.note` files with the Drive connector (`download_file_content`) into a scratch folder. A year's notebook can be hundreds of MB, so download only what changed since the last scan.
-- **A state folder** the person keeps, ideally in their notes repo, for example `freehand/pages/`. It's plain JSON (page ids, dates, ink fingerprints, statuses) with nothing about what the pages say, so it's safe to commit.
+- **A state folder** the person keeps, ideally in their notes repo, for example `freehand/pages/`. It's plain JSON (page ids, dates, ink fingerprints, statuses) with nothing about what the pages say, so it's safe to commit. The commands use the one in their config (`on.pages.state` in `~/.freehand/config.yml`; `~/.freehand/pages` when it says nothing), which `freehand watch` keeps too. `--state <dir>` names another.
 - **Where notes go:** their notes system (a folder of markdown, Obsidian, a repo, a Google Doc). Ask once and save the answers in `freehand/settings.json`:
   ```json
   "notebooks": { "folder": "Supernote/Note", "folderId": "<id>" },
@@ -23,10 +23,10 @@ Two steps, with a status for each, so a long notebook can be read over several s
 ## 1. Scan
 
 ```sh
-freehand pages --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
+freehand pages scan [<notebook.note | folder>...] --out <scratch>/pages > <scratch>/scan.json
 ```
 
-Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the e-ink device knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
+With nothing named it reads every notebook in the config's `notebooks:` folders; name the notebooks that changed, or a folder you downloaded them into, to read only those. Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the e-ink device knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
 
 What the `.json` holds, beside the page's number, id and date:
 - `keywords`: the words the person tagged the page with, and `tagged`: where on the page each was put (`box` is left, top, right, bottom in the picture's pixels).
@@ -63,7 +63,7 @@ Oldest first. For each waiting page:
    keywords: [idea]
    ---
    ```
-4. **Mark it read:** `freehand pages --state <dir> set <notebook> <page> parsed`.
+4. **Mark it read:** `freehand pages set <notebook> <page> parsed`.
 
 When the person corrects a reading, fix the transcription, and add the correction to their glossary if they keep one.
 

@@ -73,18 +73,18 @@ then bring the marks back.
 
 ## 4. Send it as a proof
 
-Use your drive's path from `~/.freehand/config.yml` (the line that starts with `drive:`). Then run:
-
 ```sh
-freehand render hello.md --mode proof --title "My first proof" --source "hello.md" --version "v1" \
-  --place "<your drive>"
+freehand send hello.md --title "My first proof"
 ```
 
-`render` turns the markdown into a PDF shaped for a pen, and saves it straight into your device's proofs folder. It prints a record of what it made as one line of JSON, and then:
+`send` turns the markdown into a PDF shaped for a pen, and saves it straight into your device's proofs folder. It knows where your drive is from the config `init` wrote. It prints:
 
 ```text
 placed proofs/My first proof - proof 1.pdf
+Sent "My first proof" as proof 1 (2 pages). It's on the device after its next sync.
 ```
+
+Without `--title`, the proof is named for the file's first heading: `Hello, paper`.
 
 Two things about that name:
 

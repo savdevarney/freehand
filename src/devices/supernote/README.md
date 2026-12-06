@@ -18,8 +18,8 @@ one day.
 
 ```sh
 freehand supernote inspect <file.note | file.pdf.mark>
-freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as layer|ink|template] [--place top|middle|fill]
-freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as layer|ink|template] [--place top|middle|fill] [--out <copy.note>] [--backups <folder>]
+freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as layer|ink|template] [--at top|middle|fill]
+freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as layer|ink|template] [--at top|middle|fill] [--out <copy.note>] [--backups <folder>]
 ```
 
 The notes at the top of `cli.ts` are its usage, and say what each part does.

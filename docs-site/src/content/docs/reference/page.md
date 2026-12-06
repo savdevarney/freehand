@@ -54,7 +54,7 @@ Choices are layered, widest first. A later one wins:
 | A repo | `page: article` in [`paper.yml`](/docs/reference/paper-yml/), for the repo or for one entry | that repo's copies and proofs |
 | A markdown file | `freehand: {page: worksheet}` in its frontmatter | that file, wherever it is sent from |
 | A Google Doc | `page: article` in its tag, or the **Page** menu in the Freehand panel | that Doc, every time it is sent |
-| One send | `--page "article large"` on [`freehand render`](/docs/reference/commands/#render), or `"page"` in a request to the script | that send only |
+| One send | `--page "article large"` on [`freehand send`](/docs/reference/commands/#send), or `"page"` in a request to the script | that send only |
 
 The most specific preset named is the starting point. A word set on top of a preset stays, whichever preset wins. So `"page": "huge left"` in `settings.json` keeps every page huge with its notes margin on the left, and a send that says `article` gets `article huge left`.
 

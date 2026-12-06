@@ -92,3 +92,16 @@ export function readConfig(file: string): WatchConfig {
   if (problems.length) throw new Error(`${file}:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
   return config
 }
+
+/**
+ * Where the synced drive is, and the settings file if the config names one: all a command that
+ * only sends needs. Unlike readConfig, it doesn't mind a config with nothing to watch.
+ */
+export function readDrive(file = DEFAULT_CONFIG): { drive: string; settings: string | null } {
+  if (!existsSync(file)) throw new Error(`no config at ${file}: run freehand init, or say where the drive is with --drive <path>`)
+  const raw = (parse(readFileSync(file, 'utf8')) ?? {}) as Record<string, unknown>
+  if (typeof raw.drive !== 'string' || !raw.drive) throw new Error(`${file} has no drive: add one, or say where the drive is with --drive <path>`)
+  const drive = expand(raw.drive)
+  const s = typeof raw.settings === 'string' && raw.settings ? raw.settings : null
+  return { drive, settings: s ? (s.startsWith('~') || isAbsolute(s) ? expand(s) : join(drive, s)) : null }
+}

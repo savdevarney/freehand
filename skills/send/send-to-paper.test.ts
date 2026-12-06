@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, placeFor, plan, readPaper, record, render, setupRenderers, titleOf, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -169,4 +169,13 @@ console.log(JSON.stringify({ pdf: out + '/x.pdf', pages: 4, to: 'study/old name.
   assert.deepEqual(plan(dir, m, 'notes', RENDERER).due, [], 'named by the renderer, so the title is not compared')
   writeFileSync(join(dir, 'tools/render.mjs'), readFileSync(join(dir, 'tools/render.mjs'), 'utf8') + '// changed\n')
   assert.equal(plan(dir, m, 'notes', RENDERER).due.length, 1, 'the renderer changed')
+})
+
+test('the plan says what is due and who sends it, and never that something was sent', () => {
+  const due = [{ mode: 'copy', path: 'a.md', place: { path: 'study/A.pdf' } }, { mode: 'proof', path: 'b.md', place: { path: 'proofs/B - proof 1.pdf' } }] as unknown as Plan['due']
+  assert.equal(summary({ due }, { placedBy: 'local', here: true, planning: true }), 'Due: 1 copy and 1 proof.\n- copy: a.md → study/A.pdf\n- proof: b.md → proofs/B - proof 1.pdf')
+  assert.match(summary({ due }, { placedBy: 'local', here: false, planning: true }), /^Due: 1 copy and 1 proof\. paper\.yml says placed_by: local, so this computer sends it, with `freehand send`\.\n/)
+  assert.match(summary({ due }, { placedBy: 'workflow', here: false, planning: false }), /^Nothing sent from here: paper\.yml says placed_by: workflow, so the Send to paper workflow sends it\. Due: 1 copy and 1 proof\.\n/)
+  assert.match(summary({ due }, { placedBy: 'local', here: true, planning: false }), /^Sending 1 copy and 1 proof to paper\.\n/)
+  assert.equal(summary({ due: [] }, { placedBy: 'local', here: true, planning: false }), 'Nothing is due: every copy is current, and no proof is waiting.')
 })

@@ -13,7 +13,7 @@ Turns one source into pages for a pen, and keeps a record of exactly what was se
 
 **Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
 - **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
-- **Markdown:** `freehand render`, with Node and Playwright's Chromium.
+- **Markdown:** `freehand send` on the person's computer, with Node and Playwright's Chromium. It runs `freehand render`, which you can run yourself when you need every option, or have no synced drive to place into.
 
 Both follow `../../src/core.ts`, so every PDF is named, labelled, laid out and recorded the same way.
 
@@ -74,7 +74,7 @@ A proof line can also give its title and its page: `- {file: docs/plans/launch.m
 
 **Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings.
 
-**Or from a laptop, with no CI.** With `placed_by: local`, `freehand watch` (with the repo in its config) runs `freehand paper --place <drive>` whenever the checked-out commit moves on. It renders on the computer and saves the PDFs straight into the device's folders as the sync app keeps them on disk, by the script's own rules (`../../src/place.ts`), with the records in `sent/`. It writes `freehand/paper.json` but leaves committing it to you. Each placer sends only a repo that names it, so the two never both send.
+**Or from a laptop, with no CI.** With `placed_by: local`, `freehand send` in the repo sends what's due now (`freehand send --plan` lists it and sends nothing), and `freehand watch` (with the repo in its config) does the same whenever the checked-out commit moves on. Both run `freehand paper --place <drive>`. It renders on the computer and saves the PDFs straight into the device's folders as the sync app keeps them on disk, by the script's own rules (`../../src/place.ts`), with the records in `sent/`. It writes `freehand/paper.json` but leaves committing it to you. Each placer sends only a repo that names it, so the two never both send.
 
 **A repo whose pages look its own way** can name its own renderer per mode, and Freehand still writes the record and snapshot:
 
@@ -113,9 +113,19 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 
 **Whenever:** set the tag (`freehand: proof`) and the script sends it within five minutes. For a copy, set `freehand: copy` once; the script keeps it current after each writing session. A page goes in the tag too: `freehand: copy, folder: articles, page: article`.
 
-**No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), or have the person download it (File, Download, Markdown). On their computer, `freehand render "<Doc name>.md" --doc <the Doc's link> --place <drive>` does the rest: it names the Doc as the source and picks the next round. Otherwise get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
+**No script installed:** render it yourself. Export the Doc as markdown with the Drive connector (`download_file_content`, `text/markdown`; images come inline), or have the person download it (File, Download, Markdown). On their computer, `freehand send "<Doc name>.md" --doc <the Doc's link>` does the rest: it names the Doc as the source and picks the next round. Otherwise get the revision ID and each image's tag (alt title, in body order) from `read_doc`, then follow "Send markdown". Say the PDF was made without the script (`made_by: freehand-render` in the record).
 
 ## Send markdown
+
+**The short way, on the person's computer** (they've run `freehand init`, so `~/.freehand/config.yml` says where the drive is): for git, commit first, then
+
+```sh
+freehand send <file.md> [--copy] [--title "<title>"] [--page "<words>"] [--folder <path>]
+```
+
+It does steps 1 to 7 below: the drive comes from the config, the title from the file's first heading, the round is the next one, and a file git has exactly as it is is recorded by its commit (edits come back as a pull request, or straight to main with no remote). It prints the record as JSON. Look at two or three pages (step 5), then tell the person (step 8).
+
+**Step by step**, when there's no synced drive on this computer, or the title, the source label or the record needs to be exactly so:
 
 1. **Read the settings.** Note the open rounds of the same title (records in `sent/` with no `.applied.json` beside them).
 2. **The version:** for git, commit first, so the version is a commit; any other file is versioned by its date.
@@ -135,6 +145,8 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 8. **Tell the person:** the name, the page count, "sync your e-ink device". If an older round is still open, say so: both stay, applied oldest first.
 
 ## Send a web article
+
+**The short way, on the person's computer:** `freehand send <url>` clips the page, stops if it's blocked or cut short (then `--html <the page saved from their browser>`), and sends it as a copy on the article page, in the articles folder. It doesn't stop for you to check the clip. Use it when the person wants the article now; use the steps below when the page is cluttered or the article matters.
 
 A web page is markdown with one step in front: clip it, then render the markdown as a reading copy. It's always a copy, never a proof: it isn't the person's page, so marks on it come back as notes, like book notes, never edits. It goes in the articles folder (on a Supernote, `Document/articles`) by convention only; any folder works.
 
@@ -157,7 +169,7 @@ When the person wants an image *in a notebook*, to write on and around with the 
 
 1. **Make it:** `freehand supernote note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
    - `--as layer` (the default) gives the image a layer of its own, over the page's template, which they can hide from the layers panel. `--as ink` puts it on the main layer, with their ink (on a Nomad the eraser leaves it alone there too). `--as template` makes it the page's template.
-   - `--place top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
+   - `--at top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
    - For a device with no pattern, or after a device update: `--like <a notebook that device wrote>`.
 2. **Place it** in the device's notebooks folder (on a Supernote, `Note`): upload it with the Drive connector, or on a computer that syncs the drive, write it straight there with `--out`.
 3. **Tell the person** to sync, and that this is new (a Nomad opens these; other models haven't been tried): if the notebook doesn't open or looks wrong, ask for what they see and the output of `freehand supernote inspect` on a notebook their device made.

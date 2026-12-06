@@ -70,7 +70,7 @@ While your computer is on, `freehand watch` does the reading and the script leav
 
 - **`paper.yml`** in each repo. Only `placed_by` changes.
 - **The records** in `freehand/sent`. The script and the command write the same ones, so a round started on one side can be applied from the other.
-- **The commands.** `freehand render`, `freehand marks scan` and the rest keep working on the synced folders.
+- **The commands.** `freehand send`, `freehand marks scan` and the rest keep working on the synced folders.
 - **The skills.** Your AI applies a proof and reads pages the same way. It reaches the files through the Drive connector when it isn't on your computer.
 
 ## Stepping back down

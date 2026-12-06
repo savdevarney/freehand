@@ -42,7 +42,7 @@ freehand: proof, page: edit
 **A markdown file.** On the command line:
 
 ```sh
-freehand render notes.md --mode copy --page "article large" --title "My notes" --source "notes.md" --place "<your drive>"
+freehand send notes.md --copy --page "article large"
 ```
 
 Or in the file itself, so it's laid out the same way wherever it's sent from:

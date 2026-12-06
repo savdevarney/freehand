@@ -5,9 +5,9 @@
  *
  *   node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
  *   node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
- *                                          [--as layer|ink|template] [--place top|middle|fill]
+ *                                          [--as layer|ink|template] [--at top|middle|fill]
  *   node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
- *                                         [--as layer|ink|template] [--place top|middle|fill]
+ *                                         [--as layer|ink|template] [--at top|middle|fill]
  *                                         [--out <copy.note>] [--backups <folder>]
  *
  * `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -28,8 +28,8 @@
  *   --as      where the image goes. `layer` (default): on a layer of its own, over the page's
  *             template, to hide when you like. `ink`: on the main layer, with your ink.
  *             `template`: as the page's template, in place of the one it would have had.
- *   --place   `top` (default): at the top of the page, with room to write under it. `middle`, or
- *             `fill`: over the whole page.
+ *   --at      `top` (default): at the top of the page, with room to write under it. `middle`, or
+ *             `fill`: over the whole page. (It was called --place, which still works.)
  *
  * It prints the notebook's path, and each page's image and where it went.
  *
@@ -43,7 +43,7 @@
  *   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
  *              kept in --backups (default ~/.freehand/backups).
  *   --out      write the result here instead, and leave the notebook alone.
- *   --as, --place  as for `note`.
+ *   --as, --at  as for `note`.
  *
  * It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
  * `note` is there when the pages went somewhere other than asked, and says why.
@@ -74,19 +74,20 @@ function usage(): string {
 export async function note(argv: string[]): Promise<{ notebook: string; device: string; pages: { image: string; as: Where; place: Placing }[] }> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string', default: PLACED as string }, place: { type: 'string', default: 'top' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string', default: PLACED as string }, at: { type: 'string' }, place: { type: 'string' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
   if (!values.out) throw new Asked('--out <name.note> says where the notebook goes')
   if (!values.out.endsWith('.note')) throw new Asked('--out must end in .note: the device only opens notebooks with that ending')
   if (!(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
-  if (!(PLACINGS as readonly string[]).includes(values.place)) throw new Asked(`--place: no "${values.place}". Use ${PLACINGS.join(', ')}`)
+  const at = values.at ?? values.place ?? 'top' // --place is --at's old name
+  if (!(PLACINGS as readonly string[]).includes(at)) throw new Asked(`--at: no "${at}". Use ${PLACINGS.join(', ')}`)
   if (values.like && values.device) throw new Asked('--device or --like, not both')
   const name = values.device ?? 'nomad'
   if (!values.like && !Object.hasOwn(PATTERNS, name)) throw new Asked(`--device: no "${name}". Use ${Object.keys(PATTERNS).join(', ')}, or --like <a notebook from your device>`)
   const pattern = values.like ? patternFrom(readFileSync(values.like), basename(values.like)) : PATTERNS[name]
-  const [where, placing] = [values.as as Where, values.place as Placing]
+  const [where, placing] = [values.as as Where, at as Placing]
   const pages: NewPage[] = []
   for (const image of images) {
     try { pages.push({ picture: await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
@@ -109,7 +110,7 @@ export interface AddReport {
 export async function add(argv: string[], now = new Date()): Promise<AddReport> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string', default: PLACED as string }, place: { type: 'string', default: 'top' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string', default: PLACED as string }, at: { type: 'string' }, place: { type: 'string' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
@@ -117,8 +118,9 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
   if (values.out && !values.out.endsWith('.note')) throw new Asked('--out must end in .note: the device only opens notebooks with that ending')
   if (values.after !== undefined && !/^\d+$/.test(values.after)) throw new Asked(`--after: "${values.after}" is not a page number`)
   if (!(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
-  if (!(PLACINGS as readonly string[]).includes(values.place)) throw new Asked(`--place: no "${values.place}". Use ${PLACINGS.join(', ')}`)
-  const [where, placing] = [values.as as Where, values.place as Placing]
+  const at = values.at ?? values.place ?? 'top' // --place is --at's old name
+  if (!(PLACINGS as readonly string[]).includes(at)) throw new Asked(`--at: no "${at}". Use ${PLACINGS.join(', ')}`)
+  const [where, placing] = [values.as as Where, at as Placing]
   const [before, was] = [readFileSync(values.to), statSync(values.to)]
   let result
   try {

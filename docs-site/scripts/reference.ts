@@ -15,7 +15,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COMMANDS } from '../../cli/freehand.ts'
+import { COMMANDS, GROUPS, help } from '../../cli/freehand.ts'
 import { SKILLS } from '../../cli/skill-list.ts'
 import { configSchema } from '../../cli/config.schema.ts'
 import { PAGE_OPTIONS, PRESETS, pageLayout, readPage, resolvePage, type PageOptions, type Preset } from '../../src/core.ts'
@@ -44,10 +44,11 @@ export function headerNotes(source: string): string {
 
 export function commandsPage(): string {
   const names = Object.keys(COMMANDS)
-  const rows = names.map((n) => `| [\`${n}\`](#${n}) | ${cell(COMMANDS[n].about)} |`)
+  // The same groups, in the same order, as `freehand` lists them.
+  const rows = Object.entries(GROUPS).flatMap(([group, heading]) => names.filter((n) => COMMANDS[n].group === group)
+    .map((n, i) => `| ${i === 0 ? `**${heading}**` : ''} | [\`${n}\`](#${n}) | ${cell(COMMANDS[n].about)} |`))
   const sections = names.map((name) => {
     const c = COMMANDS[name]
-    const source = readFileSync(join(ROOT, c.script), 'utf8')
     return [
       `## ${name}`,
       '',
@@ -55,10 +56,10 @@ export function commandsPage(): string {
       '',
       `- **Runs:** [\`${c.script}\`](${REPO}/blob/main/${c.script})`,
       '',
-      'The script\'s own notes:',
+      'Its own notes, as `freehand ' + name + ' --help` prints them:',
       '',
       '```text',
-      headerNotes(source),
+      help(name).trim(),
       '```',
       '',
     ].join('\n')
@@ -81,8 +82,8 @@ export function commandsPage(): string {
     '',
     'Every command runs on Node alone: installing Freehand is all a command needs.',
     '',
-    '| Command | What it does |',
-    '|---|---|',
+    '| | Command | What it does |',
+    '|---|---|---|',
     ...rows,
     '',
     ...sections,
@@ -211,7 +212,7 @@ export function pagePage(): string {
     '| A repo | `page: article` in [`paper.yml`](/docs/reference/paper-yml/), for the repo or for one entry | that repo\'s copies and proofs |',
     '| A markdown file | `freehand: {page: worksheet}` in its frontmatter | that file, wherever it is sent from |',
     '| A Google Doc | `page: article` in its tag, or the **Page** menu in the Freehand panel | that Doc, every time it is sent |',
-    '| One send | `--page "article large"` on [`freehand render`](/docs/reference/commands/#render), or `"page"` in a request to the script | that send only |',
+    '| One send | `--page "article large"` on [`freehand send`](/docs/reference/commands/#send), or `"page"` in a request to the script | that send only |',
     '',
     'The most specific preset named is the starting point. A word set on top of a preset stays, whichever preset wins. So `"page": "huge left"` in `settings.json` keeps every page huge with its notes margin on the left, and a send that says `article` gets `article huge left`.',
     '',

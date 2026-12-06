@@ -12,7 +12,7 @@
  * What was sent is committed back to the repo: freehand/paper.json (each copy's fingerprint, each
  * title's last round) and paper.yml without the proofs that went out.
  *
- *   node skills/send/send-to-paper.ts --plan                     what is due; writes copies=, proofs=, live= to GITHUB_OUTPUT
+ *   node skills/send/send-to-paper.ts --plan                     what is due, and nothing sent; writes copies=, proofs=, live= to GITHUB_OUTPUT
  *   node skills/send/send-to-paper.ts --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
  *   node skills/send/send-to-paper.ts --place <drive> [--settings <file>]
  *        on a computer, no CI: render and save straight into the device's folders on disk, where
@@ -441,12 +441,19 @@ export function record(repo: string, manifestPath: string, manifest: Manifest, s
 
 // ---------------------------------------------------------------------------------------------
 
-function summary(p: Plan, why: string | null): string {
+/**
+ * What is due, in a line and a list. `placedBy` is who paper.yml says sends this repo, `here` is
+ * whether that is this run, and `planning` is --plan: nothing is sent, so nothing says it was.
+ */
+export function summary(p: Pick<Plan, 'due'>, o: { placedBy: string; here: boolean; planning: boolean }): string {
   const copies = p.due.filter((d) => d.mode === 'copy').length
   const proofs = p.due.length - copies
   const what = `${copies} cop${copies === 1 ? 'y' : 'ies'} and ${proofs} proof${proofs === 1 ? '' : 's'}`
-  return [why ? `Not sending (${why}). Would send ${what}:` : `Sending ${what} to paper.`,
-    ...p.due.map((d) => `- ${d.mode}: ${d.path} → ${d.place.path}`)].join('\n')
+  const list = p.due.map((d) => `- ${d.mode}: ${d.path} → ${d.place.path}`)
+  if (!p.due.length) return 'Nothing is due: every copy is current, and no proof is waiting.'
+  const sender = o.placedBy === 'local' ? 'this computer sends it, with `freehand send`' : 'the Send to paper workflow sends it'
+  if (o.planning) return [`Due: ${what}.${o.here ? '' : ` paper.yml says placed_by: ${o.placedBy}, so ${sender}.`}`, ...list].join('\n')
+  return [o.here ? `Sending ${what} to paper.` : `Nothing sent from here: paper.yml says placed_by: ${o.placedBy}, so ${sender}. Due: ${what}.`, ...list].join('\n')
 }
 
 /** The person's date, for the footer and the record: PAPER_TIME_ZONE, else UTC. */
@@ -476,7 +483,7 @@ function main(): void {
   // paper.yml says who places this repo's PDFs; anyone else only lists what it would send.
   const placer = drive ? 'local' : 'workflow'
   const why = p.paper.placedBy !== placer ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
-  const text = summary(p, why)
+  const text = summary(p, { placedBy: p.paper.placedBy, here: !why, planning: args.includes('--plan') })
   console.log(text)
   const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
   if (args.includes('--setup')) {

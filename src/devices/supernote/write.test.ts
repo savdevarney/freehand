@@ -139,7 +139,7 @@ test('freehand supernote note: images in, a notebook out, and a mistake in what 
   const [one, two, out] = [join(folder, 'one.png'), join(folder, 'two.png'), join(folder, 'Sketches.note')]
   writeFileSync(one, encodePng(gray(300, 300, 0)))
   writeFileSync(two, encodePng(gray(300, 300, 128)))
-  const report = await note([one, two, '--out', out, '--as', 'ink', '--place', 'middle'])
+  const report = await note([one, two, '--out', out, '--as', 'ink', '--at', 'middle'])
   assert.deepEqual(report, { notebook: out, device: 'nomad', pages: [{ image: one, as: 'ink', place: 'middle' }, { image: two, as: 'ink', place: 'middle' }] })
   const pages = supernote.notebook(readFileSync(out)).pages
   assert.deepEqual(pages.map((p) => p.ink().data[936 * 1404 + 702]), [0, storedGrey(128)])
