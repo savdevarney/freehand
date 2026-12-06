@@ -81,6 +81,13 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
     isTrashed: () => node.trashed,
     getFolders: () => iter(live((x) => x.parent === node.id && x.folder).map(folderApi)),
     getName: () => node.name,
+    // The one search the script makes: files in this folder whose name holds some words.
+    searchFiles: (q: string) => {
+      const m = /^title contains '((?:[^'\\]|\\.)*)' and trashed = false$/.exec(q)
+      assert.ok(m, `a search the pretend Drive knows: ${q}`)
+      const words = m[1].replace(/\\(.)/g, '$1')
+      return iter(live((x) => x.parent === node.id && !x.folder && x.name.includes(words)).map(fileApi))
+    },
     createFolder: (nm: string) => folderApi(add(nm, node.id, { folder: true })),
     createFile: (a: string | Blob, content?: string, mime?: string) => {
       const f = typeof a === 'string' ? add(a, node.id, { content: content ?? '', mime: mime ?? 'text/plain' })
@@ -724,6 +731,56 @@ test('paper: a batch with no Drive IDs goes to the settings folders, and each re
   assert.equal(rec.pdf_id, proofPdf.id, 'the record knows which Drive file it describes')
   assert.equal(g.live((x) => x.parent === g.folders.sent.id && x.name === 'notes plan (proof 1, 2026-12-03).md')[0].content, 'words 003\n')
   assert.ok(artifacts[0].deleted)
+})
+
+test('paper: the same words sent again leave the copy and its marks alone, and make no second proof', () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  // One push: a copy and a proof, each with the fingerprint of its words. `day` and `round` are what a
+  // sender that lost its note of the last send would write: a new date and the next round.
+  const push = (id: number, day: string, round: number, copyPrint: string, pdf: string): FakeArtifact => {
+    const entries = [
+      { ...entry('001.pdf', 'copy', '', [], "Sav's Reading.pdf"), folder: { path: 'copies', id: '', setting: 'copies' },
+        record: '001.json', snapshot: '001.md', record_name: `Sav's Reading (copy ${round}, ${day})`, fingerprint: copyPrint },
+      { ...entry('002.pdf', 'proof', '', [], `notes plan - proof ${round}.pdf`), folder: { path: 'proofs', id: '', setting: 'proofs' },
+        record: '002.json', snapshot: '002.md', record_name: `notes plan (proof ${round}, ${day})`, fingerprint: 'plan-words' },
+    ]
+    const name = `paper-${String(id).repeat(7)}-1`
+    const files: Record<string, string> = { 'paper-batch.json': JSON.stringify({ paper: 1, artifact: name, commit: 'abc1234', created: `${day}T20:00:00Z`, entries }) }
+    for (const n of ['001', '002']) Object.assign(files, { [`${n}.pdf`]: `%PDF ${pdf} ${n}`, [`${n}.json`]: JSON.stringify({ freehand: 1 }), [`${n}.md`]: `words ${n}\n` })
+    return { id, name, created_at: `${day}T20:00:00Z`, files }
+  }
+  const copies = () => g.live((x) => x.parent === g.folders.study.id && !x.folder)
+  const proofs = () => g.live((x) => x.parent === g.folders.proofs.id).map((x) => x.name)
+  // What was sent, by title: the sent folder also holds one note per batch placed ("... (placed <day>).json").
+  const records = () => g.live((x) => x.parent === g.folders.sent.id && x.name.endsWith('.json') && !x.name.includes('(placed ')).map((x) => x.name).sort()
+
+  artifacts.push(push(1, '2026-12-03', 1, 'reading-words', 'first'))
+  g.call('run')
+  assert.deepEqual(records(), ['Sav\'s Reading (copy 1, 2026-12-03).json', 'notes plan (proof 1, 2026-12-03).json'])
+  const record = JSON.parse(g.live((x) => x.name === 'Sav\'s Reading (copy 1, 2026-12-03).json')[0].content)
+  assert.equal(record.fingerprint, 'reading-words', 'each record is filed with its fingerprint')
+  // The person marks the copy on the device.
+  g.nodes.set('ink', { id: 'ink', name: "Sav's Reading.pdf.mark", parent: g.folders.study.id, folder: false, trashed: false, description: '', content: 'ink', created: 0, updated: 0, mime: '' })
+
+  // The same words again, rendered afresh (new bytes), as round 2 on another day.
+  artifacts.push(push(2, '2026-12-04', 2, 'reading-words', 'second'))
+  g.call('run')
+  assert.equal(copies().find((x) => x.name === "Sav's Reading.pdf")!.content, '%PDF first 001', 'the copy on the device is not rewritten')
+  assert.deepEqual(g.log.filter((l) => l.startsWith('update')), [])
+  assert.equal(g.live((x) => x.folder && x.name === 'kept').length, 0, 'so no marked copy had to be kept')
+  assert.deepEqual(proofs(), ['notes plan - proof 1.pdf'], 'no second proof of the same words')
+  assert.deepEqual(records(), ['Sav\'s Reading (copy 1, 2026-12-03).json', 'notes plan (proof 1, 2026-12-03).json'], 'and nothing new is filed')
+  assert.ok(artifacts[1].deleted, 'the batch is done with all the same')
+
+  // New words in the copy: it is rewritten, and the marked one is kept first.
+  artifacts.push(push(3, '2026-12-05', 2, 'new-words', 'third'))
+  g.call('run')
+  assert.equal(copies().find((x) => x.name === "Sav's Reading.pdf")!.content, '%PDF third 001')
+  assert.equal(g.live((x) => x.folder && x.name === 'kept').length, 1)
+  assert.deepEqual(proofs(), ['notes plan - proof 1.pdf'])
+  assert.deepEqual(records(), ['Sav\'s Reading (copy 1, 2026-12-03).json', 'Sav\'s Reading (copy 2, 2026-12-05).json', 'notes plan (proof 1, 2026-12-03).json'])
 })
 
 test('paper: every repo in repos.json, each with its owner\'s token; one failing never holds back the rest', () => {
