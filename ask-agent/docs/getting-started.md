@@ -94,7 +94,7 @@ Other ways in, if Browse & Access won't connect:
 - **USB cable:** copy `claude-key.txt` into `Document/ask-agent`. Some Macs need a
   file-transfer app to see the Supernote.
 - **Cloud sync, once:** put the file in `Supernote/Document/ask-agent`, sync, tap
-  **Load key file**, then sync again and empty your cloud trash. The key sits in
+  **1. Read key file** and the two steps after it, then sync again and empty your cloud trash. The key sits in
   your cloud storage for a few minutes.
 
 ## 4. Ask

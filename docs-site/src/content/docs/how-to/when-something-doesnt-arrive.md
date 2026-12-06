@@ -27,14 +27,28 @@ freehand send --plan
 - **"Nothing is due"** means every reading copy is as it was when last sent, and the proofs queue is empty. To send a proof, add the file under `proofs:` in `paper.yml` and commit.
 - **"paper.yml says placed_by: workflow"** means GitHub Actions sends this repo, not your computer. Push, and the workflow sends it.
 
+## A Doc you tagged, or sent from the panel, isn't on the device
+
+This is the freehand script, in your Google account ([step up to the cloud](/docs/how-to/step-up-to-the-cloud/)). It writes what it did back to the line you tagged, so look there first: open the Doc's **Details** in Drive and read its description.
+
+| The line says | What it means |
+|---|---|
+| `freehand: proof` and nothing more | The script hasn't got to it yet. Give it five minutes. If the line is the same after ten, the script isn't installed, or its timer isn't on: open the project at script.google.com, look under **Triggers** for one that runs `run`, and if there is none, run `setup` again. |
+| `freehand: proof 1 sent <date>` | It was sent. Check your sync app and sync the device, as above. |
+| `freehand: proof, error: ...` | It tried and stopped, and the words after `error:` say why. The line is skipped until you edit it: put the problem right, change the line back to `freehand: proof`, and it tries again. |
+
+Two common reasons are a folder in `freehand/settings.json` with no Drive ID (the [settings reference](/docs/reference/settings-json/) says where they go), and a script whose access was never approved: open the project, run `setup`, and allow access when Google asks.
+
 ## `freehand send` stops with a message
 
 | It says | Do this |
 |---|---|
 | there's no config, or the config has no drive | Run `freehand init`, or name the drive with `--drive <path>` |
 | the drive has no settings file | Run `freehand init --drive "<your drive>"`. It writes `freehand/settings.json`, which says where the device's folders are |
-| Chromium isn't installed | Run the command it prints. Freehand prints PDFs with Chromium, and it's installed once |
+| Chromium isn't installed | Run `freehand init --chromium`. Freehand prints PDFs with Chromium, about 100 MB, downloaded once |
 | the site showed a bot check, or the page looks cut short | Save the page from your own browser (in Chrome: Save Page As, Webpage, HTML Only) and send it with `--html <that file>`. Freehand never works around a sign-in or a paywall |
+| there is no `--something` option | An option was mistyped. The message suggests the nearest one, and `freehand send --help` lists them all |
+| a record is written once | You gave `--round` a round that was already sent with different words. Leave `--round` out, and Freehand counts the next one |
 | the file isn't markdown | `send` takes a markdown file or a web address. Put a PDF you already have into the device's folder yourself |
 
 ## Your marks don't show in `freehand marks scan`
@@ -77,6 +91,7 @@ tail ~/.freehand/watch.log     # for the launch agent
 - **Marks aren't watched until you say so.** `freehand init` writes `notebooks:` and no `marks:`. Add the folders you mark PDFs in, for example `marks: [Supernote/Document/proofs]`.
 - **Your `then:` command failed.** The same changes are tried again after five minutes, and the reason is in the log. The launch agent keeps the `PATH` it was installed with, so after installing a new tool, run `freehand watch --install` again.
 - **A repo isn't sent.** The watcher sends a repo when its checked-out commit moves on, and only a repo whose `paper.yml` says `placed_by: local`.
+- **"this repo's paper.yml has a renderer of its own".** A repo's own renderer is the repo's code, so the watcher runs one only for repos you list under `run_renderers:` in `~/.freehand/config.yml`. Add the repo there, or send it yourself with `freehand send`.
 
 ## A file Freehand can't read
 

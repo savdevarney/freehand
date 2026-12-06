@@ -43,6 +43,7 @@ test('skills and docs only use options a command\'s own notes list', () => {
     for (const { command, rest } of calls(read(file))) {
       if (!(command in COMMANDS)) continue
       for (const [flag] of rest.matchAll(/(?<![\w-])--[a-z][a-z-]*/g)) {
+        if (flag === '--help') continue // every command takes it (src/command.ts)
         assert.ok(notes[command].includes(flag), `${file} uses \`freehand ${command} ${flag}\`, which ${COMMANDS[command].script}'s notes don't list`)
       }
     }

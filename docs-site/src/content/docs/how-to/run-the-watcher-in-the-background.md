@@ -22,6 +22,10 @@ This writes `~/Library/LaunchAgents/dev.freehand.watch.plist` and loads it. The 
 
 launchd starts programs with a bare `PATH`, which would miss `claude` and anything else your `then:` command runs. So the agent keeps the `PATH` you installed it from. If you install a tool later, run `freehand watch --install` again.
 
+## What it will and won't run
+
+The watcher runs your `then:` commands, and Freehand's own renderer. It doesn't run code from a repo: if a repo's `paper.yml` names [a renderer of its own](/docs/reference/paper-yml/#renderers), the watcher sends that repo only once you've listed it under `run_renderers:` in the config. A repo you cloned from someone else can't have its code started in the background by a `paper.yml` you haven't read.
+
 ## Check it
 
 ```sh

@@ -20,7 +20,7 @@ The `freehand-send` skill is this guide written for an agent. `freehand skills` 
 
 ## Send a markdown file
 
-Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.
+Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. `freehand init` gets it; on its own, `freehand init --chromium` does (about 100 MB, once). In a clone, `npx playwright install chromium` does it.
 
 ```sh
 freehand send notes.md

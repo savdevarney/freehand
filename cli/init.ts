@@ -63,6 +63,7 @@ export function configText(o: { drive: string; device: string; repos: string[] }
     `drive: ${short(o.drive)}`,
     `notebooks: [${DEVICES[o.device].notebooks}]   # new pages are recorded, and drawn for on.pages.then`,
     `repos: [${o.repos.map(short).join(', ')}]   # a new commit sends what its paper.yml has due (placed_by: local)`,
+    '# run_renderers: []   # repos whose paper.yml may run a renderer of its own from the watcher',
     'on:',
     '  pages:',
     '    state: ~/.freehand/pages',

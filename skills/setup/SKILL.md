@@ -7,6 +7,18 @@ description: "Set Freehand up for someone, or check an install: ask a few questi
 
 Start on the person's own computer: the whole loop runs there, in about ten minutes, with nothing installed in Google. The rest of this skill is the step up from that, for a Google Doc sent without a download and for everything that should carry on with the laptop shut. Offer the step up; don't assume it.
 
+## Before anything
+
+Check these first, and say what you found. Don't assume any of them.
+
+1. **Can you run commands on this person's computer?** Setting Freehand up, and bringing marks back, are commands on their computer. If you can't run them (a chat with no shell, a browser tab, a phone), say so and stop there: tell them they need an assistant that can run commands on their computer (https://freehand.sh/docs/how-to/have-your-ai-set-it-up/ says which), or offer to walk them through typing the commands themselves from https://freehand.sh/docs/tutorials/first-proof/. Don't start a route you can't finish.
+2. **Node:** `node --version` must print 22.18 or later. If it's missing or older, ask the person to install the LTS from https://nodejs.org. Don't install a runtime on their computer without asking.
+3. **The drive:** `ls ~/Library/CloudStorage` should show a `GoogleDrive-<account>` folder, with `My Drive/Supernote` inside it. No such folder: ask them to install Google Drive for desktop and sign in. No `Supernote` inside: ask them to turn on Google Drive sync on the device and sync once. Freehand is used on a Mac; anywhere else, give `freehand init --drive <path>` and say it hasn't been tried there.
+4. **What is theirs alone:** signing in anywhere, passwords and one-time codes, Google's access screen, an API key. Never do these for them, and never ask them to paste a password or a key into the chat. Say what to click, and wait.
+5. **Ask first** before `freehand watch --install` (it starts a job that runs in the background) and before the step up below (it installs a script in their Google account).
+
+**Which route for whom.** Someone who writes mostly in Google Docs starts local too: a Doc downloaded as markdown is sent with `freehand send <file.md> --doc <the Doc's link>`, and nothing is installed in Google. Offer the step up later, for sending from inside the Doc and with the laptop shut. Someone who writes in markdown and git starts local with `--repo` for each repo to keep on paper.
+
 ## Start local
 
 On their computer, with the e-ink device's drive synced to disk (Google Drive for desktop, say):
@@ -15,10 +27,9 @@ On their computer, with the e-ink device's drive synced to disk (Google Drive fo
 npm install -g @savdevarney/freehand     # Node 22.18+
 freehand init                            # or: freehand init --drive "<the drive on disk>" [--repo <path>]...
 freehand skills                          # links these skills into ~/.claude/skills; --to <folder> for another agent
-cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -
 ```
 
-`init` finds the drive, writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, and sends a test page. Ask them to sync and look for it. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
+`init` finds the drive (with several Google accounts, the one the device syncs to), writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, gets Chromium (the browser Freehand prints with, about 100 MB, once), and sends a test page. If it stops partway, put right what it said and run `freehand init --force`. Ask them to sync and look for the test page in `Document/study`. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
 
 From here `freehand send` takes a markdown file, a web address, a Google Doc they downloaded as markdown, or (run in a repo) what its `paper.yml` has due (freehand-send). They can apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
 
@@ -34,7 +45,7 @@ Ask only what you can't find yourself, and offer the usual answer for each:
 
 1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
 2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
-3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Docs need the script. Markdown and articles need only Node and Playwright. Reading needs only Node.
+3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Sending a Doc from inside the Doc (the panel, or a tag) needs the script; a Doc downloaded as markdown, markdown files and articles need only the command. Reading needs only the command.
 4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
 
@@ -87,7 +98,7 @@ If "Start local" is done, so is this. Otherwise:
 ```sh
 npm install -g @savdevarney/freehand     # Node 22.18+
 freehand skills                          # or: freehand skills --to <the agent's skills folder>
-cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -   # only to send markdown or web articles
+freehand init --chromium                 # the browser Freehand prints with; only to send markdown or web articles
 ```
 
 In a clone of Freehand, `npm ci && npm run check` and `npm run skills:link` do the same.
