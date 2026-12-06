@@ -3,10 +3,13 @@
  * Checks a freehand settings.json before it goes into Drive, so a typo is caught here and not as a
  * script error a minute later.
  *
+ * A folder is named by its path from the top of the drive ("folder"), by its Drive ID ("folderId"),
+ * or both. On a computer the path is what's used, so the file `freehand init` writes has paths
+ * only. The freehand script needs the IDs: it says so itself when one is missing.
+ *
  *   node skills/setup/check-settings.ts <settings.json>    prints "ok" or one line per problem, exits 1 on problems
  */
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { PAGE_WORDS, readPage, type OwnPresets } from '../../src/core.ts'
 
 /** The folders the freehand script needs, and the ones the skills use when they're there. */
@@ -36,12 +39,13 @@ export function checkSettings(raw: unknown): string[] {
       if (required) problems.push(`"${key}" is missing: { "folder": "<path in Drive>", "folderId": "<id>" }`)
       return
     }
-    if (typeof v !== 'object' || v === null) return problems.push(`"${key}" must be { "folder", "folderId" }`)
+    if (typeof v !== 'object' || v === null || Array.isArray(v)) { problems.push(`"${key}" must be { "folder", "folderId" }`); return }
     const f = v as Record<string, unknown>
-    if (typeof f.folderId !== 'string' || !DRIVE_ID.test(f.folderId)) {
+    if (f.folder === undefined && f.folderId === undefined) problems.push(`"${key}" needs a "folder" (its path from the top of the drive), a "folderId", or both`)
+    if (f.folderId !== undefined && (typeof f.folderId !== 'string' || !DRIVE_ID.test(f.folderId))) {
       problems.push(`"${key}.folderId" doesn't look like a Drive folder id (the last part of the folder's address)`)
     }
-    if (f.folder !== undefined && typeof f.folder !== 'string') problems.push(`"${key}.folder" must be a path, as text`)
+    if (f.folder !== undefined && (typeof f.folder !== 'string' || !f.folder)) problems.push(`"${key}.folder" must be a path, as text`)
   }
   REQUIRED.forEach((k) => folder(k, true))
   OPTIONAL.forEach((k) => folder(k, false))
@@ -76,7 +80,7 @@ export function checkSettings(raw: unknown): string[] {
   return problems
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (import.meta.main) {
   const file = process.argv[2]
   if (!file) {
     console.error('usage: node skills/setup/check-settings.ts <settings.json>')

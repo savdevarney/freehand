@@ -46,3 +46,11 @@ test('the page and your own presets are checked as page words', () => {
   assert.match(checkSettings({ ...good, presets: { 'My Recipe': 'article' } })[0], /one lowercase word/)
   assert.match(checkSettings({ ...good, presets: { recipe: 'artcle' } })[0], /"presets.recipe": page: no "artcle"/)
 })
+
+test('the settings freehand init writes pass: a folder is a path, an ID, or both', async () => {
+  const { folderSettings } = await import('../../cli/init.ts')
+  assert.deepEqual(checkSettings(JSON.parse(folderSettings('supernote'))), [])
+  assert.deepEqual(checkSettings({ ...good, proofs: { folderId: id('b') } }), [])
+  assert.match(checkSettings({ ...good, proofs: {} }).join('\n'), /"proofs" needs a "folder" \(its path from the top of the drive\), a "folderId", or both/)
+  assert.match(checkSettings({ ...good, proofs: { folder: 'x', folderId: 'short' } }).join('\n'), /"proofs.folderId" doesn't look like a Drive folder id/)
+})

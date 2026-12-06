@@ -215,12 +215,23 @@ export function textWidthPt(page: PageLayout = pageLayout()): number {
 // on every page's footer and in the record. A copy's PDF keeps the bare title, so it can be
 // rewritten in place and the e-ink device keeps its marks; its records still count up.
 
+/**
+ * A title as it goes into a file name. A title comes from a heading, a Doc or a web page, so it can
+ * hold anything: "TCP/IP notes", or "../../elsewhere". Path separators and control characters become
+ * a dash, leading dots go, and it stops at 120 characters, so a name is always one file in the folder
+ * it was meant for. The record and the footer keep the title as written.
+ */
+export function fileTitle(title: string): string {
+  const safe = title.replace(/[\\/\u0000-\u001f\u007f]+/g, '-').replace(/\s+/g, ' ').replace(/^[.\s]+/, '').slice(0, 120).trim()
+  return safe || 'Untitled'
+}
+
 export function recordName(title: string, mode: Mode, round: number, date: string): string {
-  return `${title} (${mode} ${round}, ${date})`
+  return `${fileTitle(title)} (${mode} ${round}, ${date})`
 }
 
 export function pdfName(title: string, mode: Mode, round: number, _date?: string): string {
-  return mode === 'proof' ? `${title} - proof ${round}.pdf` : `${title}.pdf`
+  return mode === 'proof' ? `${fileTitle(title)} - proof ${round}.pdf` : `${fileTitle(title)}.pdf`
 }
 
 const RECORD_NAME = /^(.*) \((proof|copy) (\d+), (\d{4}-\d{2}-\d{2})\)$/
@@ -250,7 +261,7 @@ export function nextRound(title: string, mode: Mode, existing: readonly string[]
   let max = 0
   for (const base of existing) {
     const p = parseRecordName(base)
-    if (p && p.title === title && p.mode === mode) max = Math.max(max, p.round)
+    if (p && fileTitle(p.title) === fileTitle(title) && p.mode === mode) max = Math.max(max, p.round)
   }
   return max + 1
 }

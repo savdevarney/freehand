@@ -51,7 +51,7 @@
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Wrong, addPages } from './add.ts'
 import { parse } from './format.ts'
@@ -161,7 +161,7 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
   return report
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (import.meta.main) {
   const [command, ...rest] = process.argv.slice(2)
   try {
     if (command === 'inspect' && rest.length === 1 && !rest[0].startsWith('-')) {

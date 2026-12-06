@@ -13,7 +13,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readArgs, UsageError } from '../../src/args.ts'
+import { notesOf, runCommand } from '../../src/command.ts'
 import { source } from '../../src/where.ts'
 
 const EXAMPLE = source('skills/send/paper.example.yml')
@@ -58,20 +59,22 @@ edits: pull-request
 }
 
 function main(): void {
-  const args = process.argv.slice(2)
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-  const dir = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--') && args[i - 1] !== '--force'))
-  if (!dir || !existsSync(join(dir, '.git'))) {
-    console.error('usage: node skills/setup/add-repo.ts <checkout> [--time-zone <zone>] [--branch <branch>] [--force]')
-    process.exit(2)
-  }
+  const given = readArgs(process.argv.slice(2), { valued: ['--time-zone', '--branch'], flags: ['--force'] })
+  if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
+  const opt = given.opt
+  const dir = given.rest[0]
+  if (!dir || !existsSync(join(dir, '.git'))) throw new UsageError(dir ? `${dir} isn't a git checkout` : 'name the checkout of the repo to add')
   const root = resolve(dir)
-  const repo = slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8' }))
+  let origin: string
+  try { origin = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }) } catch {
+    throw new Error(`${root} has no origin remote: add-repo sets a repo up for GitHub Actions, so it needs the repo to be on GitHub`)
+  }
+  const repo = slugOf(origin)
   const wrote: string[] = []
   const kept: string[] = []
   if (existsSync(join(root, 'paper.yml'))) kept.push('paper.yml')
   else { writeFileSync(join(root, 'paper.yml'), paperTemplate(repo.split('/')[1])); wrote.push('paper.yml') }
-  if (existsSync(join(root, WORKFLOW)) && !args.includes('--force')) kept.push(WORKFLOW)
+  if (existsSync(join(root, WORKFLOW)) && !given.has('--force')) kept.push(WORKFLOW)
   else {
     mkdirSync(join(root, dirname(WORKFLOW)), { recursive: true })
     writeFileSync(join(root, WORKFLOW), callerFor(readFileSync(EXAMPLE, 'utf8'), { timeZone: opt('--time-zone'), branch: opt('--branch') }))
@@ -80,4 +83,4 @@ function main(): void {
   console.log(JSON.stringify({ repo, owner: repo.split('/')[0], wrote, kept }))
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main()
+if (import.meta.main) await runCommand('add-repo', main, [Error])

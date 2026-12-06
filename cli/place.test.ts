@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { localFolders, placeBatches, stamp } from './place.ts'
@@ -105,4 +105,44 @@ test('render --place: a proof goes to proofs and is never written over; a copy g
   writeFileSync(join(dir, 'Notes.md'), '')
   const c = placeRendered(join(dir, 'Notes.pdf'), 'Notes', 'copy', localFolders(top), 'study/new', () => {})
   assert.equal(c.fileId, join(top, 'Supernote/Document/study/new/Notes.pdf'))
+})
+
+test('a record and its snapshot are written once: the same words again are fine, different words are refused', async () => {
+  const { placeRendered } = await import('./place.ts')
+  const top = drive()
+  const sent = join(top, 'freehand/sent')
+  const rendered = (words: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'freehand-rendered-'))
+    writeFileSync(join(dir, 'Plan - proof 1.pdf'), `%PDF ${words}`)
+    writeFileSync(join(dir, 'Plan (proof 1, 2026-12-04).json'), JSON.stringify({ freehand: 1, words }))
+    writeFileSync(join(dir, 'Plan (proof 1, 2026-12-04).md'), words)
+    return join(dir, 'Plan - proof 1.pdf')
+  }
+  placeRendered(rendered('first words'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {})
+  const record = readFileSync(join(sent, 'Plan (proof 1, 2026-12-04).json'), 'utf8')
+  // The same send again (a run that stopped partway): nothing changes.
+  placeRendered(rendered('first words'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {})
+  assert.equal(readFileSync(join(sent, 'Plan (proof 1, 2026-12-04).json'), 'utf8'), record)
+  // Other words under the same name: refused, and the record, the snapshot and the proof stay as they were.
+  assert.throws(() => placeRendered(rendered('changed words'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {}), /already sent with different words/)
+  assert.equal(readFileSync(join(sent, 'Plan (proof 1, 2026-12-04).json'), 'utf8'), record)
+  assert.equal(readFileSync(join(sent, 'Plan (proof 1, 2026-12-04).md'), 'utf8'), 'first words')
+  assert.equal(readFileSync(join(top, 'Supernote/Document/proofs/Plan - proof 1.pdf'), 'utf8'), '%PDF first words')
+  // A snapshot filed without its record (a stop between the two): the record is filed by the next run.
+  rmSync(join(sent, 'Plan (proof 1, 2026-12-04).json'))
+  placeRendered(rendered('first words'), 'Plan (proof 1, 2026-12-04)', 'proof', localFolders(top), null, () => {})
+  assert.ok(existsSync(join(sent, 'Plan (proof 1, 2026-12-04).json')))
+})
+
+test('a record name or a --folder that reaches outside its folder is refused before anything is placed', async () => {
+  const { placeRendered } = await import('./place.ts')
+  const top = drive()
+  const dir = mkdtempSync(join(tmpdir(), 'freehand-rendered-'))
+  writeFileSync(join(dir, 'Notes.pdf'), '%PDF')
+  writeFileSync(join(dir, 'Notes.json'), '{}')
+  writeFileSync(join(dir, 'Notes.md'), '')
+  assert.throws(() => placeRendered(join(dir, 'Notes.pdf'), 'Notes', 'copy', localFolders(top), '../../elsewhere', () => {}), /--folder is a path under the documents folder/)
+  assert.throws(() => placeRendered(join(dir, 'Notes.pdf'), '../Notes', 'copy', localFolders(top), null, () => {}), /not a record name/)
+  assert.deepEqual(readdirSync(join(top, 'Supernote/Document/study')), [])
+  assert.deepEqual(readdirSync(join(top, 'freehand/sent')), [])
 })

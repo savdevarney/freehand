@@ -12,9 +12,7 @@
  */
 import { spawn } from 'node:child_process'
 import { constants } from 'node:os'
-import { readFileSync, realpathSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { runnable, source } from '../src/where.ts'
 
 interface Command { script: string; about: string; group: Group }
@@ -93,11 +91,10 @@ async function main(): Promise<void> {
   const [name, ...args] = process.argv.slice(2)
   if (name === '--version') { console.log((JSON.parse(readFileSync(source('package.json'), 'utf8')) as { version: string }).version); return }
   if (!name || name === 'help' || name === '--help' || name === '-h') { console.log(usage()); return }
-  if (!(name in COMMANDS)) { console.error(`freehand: no command "${name}"\n\n${usage()}`); process.exit(2) }
+  if (!Object.hasOwn(COMMANDS, name)) { console.error(`freehand: no command "${name}"\n\n${usage()}`); process.exit(2) }
   if (args.includes('--help') || args.includes('-h')) { console.log(help(name)); return }
   const [program, argv] = invocation(name, args)
   process.exit(await runChild(program, argv, name))
 }
 
-// Through `npm link` this file is reached by a symlink, so compare real paths.
-if (process.argv[1] && fileURLToPath(import.meta.url) === realpathSync(resolve(process.argv[1]))) await main()
+if (import.meta.main) await main()

@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, globRegex, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -178,4 +179,43 @@ test('the plan says what is due and who sends it, and never that something was s
   assert.match(summary({ due }, { placedBy: 'workflow', here: false, planning: false }), /^Nothing sent from here: paper\.yml says placed_by: workflow, so the Send to paper workflow sends it\. Due: 1 copy and 1 proof\.\n/)
   assert.match(summary({ due }, { placedBy: 'local', here: true, planning: false }), /^Sending 1 copy and 1 proof to paper\.\n/)
   assert.equal(summary({ due: [] }, { placedBy: 'local', here: true, planning: false }), 'Nothing is due: every copy is current, and no proof is waiting.')
+})
+
+test('paper.yml is checked as it is read: a typo is said, not sent around', () => {
+  assert.throws(() => readPaper('placed_by: locl\n'), /placed_by should be workflow or local, not "locl"/)
+  assert.throws(() => readPaper('edits: mian\n'), /edits should be pull-request or main, not "mian"/)
+  assert.throws(() => readPaper('copies: docs\/*.md\n'), /copies should be a list/)
+  assert.throws(() => readPaper('copies:\n  - folder: study\n'), /copies\[0\] needs a glob/)
+  assert.throws(() => readPaper('proofs:\n  - title: A plan\n'), /proofs\[0\] needs a file/)
+  assert.throws(() => readPaper('presets:\n  quiz: 5\n'), /presets\.quiz should be text/)
+  assert.throws(() => readPaper('placedby: local\n'), /there is no placedby: key/)
+  assert.throws(() => readPaper('renderers:\n  copy:\n    setup: npm ci\n'), /renderers\.copy needs run:/)
+  assert.throws(() => readPaper('renderers:\n  draft:\n    run: x\n'), /a renderer is for copy or proof/)
+  assert.throws(() => readPaper('copies: ["notes/[draft.md"]\n'), /has a \[ with no \] to close it/)
+  assert.throws(() => readPaper('- a\n- b\n'), /should be a set of keys/)
+  assert.throws(() => readPaper('copies: [\n'), /isn't valid YAML/)
+  // Every problem at once, so it is fixed in one go.
+  assert.throws(() => readPaper('placed_by: locl\nedits: mian\n'), (e: Error) => e.message.split('\n').length === 3)
+  // What the docs show still reads, the key only an agent uses included.
+  const p = readPaper('placed_by: local\nfollow: [docs/plan.md]\ncopies:\n  - docs/**/*.md\n  - {glob: "notes/*.md", folder: study/notes, page: article}\nproofs:\n  - {file: docs/plan.md, title: The plan}\npresets: {quiz: worksheet large}\n')
+  assert.deepEqual([p.placedBy, p.copies.length, p.copies[1]?.folder, p.proofs[0]?.title, p.presets.quiz], ['local', 2, 'study/notes', 'The plan', 'worksheet large'])
+})
+
+test('a glob with an unclosed [ is refused, not looped on', () => {
+  assert.throws(() => globRegex('notes/[draft.md'), /no \] to close it/)
+  assert.ok(globRegex('notes/[ab].md').test('notes/a.md'))
+})
+
+test("the watcher's send refuses a repo's own renderer unless the config allows that repo", () => {
+  const dir = repo({ 'paper.yml': 'placed_by: local\ncopies: ["*.md"]\nrenderers:\n  copy:\n    run: touch ran-the-renderer; false\n', 'a.md': '# A\n' })
+  const git = (...a: string[]): void => { execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir }) }
+  git('init', '-q'); git('add', '.'); git('commit', '-qm', 'one')
+  const top = mkdtempSync(join(tmpdir(), 'paper-drive-'))
+  for (const f of ['Supernote/Document/proofs', 'Supernote/Document/study', 'freehand/sent']) mkdirSync(join(top, f), { recursive: true })
+  writeFileSync(join(top, 'freehand/settings.json'), JSON.stringify({ freehand: 1, tablet: 'supernote', documents: { folder: 'Supernote/Document' },
+    proofs: { folder: 'Supernote/Document/proofs' }, copies: { folder: 'Supernote/Document/study' }, sent: { folder: 'freehand/sent' } }))
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'send-to-paper.ts'), '--place', top, '--no-own-renderers'], { cwd: dir, encoding: 'utf8' })
+  assert.equal(r.status, 1, r.stderr)
+  assert.match(r.stderr, /has a renderer of its own, which runs the repo's code.*run_renderers:/s)
+  assert.ok(!existsSync(join(dir, 'ran-the-renderer')), 'the renderer was not run')
 })

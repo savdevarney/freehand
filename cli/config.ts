@@ -30,6 +30,8 @@ export interface WatchConfig {
   notebooks: string[]
   marks: string[]
   repos: string[]
+  /** The repos, of `repos`, whose own renderer the watcher may run. */
+  runRenderers: string[]
   alive: string | null
   pages: { state: string; then: string | null }
   marksThen: string | null
@@ -76,6 +78,7 @@ export function readConfig(file: string): WatchConfig {
     notebooks: list(raw.notebooks, 'notebooks').map(onDrive),
     marks: list(raw.marks, 'marks').map(onDrive),
     repos: list(raw.repos, 'repos').map(expand),
+    runRenderers: list(raw.run_renderers, 'run_renderers').map(expand),
     alive: str(raw.alive, 'alive') ? onDrive(raw.alive as string) : null,
     pages: { state: expand(str(on.pages?.state, 'on.pages.state') ?? join(homedir(), '.freehand', 'pages')), then: str(on.pages?.then, 'on.pages.then') },
     marksThen: str(on.marks?.then, 'on.marks.then'),
@@ -84,6 +87,7 @@ export function readConfig(file: string): WatchConfig {
     exclude: list(raw.exclude, 'exclude').map((s) => s.toLowerCase()),
     state: expand(str(raw.state, 'state') ?? join(homedir(), '.freehand', 'watch.json')),
   }
+  for (const r of config.runRenderers) if (!config.repos.includes(r)) problems.push(`run_renderers: ${r} isn't one of repos`)
   if (config.repos.length && !config.drive) problems.push('repos need drive:, to know where the device\'s folders are')
   if (!config.notebooks.length && !config.marks.length && !config.repos.length) problems.push('nothing to watch: give notebooks, marks or repos')
   for (const [name, dirs] of [['notebooks', config.notebooks], ['marks', config.marks], ['repos', config.repos]] as const) {

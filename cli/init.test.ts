@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -47,4 +47,29 @@ test('init makes the folders placing needs, which a new device may not have yet'
   assert.equal(r.status, 0, r.stderr)
   for (const f of ['Supernote/Document/proofs', 'Supernote/Document/study', 'freehand/sent']) assert.ok(existsSync(join(drive, f)), f)
   assert.equal(readConfig(config).notebooks[0], join(drive, 'Supernote/Note'))
+})
+
+test('with several drives, init takes the one the device syncs to, and says so when that does not settle it', () => {
+  const home = mkdtempSync(join(tmpdir(), 'freehand-home-'))
+  const work = join(home, 'Library/CloudStorage/GoogleDrive-work@x.y/My Drive')
+  const mine = join(home, 'Library/CloudStorage/GoogleDrive-me@x.y/My Drive')
+  mkdirSync(work, { recursive: true })
+  for (const f of ['Supernote/Note', 'Supernote/Document']) mkdirSync(join(mine, f), { recursive: true })
+  const run = (config: string) => spawnSync(process.execPath, [join(import.meta.dirname, 'init.ts'), '--config', config, '--no-test-page'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } })
+  const first = run(join(home, 'one.yml'))
+  assert.equal(first.status, 0, first.stderr)
+  assert.equal((parse(readFileSync(join(home, 'one.yml'), 'utf8')) as { drive: string }).drive, '~/Library/CloudStorage/GoogleDrive-me@x.y/My Drive')
+  // Two drives the device could be syncing to, and nobody at a terminal to ask: it names them and stops.
+  for (const f of ['Supernote/Note', 'Supernote/Document']) mkdirSync(join(work, f), { recursive: true })
+  const second = run(join(home, 'two.yml'))
+  assert.equal(second.status, 1)
+  assert.match(second.stderr, /more than one drive is synced to this computer, so say which with --drive:\n\s+1\. /)
+  assert.ok(!existsSync(join(home, 'two.yml')))
+})
+
+test('init stops on an option it does not have', () => {
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'init.ts'), '--drvie', '/x'], { encoding: 'utf8' })
+  assert.equal(r.status, 2)
+  assert.match(r.stderr, /there is no --drvie option: did you mean --drive\?/)
 })

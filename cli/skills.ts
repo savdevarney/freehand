@@ -10,19 +10,15 @@
  * `git pull` in a clone. A folder of that name that isn't a link is left alone. It works the same
  * from an installed copy and from a clone, and needs nothing but the files.
  */
-import { existsSync, mkdirSync, lstatSync, readFileSync, symlinkSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, lstatSync, symlinkSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { scriptArgs } from '../src/command.ts'
 import { source } from '../src/where.ts'
 import { SKILLS } from './skill-list.ts'
 
-if (process.argv.includes('-h') || process.argv.includes('--help')) {
-  console.log((/\/\*\*\n([\s\S]*?)\n \*\//.exec(readFileSync(fileURLToPath(import.meta.url), 'utf8'))?.[1] ?? '').replace(/^ \* ?/gm, ''))
-  process.exit(0)
-}
-const i = process.argv.indexOf('--to')
-const to = resolve(i >= 0 ? process.argv[i + 1] : join(homedir(), '.claude', 'skills'))
+const given = scriptArgs('skills', import.meta.url, { valued: ['--to'] })
+const to = resolve(given.opt('--to') ?? join(homedir(), '.claude', 'skills'))
 
 mkdirSync(to, { recursive: true })
 for (const [name, dir] of Object.entries(SKILLS)) {

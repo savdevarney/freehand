@@ -30,7 +30,7 @@
  * they're named, labelled, laid out and recorded alike.
  *
  * Writes three files to --out with the record's base name, and prints the record as one line:
- *   <pdf>          a proof: "<title> (proof <n>, <date>).pdf"; a copy: "<title>.pdf"
+ *   <pdf>          a proof: "<title> - proof <n>.pdf"; a copy: "<title>.pdf"
  *   <name>.json    the record (src/core.ts, SentRecord)
  *   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
  * Same input and date, same PDF bytes. Exits 1 if an image didn't load.
@@ -43,28 +43,28 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { createRequire } from 'node:module'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
+import { chromium, type Browser } from 'playwright'
 import { PDFDocument } from 'pdf-lib'
 import {
   DONE_PAGE, buildRecord, checkPage, cleanMarkdown, docId, footerLabel, nextRound, pageLayout, pdfName, readPage, recordName,
   resolvePage, snapshot, type Mode, type OwnPresets, type PageOptions, type SourceRef,
 } from '../../src/core.ts'
 import { parse as parseYaml } from 'yaml'
+import { scriptArgs } from '../../src/command.ts'
+import { CHROMIUM_MISSING, chromiumIsMissing } from '../../cli/chromium.ts'
 import { expand, localFolders, placeRendered, settingsFile } from '../../cli/place.ts'
 
-// Playwright's Chromium is installed with the machine, not this package; only what's used is typed.
-interface Tab { goto(url: string, o: { waitUntil: 'load' }): Promise<unknown>; evaluate<T>(fn: () => T): Promise<T>; pdf(o: object): Promise<Uint8Array> }
-interface Browser { newPage(): Promise<Tab>; close(): Promise<void> }
-const { chromium } = createRequire(import.meta.url)('playwright') as { chromium: { launch(): Promise<Browser> } }
-
-const args = process.argv.slice(2)
-const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
-const file = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')))
+const given = scriptArgs('render', import.meta.url, {
+  valued: ['--mode', '--title', '--source', '--version', '--source-ref', '--images', '--round', '--date', '--out', '--page', '--page-default',
+    '--presets', '--place', '--settings', '--folder', '--doc', '--revision'],
+})
+const opt = given.opt
+const file = given.rest[0]
 const mode = opt('--mode') ?? 'proof'
-const date = opt('--date') ?? new Date().toISOString().slice(0, 10)
+const date = opt('--date') ?? new Intl.DateTimeFormat('en-CA').format(new Date()) // today here, not in UTC
 const place = opt('--place')
 // A Google Doc downloaded as markdown: the file is named for the Doc, and the Doc is the source.
 const doc = opt('--doc')
@@ -76,13 +76,13 @@ if (doc !== undefined && (!docIs || opt('--source-ref'))) {
 const title = opt('--title') ?? (docIs && file ? basename(file).replace(/\.md$/i, '') : undefined)
 const sourceLabel = opt('--source') ?? (docIs ? title : undefined)
 const version = opt('--version') ?? (docIs ? `exported ${date}` : 'unversioned')
-/** With --place and no --round, a proof is the next round of its title, counted from the sent folder. */
+/** With --place and no --round, this is the next round of its title and mode, counted from the sent folder. */
 function roundFor(): number {
   if (opt('--round') !== undefined) return Number(opt('--round'))
-  if (!place || mode !== 'proof' || !title) return 1
+  if (!place || (mode !== 'proof' && mode !== 'copy') || !title) return 1
   try {
     const { sent } = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
-    return nextRound(title, 'proof', existsSync(sent) ? readdirSync(sent).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [])
+    return nextRound(title, mode, existsSync(sent) ? readdirSync(sent).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : [])
   } catch {
     return 1 // no settings to find the sent folder with: placing says so, below
   }
@@ -121,9 +121,15 @@ try {
   process.exit(2)
 }
 const PAGE = pageLayout(choice)
+let sourceRef: unknown
+try { sourceRef = JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') } catch { sourceRef = null }
+if (typeof sourceRef !== 'object' || sourceRef === null || typeof (sourceRef as { kind?: unknown }).kind !== 'string') {
+  console.error('freehand render: --source-ref takes JSON that says where the words came from, for example {"kind":"file","path":"notes.md"}')
+  process.exit(2)
+}
 const source = (docIs
   ? { label: sourceLabel, kind: 'google-doc', id: docIs, revision: opt('--revision') ?? version }
-  : { label: sourceLabel, ...JSON.parse(opt('--source-ref') ?? '{"kind":"file"}') }) as SourceRef
+  : { label: sourceLabel, ...sourceRef }) as SourceRef
 if (source.kind === 'file' && !('path' in source)) Object.assign(source, { path: file })
 mkdirSync(outDir, { recursive: true })
 
@@ -166,21 +172,24 @@ const donePage = m === 'proof'
      <p style="margin: 0.5in 0"><span class="box"></span><span class="done">${esc(DONE_PAGE.box)}</span></p>
      <div class="hint">${esc(DONE_PAGE.hint(sourceLabel))}</div></section>`
   : ''
-const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>${css}</style></head>
+// The page is words and pictures, and nothing else may load or run: no script, frame, font or
+// stylesheet from anywhere, whatever the markdown (a clipped web page, say) carries.
+const policy = "default-src 'none'; img-src file: data: https: http:; style-src 'unsafe-inline'"
+const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>${esc(title)}</title><style>${css}</style></head>
   <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
 const inch = (n: number): string => `${n}in`
 let browser: Browser
 try { browser = await chromium.launch() } catch (e) {
-  if (!/Executable doesn't exist/.test((e as Error).message)) throw e
-  console.error('Freehand prints with Chromium, and it isn\'t installed yet. Get it once:\n  cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium\n(in a clone of Freehand: npx playwright install chromium)')
+  if (!chromiumIsMissing(e)) throw e
+  console.error(CHROMIUM_MISSING)
   process.exit(1)
 }
 const work = mkdtempSync(join(tmpdir(), 'freehand-send-'))
 let bytes: Uint8Array
 let pages = 0
 try {
-  const tab = await browser.newPage()
+  const tab = await browser.newPage({ javaScriptEnabled: false })
   writeFileSync(join(work, 'page.html'), html) // from a file, so file:// images load
   await tab.goto(pathToFileURL(join(work, 'page.html')).href, { waitUntil: 'load' })
   const broken = await tab.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).length)
@@ -212,9 +221,17 @@ const record = buildRecord({
 writeFileSync(join(outDir, pdfName(title, m, round, date)), bytes)
 writeFileSync(join(outDir, `${name}.md`), snapshot(md, tags))
 writeFileSync(join(outDir, `${name}.json`), JSON.stringify(record, null, 2) + '\n')
-console.log(JSON.stringify(record))
 if (place) {
-  const folders = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
-  placeRendered(join(outDir, pdfName(title, m, round, date)), name, m, folders, opt('--folder') ?? null, (l) => console.error(l))
-  if (!opt('--out')) rmSync(outDir, { recursive: true, force: true })
+  // Placing can refuse (a record of this name already filed with other words, a folder that isn't
+  // there): that is said in a line, and the record is printed only for what was really sent.
+  try {
+    const folders = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
+    placeRendered(join(outDir, pdfName(title, m, round, date)), name, m, folders, opt('--folder') ?? null, (l) => console.error(l))
+  } catch (e) {
+    console.error(`freehand render: ${e instanceof Error ? e.message : String(e)}`)
+    process.exit(1)
+  } finally {
+    if (!opt('--out')) rmSync(outDir, { recursive: true, force: true })
+  }
 }
+console.log(JSON.stringify(record))

@@ -20,7 +20,7 @@ import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync,
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { GoogleAuth } from 'google-auth-library'
 import { stateJson } from '../../src/ink/pages.ts'
@@ -122,7 +122,7 @@ function usage(): string {
   return (/\/\*\*\n([\s\S]*?)\n \*\//.exec(source)?.[1] ?? '').replace(/^ \* ?/gm, '')
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (import.meta.main) {
   const argv = process.argv.slice(2)
   if (argv.includes('-h') || argv.includes('--help')) {
     console.log(usage())

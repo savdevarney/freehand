@@ -39,22 +39,17 @@
  * A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
  * skills/apply/read-marks.ts for those.
  */
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, statSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { readArgs, UsageError } from '../../src/args.ts'
+import { notesOf, runCommand } from '../../src/command.ts'
 import { readerFor } from '../../src/devices/index.ts'
 import { Problem, Store, scan, setStatus, status } from '../../src/ink/pages.ts'
 import { wantsJson } from '../../src/output.ts'
 import { wantedFile } from '../../src/watch.ts'
 import { DEFAULT_CONFIG, readConfig } from '../../cli/config.ts'
 import { expand } from '../../cli/place.ts'
-
-/** This file's own opening comment, as its usage. */
-function usage(): string {
-  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8')
-  return (/\/\*\*\n([\s\S]*?)\n \*\//.exec(source)?.[1] ?? '').replace(/^ \* ?/gm, '')
-}
 
 /** Every notebook in a folder and its subfolders, in order; a file named is itself. */
 export function notebooksIn(at: string, exclude: readonly string[] = []): string[] {
@@ -67,27 +62,18 @@ export function notebooksIn(at: string, exclude: readonly string[] = []): string
 }
 
 export function main(argv: string[], log: (line: string) => void = console.log, say: (line: string) => void = console.error): number {
-  if (!argv.length || argv.includes('-h') || argv.includes('--help')) { log(usage()); return 0 }
-  let args = argv
-  const option = (name: string): string | undefined => {
-    const at = args.indexOf(name)
-    if (at < 0 || at + 1 >= args.length) return undefined
-    const value = args[at + 1]
-    args = [...args.slice(0, at), ...args.slice(at + 2)]
-    return value
-  }
-  const flag = (name: string): boolean => { const had = args.includes(name); args = args.filter((a) => a !== name); return had }
-  const stateFlag = option('--state'), configFlag = option('--config')
-  const out = option('--out'), since = option('--since')
-  const template = !flag('--no-template')
-  const json = wantsJson(args)
-  flag('--json')
+  const given = readArgs(argv, { valued: ['--state', '--config', '--out', '--since'], flags: ['--no-template', '--json'] })
+  if (!argv.length || given.has('--help')) { log(notesOf(import.meta.url)); return 0 }
+  const stateFlag = given.opt('--state'), configFlag = given.opt('--config')
+  const out = given.opt('--out'), since = given.opt('--since')
+  const template = !given.has('--no-template')
+  const json = wantsJson(argv)
   // The config is only read when something has to come from it: the state folder, or the notebooks.
   const configFile = configFlag ? expand(configFlag) : DEFAULT_CONFIG
   let read: ReturnType<typeof readConfig> | null | undefined
   const config = (): ReturnType<typeof readConfig> | null => (read === undefined ? (read = configFlag || existsSync(configFile) ? readConfig(configFile) : null) : read)
   const store = new Store(stateFlag ? expand(stateFlag) : config()?.pages.state ?? join(homedir(), '.freehand', 'pages'))
-  const [command, ...rest] = args
+  const [command, ...rest] = given.rest
   if (command === 'scan') {
     const from = rest.length ? rest : config()?.notebooks ?? []
     if (!from.length) throw new Problem(`name a notebook or a folder to scan, or run \`freehand init\` to write ${DEFAULT_CONFIG} with your notebooks: in it`)
@@ -100,18 +86,11 @@ export function main(argv: string[], log: (line: string) => void = console.log, 
   } else if (command === 'status') {
     for (const line of status(store, rest[0])) log(line)
   } else if (command === 'set' && rest.length >= 3) {
-    for (const line of setStatus(store, rest[0], rest.slice(1, -1), rest.at(-1) as string)) log(line)
+    for (const line of setStatus(store, rest[0]!, rest.slice(1, -1), rest.at(-1)!)) log(line)
   } else {
-    say(usage())
-    return 1
+    throw new UsageError(command ? `pages has scan, status and set${command === 'set' ? ': set takes a notebook, its pages and a status' : `, not "${command}"`}` : 'say what to do: scan, status or set')
   }
   return 0
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  try { process.exit(main(process.argv.slice(2))) } catch (e) {
-    if (!(e instanceof Problem)) throw e
-    console.error(e.message)
-    process.exit(1)
-  }
-}
+if (import.meta.main) await runCommand('pages', () => main(process.argv.slice(2)), [Problem])

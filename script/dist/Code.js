@@ -131,11 +131,15 @@ var Freehand = (() => {
   function textWidthPt(page = pageLayout()) {
     return (page.width - page.margin.left - page.margin.right) * POINTS_PER_INCH;
   }
+  function fileTitle(title) {
+    const safe = title.replace(/[\\/\u0000-\u001f\u007f]+/g, "-").replace(/\s+/g, " ").replace(/^[.\s]+/, "").slice(0, 120).trim();
+    return safe || "Untitled";
+  }
   function recordName(title, mode, round, date) {
-    return `${title} (${mode} ${round}, ${date})`;
+    return `${fileTitle(title)} (${mode} ${round}, ${date})`;
   }
   function pdfName(title, mode, round, _date) {
-    return mode === "proof" ? `${title} - proof ${round}.pdf` : `${title}.pdf`;
+    return mode === "proof" ? `${fileTitle(title)} - proof ${round}.pdf` : `${fileTitle(title)}.pdf`;
   }
   var RECORD_NAME = /^(.*) \((proof|copy) (\d+), (\d{4}-\d{2}-\d{2})\)$/;
   function parseRecordName(base) {
@@ -147,7 +151,7 @@ var Freehand = (() => {
     let max = 0;
     for (const base of existing) {
       const p = parseRecordName(base);
-      if (p && p.title === title && p.mode === mode) max = Math.max(max, p.round);
+      if (p && fileTitle(p.title) === fileTitle(title) && p.mode === mode) max = Math.max(max, p.round);
     }
     return max + 1;
   }
