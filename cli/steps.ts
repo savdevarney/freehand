@@ -6,7 +6,7 @@
  *   marks  marks synced: `freehand marks` draws each marked page into a scratch folder, then `then:`
  *          runs with FREEHAND_MARKS set to it
  *   repos  a repo's commit moved on: `freehand paper --place` sends what's due straight into the
- *          device's folders (only for a paper.yml that says placed_by: local)
+ *          device's folders (unless the repo has the Send to paper workflow, which sends it)
  *
  * The scratch folders are deleted once `then:` finishes: the drawn pages are someone's handwriting.
  * Without `then:`, pages and marks are still recorded, to read later with the skills.
@@ -96,11 +96,12 @@ export class RepoSender {
     this.log = log
   }
   /**
-   * What `freehand paper` is run with for a repo. A repo's own renderer is the repo's code, and the
-   * watcher runs whatever commit is checked out, so it runs one only for the repos the config allows.
+   * What `freehand paper` is run with for a repo. A repo the workflow sends is left to it. A repo's
+   * own renderer is the repo's code, and the watcher runs whatever commit is checked out, so it
+   * runs one only for the repos the config allows.
    */
   argsFor(repo: string): string[] {
-    return [...this.placeArgs, ...(this.runRenderers.includes(repo) ? [] : ['--no-own-renderers'])]
+    return [...this.placeArgs, '--unless-workflow', ...(this.runRenderers.includes(repo) ? [] : ['--no-own-renderers'])]
   }
   /** One look at every repo; returns the ones it sent (or tried to). A stop ends it with Stopped, the repo it was sending not marked as sent. */
   async check(now = Date.now(), signal?: AbortSignal): Promise<string[]> {

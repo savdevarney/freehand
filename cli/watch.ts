@@ -9,7 +9,7 @@
  *   freehand watch [--config <file>] [--once | --install | --status]
  *        from a config (default ~/.freehand/config.yml; cli/config.ts says what goes in it): notebooks,
  *        marks and repos, each with its own step (cli/steps.ts). This is the way to start: with a
- *        repo's paper.yml saying placed_by: local, sending and reading back both run here.
+ *        repo listed under repos:, sending and reading back both run here.
  *   freehand watch <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>]
  *                  [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install]
  *        one command for any change, for wiring things yourself
@@ -128,7 +128,7 @@ export function fromConfig(file: string, log: (line: string) => void = (l) => co
         for (const [kind, w] of watchers) {
           try { await w.check(Date.now(), signal) } catch (e) { if (e instanceof Stopped) throw e; log(`watch ${kind}: ${(e as Error).message}`) }
         }
-        try { for (const r of (await repos?.check(Date.now(), signal)) ?? []) log(`watch: sent what was due in ${r}`) } catch (e) { if (e instanceof Stopped) throw e; log(`watch repos: ${(e as Error).message}`) }
+        try { for (const r of (await repos?.check(Date.now(), signal)) ?? []) log(`watch: ${r} is at a new commit, and what it had due is above`) } catch (e) { if (e instanceof Stopped) throw e; log(`watch repos: ${(e as Error).message}`) }
       } finally {
         stopBeating()
       }

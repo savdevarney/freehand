@@ -21,5 +21,5 @@ test('the caller gets the branch and time zone; the template is a valid, empty p
   assert.equal(wf.jobs.send.with['time-zone'], 'America/Los_Angeles')
   assert.equal(wf.permissions.actions, 'read')
   const p = readPaper(paperTemplate('site'))
-  assert.deepEqual([p.copies, p.proofs, p.edits, p.placedBy], [[], [], 'pull-request', 'workflow'])
+  assert.deepEqual([p.copies, p.proofs, p.edits, p.placedBy], [[], [], 'pull-request', null])
 })

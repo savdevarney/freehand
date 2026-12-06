@@ -36,12 +36,12 @@ A repo's `paper.yml` lists the files that go to your device. Make one beside `pl
 proofs:
   - plan.md
 edits: main
-placed_by: local
 ```
 
-- **`proofs`** is a queue. Each file in it goes out as one round, and is taken off the list once it's sent.
+- **`proofs`** is a list of rounds waiting to go out. Each file on it is sent once, as one round, and Freehand takes it off the list when that round has gone. To send another round later, you add the file again.
 - **`edits: main`** says the edits from your marks are committed straight to the repo. The other choice, `pull-request`, is for a repo on GitHub.
-- **`placed_by: local`** says this computer does the sending.
+
+Nothing here says who does the sending. Today that's you, with one command.
 
 Commit both files:
 
@@ -78,10 +78,12 @@ proof plan.md → proofs/paper-demo The plan - proof 1.pdf (2 pages, local-89836
 placed proofs/paper-demo The plan - proof 1.pdf
 ```
 
-The PDF is in your device's proofs folder. Two things changed in the repo, so that nothing is sent twice:
+The PDF is in your device's proofs folder. Freehand keeps its note of what it has sent in the repo itself, so two files changed:
 
-- `paper.yml` now says `proofs: []`. The round went out, so it left the queue.
-- `freehand/paper.json` is new. It records what was sent, and which round each title is on.
+- `paper.yml` now says `proofs: []`. Freehand took `plan.md` off the list, because that round has gone.
+- `freehand/paper.json` is new. It says what was sent, and which round each title is on.
+
+Because the note is in the repo, it travels with it: another checkout, or a workflow on GitHub, knows what has already gone. When you send from your computer, committing the two files is yours to do. (A workflow that sends commits them itself.)
 
 Commit them:
 

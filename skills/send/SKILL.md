@@ -67,14 +67,15 @@ follow:                  # a new proof round whenever the file has moved on (bel
   - docs/science/research-plan.md
 edits: pull-request      # how a proof's edits come back: pull-request (default) or main
 folder: study/my-repo    # optional: where this repo's copies land, under the e-ink device's documents folder
-placed_by: workflow      # who sends: workflow (default: CI and the freehand script) or local (freehand watch)
 ```
 
 A proof line can also give its title and its page: `- {file: docs/plans/launch.md, title: "launch plan", page: edit}`. A copy rule can give a page too: `- {glob: docs/quizzes/*.md, page: worksheet}`, and `page:` at the top is the repo's. Otherwise a repo's proof is called `<repo name> <the file's title>`.
 
 **Send to paper, on every push.** Copy `paper.example.yml` (beside this file) into the repo as `.github/workflows/send-to-paper.yml`. On each push it renders the copies that changed and the queued proofs with `render.ts`, leaves them as workflow artifacts, and the freehand script places them within a minute (`../../script/paper.ts`), with each record and snapshot in `sent/` as usual. It commits `freehand/paper.json` (what was sent, so a copy goes again only when its words, pictures or the renderer change) and takes sent proofs off the queue. The example's comments list its two settings.
 
-**Or from a laptop, with no CI.** With `placed_by: local`, `freehand send` in the repo sends what's due now (`freehand send --plan` lists it and sends nothing), and `freehand watch` (with the repo in its config) does the same whenever the checked-out commit moves on. Both run `freehand paper --place <drive>`. It renders on the computer and saves the PDFs straight into the device's folders as the sync app keeps them on disk, by the script's own rules (`../../src/place.ts`), with the records in `sent/`. It writes `freehand/paper.json` but leaves committing it to you. Each placer sends only a repo that names it, so the two never both send.
+**Who sends is chosen where the sender is set up, not in `paper.yml`.** The workflow sends a repo that has it. `freehand watch` sends the repos in its config, and leaves one that has the workflow to GitHub. `freehand send` typed in the repo always sends. An older `paper.yml` may say `placed_by`: delete the line (`local` is still read for now, and keeps the workflow off). Sending twice is harmless: a copy that hasn't changed, or a proof with the same words as the last, is left alone and the command says so.
+
+**Or from a laptop, with no CI.** `freehand send` in the repo sends what's due now (`freehand send --plan` lists it and sends nothing), and `freehand watch` (with the repo in its config) does the same whenever the checked-out commit moves on. Both run `freehand paper --place <drive>`. It renders on the computer and saves the PDFs straight into the device's folders as the sync app keeps them on disk, by the script's own rules (`../../src/place.ts`), with the records in `sent/`. It writes `freehand/paper.json` and takes sent proofs off `paper.yml`, and leaves committing both to you.
 
 **A repo whose pages look its own way** can name its own renderer per mode, and Freehand still writes the record and snapshot:
 

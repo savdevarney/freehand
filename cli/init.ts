@@ -30,6 +30,7 @@ import { notesOf, runCommand } from '../src/command.ts'
 import { chromiumReady, installChromium } from './chromium.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { expand, localFolders } from './place.ts'
+import { workflowFor } from '../skills/send/send-to-paper.ts'
 import { freehand } from './steps.ts'
 import { CommandFailed } from './watcher.ts'
 
@@ -62,7 +63,7 @@ export function configText(o: { drive: string; device: string; repos: string[] }
     '# freehand watch reads this (freehand init wrote it; cli/config.ts says what else can go in it).',
     `drive: ${short(o.drive)}`,
     `notebooks: [${DEVICES[o.device].notebooks}]   # new pages are recorded, and drawn for on.pages.then`,
-    `repos: [${o.repos.map(short).join(', ')}]   # a new commit sends what its paper.yml has due (placed_by: local)`,
+    `repos: [${o.repos.map(short).join(', ')}]   # a new commit sends what its paper.yml has due`,
     '# run_renderers: []   # repos whose paper.yml may run a renderer of its own from the watcher',
     'on:',
     '  pages:',
@@ -72,11 +73,17 @@ export function configText(o: { drive: string; device: string; repos: string[] }
   ].join('\n')
 }
 
-/** Whether a repo's paper.yml lets this computer send it. */
-export function placedLocally(repo: string): boolean {
+/**
+ * What to tell someone about a repo they listed, or null when the watcher will simply send it:
+ * a repo with nothing to send, or one the Send to paper workflow already sends.
+ */
+export function repoNote(repo: string): string | null {
   const file = join(repo, 'paper.yml')
-  if (!existsSync(file)) return false
-  return ((parse(readFileSync(file, 'utf8')) ?? {}) as { placed_by?: string }).placed_by === 'local'
+  if (!existsSync(file)) return 'it has no paper.yml yet, so there is nothing to send. https://freehand.sh/docs/reference/paper-yml/ says what goes in one.'
+  const workflow = workflowFor(repo)
+  const local = ((parse(readFileSync(file, 'utf8')) ?? {}) as { placed_by?: string }).placed_by === 'local'
+  if (workflow && !local) return `it has the Send to paper workflow (${workflow}), so GitHub sends it and the watcher leaves it alone. \`freehand send\` in it still sends from here.`
+  return null
 }
 
 const TEST_PAGE = `# Freehand is set up
@@ -153,7 +160,7 @@ async function main(): Promise<void> {
     writeFileSync(configFile, configText({ drive, device, repos }))
     readConfig(configFile) // throws, listing every problem
     console.log(`Wrote ${configFile}.`)
-    for (const r of repos.filter((r) => !placedLocally(r))) console.log(`  ${r}: add \`placed_by: local\` to its paper.yml, or it stays with Send to paper in CI.`)
+    for (const r of repos) { const note = repoNote(r); if (note) console.log(`  ${r}: ${note}`) }
 
     if (!given.has('--no-test-page')) {
       await getChromium(false)

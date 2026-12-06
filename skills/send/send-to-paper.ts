@@ -9,8 +9,9 @@
  * runs as the person, downloads it within a minute, places everything (script/paper.ts) and deletes the
  * artifact. Pull, not push: the workflow needs no Google account and no secrets.
  *
- * What was sent is committed back to the repo: freehand/paper.json (each copy's fingerprint, each
- * title's last round) and paper.yml without the proofs that went out.
+ * What was sent is written down in the repo: freehand/paper.json (each copy's fingerprint, each
+ * title's last round) and paper.yml without the proofs that went out. The workflow commits both; on
+ * a computer they are left for the person to commit.
  *
  *   node skills/send/send-to-paper.ts --plan                     what is due, and nothing sent; writes copies=, proofs=, live= to GITHUB_OUTPUT
  *   node skills/send/send-to-paper.ts --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
@@ -18,9 +19,19 @@
  *        on a computer, no CI: render and save straight into the device's folders on disk, where
  *        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
  *
- * Who places a repo's PDFs is paper.yml's placed_by: workflow (the default: CI renders, the freehand
- * script places) or local (`--place`, as `freehand paper --place` and `freehand watch` run it). Each
- * only sends a repo that names it, so a repo is never sent twice.
+ *   --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
+ *                        which sends it already. The watcher passes this; a person who types
+ *                        `freehand send` asked for it, and is not turned away.
+ *   --no-own-renderers   with --place: refuse a repo whose paper.yml names a renderer of its own
+ *
+ * Who sends a repo is decided where each sender is set up, not in paper.yml. The workflow sends a
+ * repo that has it (.github/workflows/, calling send-to-paper.yml). The watcher sends the repos its
+ * config lists, and leaves one that has the workflow to the workflow. `freehand send`, typed in the
+ * repo, always sends. Whoever sends second finds it done: what was sent is in the repo, and the
+ * placer leaves alone a copy or a proof that is the same as the last one (src/place.ts).
+ *
+ * An older paper.yml may say `placed_by: local`. It is still read for now, and tells the workflow
+ * to leave the repo to a computer; `placed_by: workflow` does nothing.
  *
  * Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
  * (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)
@@ -78,7 +89,8 @@ export interface Paper {
   page: string | null
   presets: OwnPresets
   edits: 'pull-request' | 'main'
-  placedBy: 'workflow' | 'local'
+  /** Read for older files only: `local` tells the workflow to stand down. Null when not written. */
+  placedBy: 'workflow' | 'local' | null
   drive: { root: FolderRef; proofs: FolderRef | null; copies: FolderRef | null; folders: FolderRef[] }
 }
 
@@ -117,7 +129,7 @@ export function readPaper(text: string): Paper {
     if (!words.includes(v as T)) { problems.push(`${name} should be ${words.join(' or ')}, not ${JSON.stringify(v)}`); return fallback }
     return v as T
   }
-  for (const key of Object.keys(raw)) if (!KEYS.includes(key as typeof KEYS[number])) problems.push(`there is no ${key}: key (the keys are ${KEYS.join(', ')})`)
+  for (const key of Object.keys(raw)) if (!KEYS.includes(key as typeof KEYS[number])) problems.push(`there is no ${key}: key (the keys are ${KEYS.filter((k) => k !== 'placed_by').join(', ')})`)
 
   const d = map(raw.drive, 'drive')
   const ref = (v: unknown, name: string): FolderRef | null => {
@@ -172,7 +184,7 @@ export function readPaper(text: string): Paper {
     page: str(raw.page, 'page'),
     presets,
     edits: oneOf(raw.edits, 'edits', ['pull-request', 'main'], 'pull-request'),
-    placedBy: oneOf(raw.placed_by, 'placed_by', ['workflow', 'local'], 'workflow'),
+    placedBy: raw.placed_by === undefined ? null : oneOf<'workflow' | 'local'>(raw.placed_by, 'placed_by', ['workflow', 'local'], 'workflow'),
     drive: {
       root, proofs: ref(d.proofs, 'drive.proofs'), copies: ref(d.copies, 'drive.copies'),
       folders: list(d.folders, 'drive.folders').flatMap((f, i) => { const r = ref(f, `drive.folders[${i}]`); return r?.path ? [r] : [] }),
@@ -357,7 +369,11 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
     // A repo's proofs start with its name, so the e-ink device's proofs folder sorts by where they came from.
     const title = p.title ?? `${repoName} ${titleOf(readFileSync(join(repo, path), 'utf8'), path)}`
     const round = next('proof', title)
-    due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index, ...(paper.renderers.proof ? {} : { ...pageFor(p.page), ...ownPresets }) })
+    const own = paper.renderers.proof
+    const page = own ? {} : pageFor(p.page)
+    // What this round is made from, so a placer can tell a round it has already had (src/place.ts).
+    const fp = fingerprint(join(repo, path), own ? own.files.map((f) => join(repo, f)) : renderer, own ? '' : stamp(page.page))
+    due.push({ mode: 'proof', path, title, round, place: placeFor('proof', null, pdfName(title, 'proof', round), paper.drive), proof: p.index, fingerprint: fp, ...(own ? {} : { ...page, ...ownPresets }) })
   }
   return { paper, manifest, due, repoName }
 }
@@ -514,18 +530,47 @@ export function record(repo: string, manifestPath: string, manifest: Manifest, s
 // ---------------------------------------------------------------------------------------------
 
 /**
- * What is due, in a line and a list. `placedBy` is who paper.yml says sends this repo, `here` is
- * whether that is this run, and `planning` is --plan: nothing is sent, so nothing says it was.
+ * What is due, in a line and a list. `leftTo` is why this run sends nothing although something is
+ * due (another sender has this repo), and `planning` is --plan: nothing is sent, so nothing says it was.
  */
-export function summary(p: Pick<Plan, 'due'>, o: { placedBy: string; here: boolean; planning: boolean }): string {
+export function summary(p: Pick<Plan, 'due'>, o: { planning: boolean; leftTo?: string | null }): string {
   const copies = p.due.filter((d) => d.mode === 'copy').length
   const proofs = p.due.length - copies
   const what = `${copies} cop${copies === 1 ? 'y' : 'ies'} and ${proofs} proof${proofs === 1 ? '' : 's'}`
   const list = p.due.map((d) => `- ${d.mode}: ${d.path} → ${d.place.path}`)
   if (!p.due.length) return 'Nothing is due: every copy is current, and no proof is waiting.'
-  const sender = o.placedBy === 'local' ? 'this computer sends it, with `freehand send`' : 'the Send to paper workflow sends it'
-  if (o.planning) return [`Due: ${what}.${o.here ? '' : ` paper.yml says placed_by: ${o.placedBy}, so ${sender}.`}`, ...list].join('\n')
-  return [o.here ? `Sending ${what} to paper.` : `Nothing sent from here: paper.yml says placed_by: ${o.placedBy}, so ${sender}. Due: ${what}.`, ...list].join('\n')
+  if (o.planning) return [`Due: ${what}.${o.leftTo ? ` Not sent from here: ${o.leftTo}` : ''}`, ...list].join('\n')
+  return [o.leftTo ? `Nothing sent from here: ${o.leftTo} Due: ${what}.` : `Sending ${what} to paper.`, ...list].join('\n')
+}
+
+/**
+ * The workflow file in this repo that calls Send to paper (its path from the repo's root), or null.
+ * A line that is commented out doesn't count.
+ */
+export function workflowFor(repo: string): string | null {
+  const dir = join(repo, '.github', 'workflows')
+  if (!existsSync(dir)) return null
+  for (const name of readdirSync(dir).sort()) {
+    if (!/\.ya?ml$/.test(name)) continue
+    if (/^\s*uses:\s*\S*\/send-to-paper\.yml(@\S+)?\s*(#.*)?$/m.test(readFileSync(join(dir, name), 'utf8'))) return `.github/workflows/${name}`
+  }
+  return null
+}
+
+/**
+ * Why this run should send nothing, or null when it should send. `here` is a computer (--place);
+ * `unlessWorkflow` is the watcher asking, which leaves a repo to the workflow that has it.
+ */
+export function leftTo(paper: Pick<Paper, 'placedBy'>, o: { here: boolean; unlessWorkflow: boolean; workflow: string | null }): string | null {
+  if (!o.here) {
+    return paper.placedBy === 'local'
+      ? 'paper.yml says placed_by: local, which leaves this repo to a computer. placed_by is going away: remove this workflow to keep sending from a computer, or remove the line to send from GitHub.'
+      : null
+  }
+  if (o.unlessWorkflow && o.workflow && paper.placedBy !== 'local') {
+    return `this repo has the Send to paper workflow (${o.workflow}), so GitHub sends it on every push. \`freehand send\` in the repo still sends from this computer.`
+  }
+  return null
 }
 
 /** The person's date, for the footer and the record: PAPER_TIME_ZONE, else UTC. */
@@ -540,7 +585,7 @@ function slugFor(repo: string): string {
 }
 
 function main(argv: readonly string[]): void {
-  const given = readArgs(argv, { valued: ['--place', '--settings', '--out', '--prefix'], flags: ['--plan', '--setup', '--no-own-renderers'] })
+  const given = readArgs(argv, { valued: ['--place', '--settings', '--out', '--prefix'], flags: ['--plan', '--setup', '--no-own-renderers', '--unless-workflow'] })
   if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
   if (given.rest.length) throw new UsageError(`paper sends what this repo's paper.yml has due, and takes no file ("${given.rest[0]}")`)
   const opt = given.opt
@@ -561,10 +606,9 @@ function main(argv: readonly string[]): void {
   // On a computer the person's settings are at hand, so their usual page and their own presets apply.
   const mine = drive ? readMine(opt('--settings') ? expand(opt('--settings')!) : settingsFile(expand(drive))) : {}
   const p = plan(repo, manifest, repoSlug.split('/').pop()!, undefined, mine)
-  // paper.yml says who places this repo's PDFs; anyone else only lists what it would send.
-  const placer = drive ? 'local' : 'workflow'
-  const why = p.paper.placedBy !== placer ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
-  const text = summary(p, { placedBy: p.paper.placedBy, here: !why, planning: given.has('--plan') })
+  // Each sender is chosen where it is set up; this only keeps two of them off the same repo.
+  const why = leftTo(p.paper, { here: !!drive, unlessWorkflow: given.has('--unless-workflow'), workflow: workflowFor(repo) })
+  const text = summary(p, { planning: given.has('--plan'), leftTo: why })
   console.log(text)
   const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
   if (given.has('--setup')) {
@@ -620,15 +664,28 @@ function readMine(file: string): Mine {
  * after downloading them (cli/place.ts), and record what was sent. Nothing leaves the computer
  * except through the sync app. The record is left uncommitted, for the person to commit.
  */
-function placeHere(p: Plan, o: { repo: string; repoSlug: string; commit: string; manifestPath: string; drive: string; settings?: string }): void {
+export function placeHere(p: Plan, o: { repo: string; repoSlug: string; commit: string; manifestPath: string; drive: string; settings?: string; renderer?: Renderer; log?: (s: string) => void }): void {
+  const log = o.log ?? console.log
   const folders = localFolders(o.drive, o.settings ? expand(o.settings) : undefined)
   const out = mkdtempSync(join(tmpdir(), 'freehand-paper-'))
   try {
     setupRenderers(p, o.repo)
     const date = localDate(process.env.PAPER_TIME_ZONE || folders.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone)
-    const r = render(p, { repo: o.repo, out, prefix: `local-${o.commit.slice(0, 7)}`, repoSlug: o.repoSlug, commit: o.commit, date })
-    placeBatches(out, folders)
-    record(o.repo, o.manifestPath, p.manifest, r.sent)
+    const r = render(p, { repo: o.repo, out, prefix: `local-${o.commit.slice(0, 7)}`, repoSlug: o.repoSlug, commit: o.commit, date, log, ...(o.renderer ? { renderer: o.renderer } : {}) })
+    // What the placer found it had already had is not a round, so its number goes back. A copy is
+    // then noted as current. A proof's line stays in paper.yml, where a pull (if another sender
+    // sent it) or the person takes it off.
+    const same = new Set(placeBatches(out, folders, log).filter((x) => x.placed.unchanged).map((x) => x.path))
+    const repeated = r.sent.filter((d) => same.has(d.place.path))
+    for (const d of repeated) {
+      const key = `${d.mode}:${d.title}`
+      if (d.round > 1) p.manifest.rounds[key] = d.round - 1
+      else delete p.manifest.rounds[key]
+      if (d.mode === 'copy') p.manifest.copies[d.path] = { ...p.manifest.copies[d.path]!, round: Math.max(d.round - 1, 1) }
+      else log(`${d.path} is still under proofs: in paper.yml. Take the line off, or pull if another computer or GitHub sent it.`)
+    }
+    record(o.repo, o.manifestPath, p.manifest, r.sent.filter((d) => !(d.mode === 'proof' && repeated.includes(d))))
+    if (repeated.length) log(`${r.sent.length - repeated.length} sent. ${repeated.length} already on the device, and left as ${repeated.length === 1 ? 'it was' : 'they were'}.`)
     if (r.failed.length) {
       console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
       process.exitCode = 1

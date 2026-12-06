@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { configText, findDrives, folderSettings, placedLocally } from './init.ts'
+import { configText, findDrives, folderSettings, repoNote } from './init.ts'
 import { readConfig } from './config.ts'
 
 test('init finds Google Drive for desktop drives', () => {
@@ -29,13 +29,16 @@ test('the config init writes is one watch can read; the settings need no Drive I
   assert.equal(parse(configText({ drive, device: 'supernote', repos: [] })).repos.length, 0)
 })
 
-test('a repo is sent from here only if its paper.yml says placed_by: local', () => {
+test('init says which listed repos the watcher will not send, and why', () => {
   const repo = mkdtempSync(join(tmpdir(), 'freehand-repo-'))
-  assert.equal(placedLocally(repo), false)
+  assert.match(repoNote(repo) ?? '', /no paper\.yml yet/)
   writeFileSync(join(repo, 'paper.yml'), 'copies: []\n')
-  assert.equal(placedLocally(repo), false)
+  assert.equal(repoNote(repo), null, 'a paper.yml and no workflow: the watcher sends it')
+  mkdirSync(join(repo, '.github/workflows'), { recursive: true })
+  writeFileSync(join(repo, '.github/workflows/send-to-paper.yml'), 'jobs:\n  send:\n    uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@v0.7.0\n')
+  assert.match(repoNote(repo) ?? '', /GitHub sends it and the watcher leaves it alone/)
   writeFileSync(join(repo, 'paper.yml'), 'placed_by: local\ncopies: []\n')
-  assert.equal(placedLocally(repo), true)
+  assert.equal(repoNote(repo), null, 'an older paper.yml that keeps the workflow off')
 })
 
 test('init makes the folders placing needs, which a new device may not have yet', () => {

@@ -93,9 +93,10 @@ on:
   pages: {state: ~/notes/freehand/pages, then: claude -p "read my new pages in $FREEHAND_PAGES"}
 ```
 
-A repo is sent from the laptop only if its `paper.yml` says `placed_by: local`. Then the PDFs go
-straight into the device's folders on disk, by the same rules the script uses in Drive
-(`src/place.ts`), and Send to paper in CI steps aside. `freehand watch --status` shows what a config
+A repo under `repos:` is sent from the laptop on each new commit, unless it has the Send to paper
+workflow, which then sends it. The PDFs go straight into the device's folders on disk, by the same
+rules the script uses in Drive (`src/place.ts`). One of those rules is that sending the same thing
+twice changes nothing, so two senders on one repo can't double up. `freehand watch --status` shows what a config
 watches and what it has handled; `--once` checks once; `--install` checks every minute in the background.
 
 **Stopping.** Ctrl-C or SIGTERM stops the whole watcher, not just the pause between checks. A check

@@ -103,9 +103,9 @@ test('an already-aborted signal never starts the command', async () => {
   await assert.rejects(new CommandAction('exit 0').run([], stop.signal), Stopped)
 })
 
-test("the watcher runs a repo's own renderer only for the repos its config allows", () => {
+test("the watcher leaves a repo to its workflow, and runs a repo's own renderer only where the config allows", () => {
   const store = new KeyedStateStore<RepoState>(join(mkdtempSync(join(tmpdir(), 'freehand-state-')), 'watch.json'), 'repos', {})
   const sender = new RepoSender(['/a', '/b'], '/drive', '/drive/settings.json', store, undefined, () => {}, ['/b'])
-  assert.deepEqual(sender.argsFor('/a'), ['--place', '/drive', '--settings', '/drive/settings.json', '--no-own-renderers'])
-  assert.deepEqual(sender.argsFor('/b'), ['--place', '/drive', '--settings', '/drive/settings.json'])
+  assert.deepEqual(sender.argsFor('/a'), ['--place', '/drive', '--settings', '/drive/settings.json', '--unless-workflow', '--no-own-renderers'])
+  assert.deepEqual(sender.argsFor('/b'), ['--place', '/drive', '--settings', '/drive/settings.json', '--unless-workflow'])
 })

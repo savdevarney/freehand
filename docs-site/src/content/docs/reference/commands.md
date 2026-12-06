@@ -171,8 +171,9 @@ The workflow uploads each folder as an artifact named paper-<commit>-<n>; the fr
 runs as the person, downloads it within a minute, places everything (script/paper.ts) and deletes the
 artifact. Pull, not push: the workflow needs no Google account and no secrets.
 
-What was sent is committed back to the repo: freehand/paper.json (each copy's fingerprint, each
-title's last round) and paper.yml without the proofs that went out.
+What was sent is written down in the repo: freehand/paper.json (each copy's fingerprint, each
+title's last round) and paper.yml without the proofs that went out. The workflow commits both; on
+a computer they are left for the person to commit.
 
   freehand paper --plan                     what is due, and nothing sent; writes copies=, proofs=, live= to GITHUB_OUTPUT
   freehand paper --out <dir> --prefix <p>   render into <dir>/1, <dir>/2, ... and record it
@@ -180,9 +181,19 @@ title's last round) and paper.yml without the proofs that went out.
        on a computer, no CI: render and save straight into the device's folders on disk, where
        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
 
-Who places a repo's PDFs is paper.yml's placed_by: workflow (the default: CI renders, the freehand
-script places) or local (`--place`, as `freehand paper --place` and `freehand watch` run it). Each
-only sends a repo that names it, so a repo is never sent twice.
+  --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
+                       which sends it already. The watcher passes this; a person who types
+                       `freehand send` asked for it, and is not turned away.
+  --no-own-renderers   with --place: refuse a repo whose paper.yml names a renderer of its own
+
+Who sends a repo is decided where each sender is set up, not in paper.yml. The workflow sends a
+repo that has it (.github/workflows/, calling send-to-paper.yml). The watcher sends the repos its
+config lists, and leaves one that has the workflow to the workflow. `freehand send`, typed in the
+repo, always sends. Whoever sends second finds it done: what was sent is in the repo, and the
+placer leaves alone a copy or a proof that is the same as the last one (src/place.ts).
+
+An older paper.yml may say `placed_by: local`. It is still read for now, and tells the workflow
+to leave the repo to a computer; `placed_by: workflow` does nothing.
 
 Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
 (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)
@@ -325,7 +336,7 @@ Nothing goes through GitHub, and no token is needed. The rules are the freehand 
   freehand watch [--config <file>] [--once | --install | --status]
        from a config (default ~/.freehand/config.yml; cli/config.ts says what goes in it): notebooks,
        marks and repos, each with its own step (cli/steps.ts). This is the way to start: with a
-       repo's paper.yml saying placed_by: local, sending and reading back both run here.
+       repo listed under repos:, sending and reading back both run here.
   freehand watch <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>]
                  [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install]
        one command for any change, for wiring things yourself

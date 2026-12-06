@@ -43,7 +43,7 @@ The script is yours: it's in your account, you can read every line of it at scri
 
 ## GitHub, if you use Send to paper
 
-When a repo is sent by GitHub Actions (`placed_by: workflow`), the PDFs are made on a GitHub runner and left as **workflow artifacts** for the script to pick up. The script deletes each one once it's placed, usually within a minute, and GitHub deletes any that are left after 14 days. Until then, anyone who can see that repo's Actions runs can download them. For a private repo, that is the people with access to it. For a public repo, that is anyone signed in to GitHub, which is rarely a surprise, since the files they're printed from are public too.
+When a repo is sent by GitHub Actions, the PDFs are made on a GitHub runner and left as **workflow artifacts** for the script to pick up. The script deletes each one once it's placed, usually within a minute, and GitHub deletes any that are left after 14 days. Until then, anyone who can see that repo's Actions runs can download them. For a private repo, that is the people with access to it. For a public repo, that is anyone signed in to GitHub, which is rarely a surprise, since the files they're printed from are public too.
 
 A workflow that reads notebook pages in the cloud sends pictures of those pages to Anthropic with the API key you gave it, the same as an agent on your computer would.
 

@@ -35,7 +35,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Repos whose `paper.yml` says `placed_by: local`. A new commit sends whatever its `paper.yml` has due, straight into the device's folders on disk. Needs `drive`."
+      "description": "Repos this computer sends. A new commit sends whatever its `paper.yml` has due, straight into the device's folders on disk. A repo that has the Send to paper workflow is left to GitHub. Needs `drive`."
     },
     "run_renderers": {
       "type": "array",
