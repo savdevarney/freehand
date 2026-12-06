@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. Today it's built for a Supernote, sends a Google Doc, a markdown file or a web article, and is used every day with Claude.
+Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: you read, think and edit by hand on an e-ink device, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. Today it's built for a Supernote, and sends a Google Doc, a markdown file or a web article.
 
 - **Send anything to your e-ink device** as a PDF made for a pen: a Google Doc, a markdown file, a web article. A **proof** is a round of edits (your marks go back into the source); a **reading copy** stays on the e-ink device (your marks become notes).
 - **Your pages come back** to your AI as soon as you sync: new notebook pages, and the marks on proofs and copies.
@@ -20,7 +20,7 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
   <sub>Ask Agent on a Supernote: lasso a drawing, ask "what should I name him?", and Claude answers beside the page.</sub>
 </p>
 
-**Right now it's a Supernote, Google and Claude loop.** That's what it's built with and used on every day: a Supernote syncing through Google Drive, a Google Doc, a markdown file or a web article as the source, and Claude, as the agent that runs the skills and the one Ask Agent talks to. It's the only setup tested. Sending PDFs should work for any e-ink device that syncs a folder, and the skills should work with any agent that reads [Agent Skills](https://agentskills.io), but nobody has tried those yet; reading pages and marks back, and Ask Agent, are Supernote-only. Other devices, sync apps, agents and notes systems are where Freehand grows next: [request the one you use](https://github.com/savdevarney/freehand/issues/new?template=request.yml), and [docs/extending.md](docs/extending.md) shows where each one plugs in.
+**Right now it's built for a Supernote that syncs through Google Drive,** with a Google Doc, a markdown file or a web article as the source. That's the setup it's used on every day. The skills are plain files in the [Agent Skills](https://agentskills.io) format, so any AI agent that can run commands and read pictures can follow them ([use your own AI agent](https://freehand.sh/docs/how-to/use-your-own-ai-agent/)); Ask Agent talks to Claude. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back, and Ask Agent, are Supernote-only. Other devices, sync apps and notes systems are where Freehand grows next: [request the one you use](https://github.com/savdevarney/freehand/issues/new?template=request.yml), and [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
 
