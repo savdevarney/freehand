@@ -278,3 +278,16 @@ test('what a reader warns about is logged with the file\'s name', () => {
   scan(t.store, reader, [t.write('New.note', { warn: 'newer than this knows', pages: [{ id: 'A', ink: 'aaaa' }] })], t.out, undefined, (l) => t.lines.push(l))
   assert.equal(t.lines[0], 'New.note: newer than this knows')
 })
+
+test('a notebook that cannot be read is said and left alone; the others are still scanned', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'freehand-notes-'))
+  const store = new Store(mkdtempSync(join(tmpdir(), 'freehand-state-')))
+  writeFileSync(join(dir, 'A.note'), JSON.stringify([{ ink: 'x' }]))
+  writeFileSync(join(dir, 'Broken.note'), '') // a sync app's placeholder: not a notebook yet
+  writeFileSync(join(dir, 'C.note'), JSON.stringify([{ ink: 'y' }, { ink: 'z' }]))
+  const said: string[] = []
+  const report = scan(store, reader, ['A.note', 'Broken.note', 'C.note'].map((f) => join(dir, f)), mkdtempSync(join(tmpdir(), 'freehand-out-')), undefined, (l) => said.push(l))
+  assert.deepEqual(report.map((r) => [r.notebook, r.pages, r.waiting.length, Boolean(r.problem)]), [['a', 1, 1, false], ['broken', 0, 0, true], ['c', 2, 2, false]])
+  assert.ok(said.some((l) => /^Broken\.note: could not be read \(.+\)\. Nothing about it was recorded\.$/.test(l)), said.join('\n'))
+  assert.ok(!store.load('broken'))
+})

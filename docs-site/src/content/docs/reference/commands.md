@@ -111,7 +111,7 @@ Doc's PDF comes from Google's own export instead (script/main.ts); both follow s
 they're named, labelled, laid out and recorded alike.
 
 Writes three files to --out with the record's base name, and prints the record as one line:
-  <pdf>          a proof: "<title> (proof <n>, <date>).pdf"; a copy: "<title>.pdf"
+  <pdf>          a proof: "<title> - proof <n>.pdf"; a copy: "<title>.pdf"
   <name>.json    the record (src/core.ts, SentRecord)
   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
 Same input and date, same PDF bytes. Exits 1 if an image didn't load.
@@ -367,16 +367,21 @@ Its own notes, as `freehand init --help` prints them:
 
 ```text
 freehand init: the start-local setup, in three questions. It writes ~/.freehand/config.yml for
-`freehand watch`, checks it, and sends a test page to the device.
+`freehand watch`, checks it, gets the browser Freehand prints with, and sends a test page to the
+device.
 
   freehand init [--drive <path>] [--device supernote] [--repo <path>]... [--config <file>]
                 [--force] [--no-test-page]
+  freehand init --chromium
 
-  --drive   where the synced drive is on disk. Default: Google Drive for desktop's, found in
-            ~/Library/CloudStorage (asked if there are several)
-  --device  which e-ink device: its folders inside the drive (only supernote, for now)
-  --repo    a repo whose paper.yml should be sent from this computer; repeat for more
-  --force   write over an existing config
+  --drive     where the synced drive is on disk. Default: Google Drive for desktop's, found in
+              ~/Library/CloudStorage. With several, the one the device syncs to; asked if that
+              doesn't settle it
+  --device    which e-ink device: its folders inside the drive (only supernote, for now)
+  --repo      a repo whose paper.yml should be sent from this computer; repeat for more
+  --force     write over an existing config
+  --chromium  only get Chromium, the browser Freehand prints PDFs with (about 100 MB, once, kept
+              in Playwright's own cache). init gets it before the test page when it isn't there
 
 Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
 GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
@@ -433,6 +438,10 @@ Its own notes, as `freehand check-settings --help` prints them:
 ```text
 Checks a freehand settings.json before it goes into Drive, so a typo is caught here and not as a
 script error a minute later.
+
+A folder is named by its path from the top of the drive ("folder"), by its Drive ID ("folderId"),
+or both. On a computer the path is what's used, so the file `freehand init` writes has paths
+only. The freehand script needs the IDs: it says so itself when one is missing.
 
   freehand check-settings <settings.json>    prints "ok" or one line per problem, exits 1 on problems
 ```

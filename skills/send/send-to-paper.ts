@@ -31,9 +31,10 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parse, parseDocument } from 'yaml'
-import { buildRecord, pdfName, readPage, snapshot, type Mode, type OwnPresets, type SentRecord } from '../../src/core.ts'
+import { readArgs, UsageError } from '../../src/args.ts'
+import { notesOf, runCommand } from '../../src/command.ts'
+import { buildRecord, parseRecordName, pdfName, readPage, snapshot, type Mode, type OwnPresets, type SentRecord } from '../../src/core.ts'
 import { runnable, source } from '../../src/where.ts'
 import { expand, localFolders, placeBatches, settingsFile } from '../../cli/place.ts'
 import { slugOf } from '../setup/add-repo.ts'
@@ -77,53 +78,107 @@ export interface Paper {
   page: string | null
   presets: OwnPresets
   edits: 'pull-request' | 'main'
-  placedBy: string
+  placedBy: 'workflow' | 'local'
   drive: { root: FolderRef; proofs: FolderRef | null; copies: FolderRef | null; folders: FolderRef[] }
 }
 
 const trimPath = (p: unknown): string => String(p ?? '').split('/').map((s) => s.trim()).filter(Boolean).join('/')
-const ref = (r: { path?: string; id?: string } | undefined): FolderRef | null => (r ? { path: trimPath(r.path), id: r.id ?? '' } : null)
 
-interface RawPaper {
-  copies?: (string | { glob: string; folder?: string; page?: string })[]
-  proofs?: (string | { file: string; title?: string; page?: string })[]
-  folder?: string
-  page?: string
-  presets?: Record<string, string>
-  edits?: string
-  placed_by?: string
-  drive?: { root?: FolderRef; proofs?: FolderRef; copies?: FolderRef; folders?: FolderRef[] }
-  renderers?: Partial<Record<Mode, { run?: string; setup?: string; files?: string[] }>>
-}
+const KEYS = ['copies', 'proofs', 'folder', 'page', 'presets', 'edits', 'placed_by', 'renderers', 'drive', 'follow'] as const
+const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
+/**
+ * Reads and checks a paper.yml. People write this file by hand, so nothing in it is taken on
+ * trust: a key or a value that isn't one Freehand knows stops the send with every problem listed,
+ * instead of sending something other than what was meant (or nothing, quietly).
+ */
 export function readPaper(text: string): Paper {
-  const raw = (parse(text) ?? {}) as RawPaper
-  const d = raw.drive ?? {}
-  const root = ref(d.root) ?? { path: 'Supernote/Document', id: '' }
+  let raw: unknown
+  try { raw = parse(text) ?? {} } catch (e) { throw new Error(`paper.yml isn't valid YAML: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`) }
+  if (!isMap(raw)) throw new Error('paper.yml should be a set of keys (copies:, proofs:, ...)')
+  const problems: string[] = []
+  const str = (v: unknown, name: string): string | null => {
+    if (v === undefined || v === null) return null
+    if (typeof v !== 'string') { problems.push(`${name} should be text`); return null }
+    return v
+  }
+  const list = (v: unknown, name: string): unknown[] => {
+    if (v === undefined || v === null) return []
+    if (!Array.isArray(v)) { problems.push(`${name} should be a list`); return [] }
+    return v
+  }
+  const map = (v: unknown, name: string): Record<string, unknown> => {
+    if (v === undefined || v === null) return {}
+    if (!isMap(v)) { problems.push(`${name} should be a set of keys`); return {} }
+    return v
+  }
+  const oneOf = <T extends string>(v: unknown, name: string, words: readonly T[], fallback: T): T => {
+    if (v === undefined || v === null) return fallback
+    if (!words.includes(v as T)) { problems.push(`${name} should be ${words.join(' or ')}, not ${JSON.stringify(v)}`); return fallback }
+    return v as T
+  }
+  for (const key of Object.keys(raw)) if (!KEYS.includes(key as typeof KEYS[number])) problems.push(`there is no ${key}: key (the keys are ${KEYS.join(', ')})`)
+
+  const d = map(raw.drive, 'drive')
+  const ref = (v: unknown, name: string): FolderRef | null => {
+    if (v === undefined || v === null) return null
+    if (!isMap(v)) { problems.push(`${name} should be {path, id}`); return null }
+    return { path: trimPath(str(v.path, `${name}.path`)), id: str(v.id, `${name}.id`) ?? '' }
+  }
+  const root = ref(d.root, 'drive.root') ?? { path: 'Supernote/Document', id: '' }
   // A folder may be written from My Drive ("Supernote/Document/study") or under the documents folder ("study").
-  const underRoot = (f: string | undefined): string | null => {
+  const underRoot = (f: string | null): string | null => {
     const p = trimPath(f)
     if (!p) return null
     return p.startsWith(root.path + '/') ? p.slice(root.path.length + 1) : p
   }
   const renderers: Paper['renderers'] = {}
+  const ownRenderers = map(raw.renderers, 'renderers')
+  for (const key of Object.keys(ownRenderers)) if (key !== 'copy' && key !== 'proof') problems.push(`renderers.${key}: a renderer is for copy or proof`)
   for (const mode of ['copy', 'proof'] as const) {
-    const r = raw.renderers?.[mode]
-    if (!r) continue
-    if (!r.run) throw new Error(`paper.yml: renderers.${mode} needs run:`)
-    renderers[mode] = { run: r.run, setup: r.setup ?? null, files: (r.files ?? []).map(trimPath) }
+    if (ownRenderers[mode] === undefined || ownRenderers[mode] === null) continue
+    const r = map(ownRenderers[mode], `renderers.${mode}`)
+    const run = str(r.run, `renderers.${mode}.run`)
+    if (!run) { problems.push(`renderers.${mode} needs run:`); continue }
+    renderers[mode] = { run, setup: str(r.setup, `renderers.${mode}.setup`), files: list(r.files, `renderers.${mode}.files`).map((f, i) => trimPath(str(f, `renderers.${mode}.files[${i}]`))) }
   }
-  return {
-    renderers,
-    copies: (raw.copies ?? []).map((c) => (typeof c === 'string' ? { glob: c, folder: null, page: null } : { glob: c.glob, folder: underRoot(c.folder), page: c.page ?? null })),
-    proofs: (raw.proofs ?? []).map((p, index) => (typeof p === 'string' ? { index, file: p, title: null, page: null } : { index, file: p.file, title: p.title ?? null, page: p.page ?? null })),
-    folder: underRoot(raw.folder),
-    page: raw.page ?? null,
-    presets: raw.presets ?? {},
-    edits: raw.edits === 'main' ? 'main' : 'pull-request',
-    placedBy: raw.placed_by ?? 'workflow',
-    drive: { root, proofs: ref(d.proofs), copies: ref(d.copies), folders: (d.folders ?? []).map((f) => ref(f)!).filter((f) => f.path) },
+  const copies: CopyRule[] = list(raw.copies, 'copies').flatMap((c, i): CopyRule[] => {
+    const name = `copies[${i}]`
+    const rule = typeof c === 'string' ? { glob: c, folder: null, page: null }
+      : isMap(c) ? { glob: str(c.glob, `${name}.glob`) ?? '', folder: underRoot(str(c.folder, `${name}.folder`)), page: str(c.page, `${name}.page`) }
+        : null
+    if (!rule) { problems.push(`${name} should be a glob ("docs/**/*.md") or {glob, folder, page}`); return [] }
+    if (!rule.glob) { problems.push(`${name} needs a glob`); return [] }
+    try { globRegex(rule.glob) } catch (e) { problems.push(`${name}: ${e instanceof Error ? e.message : String(e)}`); return [] }
+    return [rule]
+  })
+  const proofs: ProofLine[] = list(raw.proofs, 'proofs').flatMap((p, index): ProofLine[] => {
+    const name = `proofs[${index}]`
+    const line = typeof p === 'string' ? { index, file: p, title: null, page: null }
+      : isMap(p) ? { index, file: str(p.file, `${name}.file`) ?? '', title: str(p.title, `${name}.title`), page: str(p.page, `${name}.page`) }
+        : null
+    if (!line) { problems.push(`${name} should be a file ("docs/plan.md") or {file, title, page}`); return [] }
+    if (!line.file) { problems.push(`${name} needs a file`); return [] }
+    return [line]
+  })
+  const presets: OwnPresets = Object.fromEntries(Object.entries(map(raw.presets, 'presets')).flatMap(([name, words]) => {
+    const w = str(words, `presets.${name}`)
+    return w ? [[name, w]] : []
+  }))
+  const paper: Paper = {
+    renderers, copies, proofs,
+    folder: underRoot(str(raw.folder, 'folder')),
+    page: str(raw.page, 'page'),
+    presets,
+    edits: oneOf(raw.edits, 'edits', ['pull-request', 'main'], 'pull-request'),
+    placedBy: oneOf(raw.placed_by, 'placed_by', ['workflow', 'local'], 'workflow'),
+    drive: {
+      root, proofs: ref(d.proofs, 'drive.proofs'), copies: ref(d.copies, 'drive.copies'),
+      folders: list(d.folders, 'drive.folders').flatMap((f, i) => { const r = ref(f, `drive.folders[${i}]`); return r?.path ? [r] : [] }),
+    },
   }
+  if (problems.length) throw new Error(`paper.yml:\n${problems.map((p) => `  - ${p}`).join('\n')}`)
+  return paper
 }
 
 /** Take sent proofs off the queue, keeping the file's comments and layout. Highest index first. */
@@ -142,11 +197,16 @@ export function dequeue(text: string, indexes: number[]): string {
 export function globRegex(glob: string): RegExp {
   let re = ''
   for (let i = 0; i < glob.length; i++) {
-    const c = glob[i]
+    const c = glob[i]!
     if (c === '*' && glob[i + 1] === '*') { re += '.*'; i++; if (glob[i + 1] === '/') i++ }
     else if (c === '*') re += '[^/]*'
     else if (c === '?') re += '[^/]'
-    else if (c === '[') { const j = glob.indexOf(']', i); re += glob.slice(i, j + 1); i = j }
+    else if (c === '[') {
+      const j = glob.indexOf(']', i)
+      if (j < 0) throw new Error(`the glob "${glob}" has a [ with no ] to close it`)
+      re += glob.slice(i, j + 1)
+      i = j
+    }
     else re += c.replace(/[.+^${}()|\\]/g, '\\$&')
   }
   return new RegExp(`^${re}$`)
@@ -467,9 +527,11 @@ function slugFor(repo: string): string {
   try { return slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) } catch { return basename(repo) }
 }
 
-function main(): void {
-  const args = process.argv.slice(2)
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
+function main(argv: readonly string[]): void {
+  const given = readArgs(argv, { valued: ['--place', '--settings', '--out', '--prefix'], flags: ['--plan', '--setup', '--no-own-renderers'] })
+  if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
+  if (given.rest.length) throw new UsageError(`paper sends what this repo's paper.yml has due, and takes no file ("${given.rest[0]}")`)
+  const opt = given.opt
   const repo = process.cwd()
   const repoSlug = slugFor(repo)
   const manifestPath = process.env.PAPER_MANIFEST || 'freehand/paper.json'
@@ -477,26 +539,38 @@ function main(): void {
     ? { ...emptyManifest(), ...JSON.parse(readFileSync(join(repo, manifestPath), 'utf8')) as Partial<Manifest> }
     : emptyManifest()
   const drive = opt('--place')
+  // Rounds are counted in the sent folder too, so a lost freehand/paper.json never starts a title over at round 1.
+  if (drive) {
+    for (const name of sentNames(expand(drive), opt('--settings'))) {
+      const sent = parseRecordName(name)
+      if (sent) manifest.rounds[`${sent.mode}:${sent.title}`] = Math.max(manifest.rounds[`${sent.mode}:${sent.title}`] ?? 0, sent.round)
+    }
+  }
   // On a computer the person's settings are at hand, so their usual page and their own presets apply.
   const mine = drive ? readMine(opt('--settings') ? expand(opt('--settings')!) : settingsFile(expand(drive))) : {}
   const p = plan(repo, manifest, repoSlug.split('/').pop()!, undefined, mine)
   // paper.yml says who places this repo's PDFs; anyone else only lists what it would send.
   const placer = drive ? 'local' : 'workflow'
   const why = p.paper.placedBy !== placer ? `paper.yml says placed_by: ${p.paper.placedBy}` : null
-  const text = summary(p, { placedBy: p.paper.placedBy, here: !why, planning: args.includes('--plan') })
+  const text = summary(p, { placedBy: p.paper.placedBy, here: !why, planning: given.has('--plan') })
   console.log(text)
   const output = (s: string): void => { if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, s) }
-  if (args.includes('--setup')) {
+  if (given.has('--setup')) {
     if (!why) setupRenderers(p, repo)
     return
   }
-  if (args.includes('--plan')) {
+  if (given.has('--plan')) {
     const copies = p.due.filter((d) => d.mode === 'copy').length
     output(`copies=${copies}\nproofs=${p.due.length - copies}\nlive=${!why && p.due.length > 0}\n`)
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n')
     return
   }
   if (why || !p.due.length) return
+  // A repo's own renderer is the repo's code. Someone at the keyboard chose to run it; the watcher
+  // runs it only for the repos its config allows, whatever commit happens to be checked out.
+  if (given.has('--no-own-renderers') && p.due.some((due) => p.paper.renderers[due.mode])) {
+    throw new Error("this repo's paper.yml has a renderer of its own, which runs the repo's code. The watcher runs one only for the repos listed under run_renderers: in its config. Add this repo there, or send it yourself with `freehand send`.")
+  }
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
   if (drive) return placeHere(p, { repo, repoSlug, commit, manifestPath, drive: expand(drive), settings: opt('--settings') })
   const out = opt('--out')
@@ -510,6 +584,16 @@ function main(): void {
   if (r.failed.length) {
     console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
     if (!process.env.GITHUB_OUTPUT) process.exitCode = 1
+  }
+}
+
+/** The names of the records already in the sent folder, or none when the drive has no settings to find it with. */
+function sentNames(drive: string, settings: string | undefined): string[] {
+  try {
+    const { sent } = localFolders(drive, settings ? expand(settings) : undefined)
+    return existsSync(sent) ? readdirSync(sent).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : []
+  } catch {
+    return [] // placing says what's wrong with the settings
   }
 }
 
@@ -542,6 +626,4 @@ function placeHere(p: Plan, o: { repo: string; repoSlug: string; commit: string;
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  try { main() } catch (e) { console.error(`send-to-paper: ${(e as Error).message}`); process.exit(1) }
-}
+if (import.meta.main) await runCommand('paper', () => main(process.argv.slice(2)), [Error])

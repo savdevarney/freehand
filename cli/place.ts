@@ -7,7 +7,7 @@
  * the top of the drive) are joined to where the drive is on disk. So one settings file serves both,
  * and nothing here needs a Drive ID.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { placeEntry, type Batch, type PaperEntry, type Placed, type Roots, type Store } from '../src/place.ts'
@@ -69,15 +69,33 @@ export function stamp(timeZone = 'UTC', d = new Date()): string {
 /** The kept folder is made only when a marked copy needs it, as in the script. */
 const lazyRoots = (folders: LocalFolders): Roots => ({ ...folders, get kept(): string { mkdirSync(folders.kept, { recursive: true }); return folders.kept } })
 
-/** Places one entry's PDF from `dir`, and files its record (with where the PDF went) and snapshot in sent. */
+/**
+ * Places one entry's PDF from `dir`, and files its record (with where the PDF went) and snapshot in sent.
+ *
+ * A record and its snapshot are written once. The same words sent again (a run that stopped partway)
+ * file whatever is still missing; different words under a name already filed are refused before
+ * anything is placed, so marks are never read against words that weren't printed.
+ */
 function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: Roots, log: (s: string) => void): Placed {
+  const files = e.record && e.snapshot && e.record_name ? { record: join(dir, e.record), snapshot: join(dir, e.snapshot), name: e.record_name } : null
+  if (files) {
+    if (/[\\/]/.test(files.name)) throw new Error(`not a record name: ${files.name}`)
+    const filed = join(folders.sent, `${files.name}.md`)
+    if (existsSync(filed) && !readFileSync(filed).equals(readFileSync(files.snapshot))) {
+      throw new Error(`"${files.name}" was already sent with different words, and a record is written once. Send this as the next round (leave --round out, and Freehand counts it).`)
+    }
+  }
   const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone))
-  if (e.record && e.snapshot && e.record_name) {
-    if (e.record_name.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
+  if (files) {
     mkdirSync(folders.sent, { recursive: true })
-    const record = { ...(JSON.parse(readFileSync(join(dir, e.record), 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId }
-    writeFileSync(join(folders.sent, `${e.record_name}.json`), JSON.stringify(record, null, 2) + '\n')
-    copyFileSync(join(dir, e.snapshot), join(folders.sent, `${e.record_name}.md`))
+    const snapshotAt = join(folders.sent, `${files.name}.md`)
+    const recordAt = join(folders.sent, `${files.name}.json`)
+    // The snapshot first: it is what the check above compares, so a stop between the two is put right by the next run.
+    if (!existsSync(snapshotAt)) copyFileSync(files.snapshot, snapshotAt, constants.COPYFILE_EXCL)
+    if (!existsSync(recordAt)) {
+      const record = { ...(JSON.parse(readFileSync(files.record, 'utf8')) as Record<string, unknown>), pdf_path: placed.fileId }
+      writeFileSync(recordAt, JSON.stringify(record, null, 2) + '\n', { flag: 'wx' })
+    }
   }
   log(placed.already ? `already there: ${e.path} (sent by a run that stopped before recording it)`
     : `placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
@@ -107,6 +125,7 @@ export function placeBatches(out: string, folders: LocalFolders, log: (s: string
 export function placeRendered(pdf: string, recordName: string, mode: 'copy' | 'proof', folders: LocalFolders, folder: string | null = null,
   log: (s: string) => void = console.log): Placed {
   const under = mode === 'copy' && folder ? folder.split('/').filter(Boolean) : []
+  if (under.some((part) => part === '.' || part === '..')) throw new Error(`--folder is a path under the documents folder, not "${folder}"`)
   const setting = mode === 'proof' ? 'proofs' : folder ? 'documents' : 'copies'
   const name = basename(pdf)
   const e: PaperEntry = {

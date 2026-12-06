@@ -61,7 +61,7 @@
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { readerFor } from '../../src/devices/index.ts'
 import { isBlank } from '../../src/ink/raster.ts'
 import { drawMarked, type Page } from './draw-marks.ts'
@@ -113,7 +113,7 @@ export async function readMarks(o: Options): Promise<Result> {
   return result
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (import.meta.main) {
   const argv = process.argv.slice(2)
   if (argv.includes('-h') || argv.includes('--help')) {
     console.log(usage())

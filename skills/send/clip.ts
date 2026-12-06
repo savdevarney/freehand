@@ -21,35 +21,23 @@
  * error or a captcha is reported as `blocked` (exit 3), so the agent asks for the page saved from
  * the person's own browser.
  */
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve, extname, dirname } from 'node:path'
 import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import { Defuddle } from 'defuddle/node'
 import { PlaywrightBlocker } from '@ghostery/adblocker-playwright'
+import { chromium, type Browser } from 'playwright'
+import { scriptArgs } from '../../src/command.ts'
+import { CHROMIUM_MISSING, chromiumIsMissing } from '../../cli/chromium.ts'
 
-interface Response { ok(): boolean; status(): number; body(): Promise<Buffer>; headers(): Record<string, string> }
-interface Tab {
-  goto(url: string, o: object): Promise<unknown>  // a Playwright Response, or null
-  waitForLoadState(s: string, o: object): Promise<void>
-  evaluate<T>(fn: () => T): Promise<T>
-  content(): Promise<string>
-  url(): string
-  screenshot(o: object): Promise<Buffer>
-  request: { get(url: string, o?: object): Promise<Response> }
-  setContent(html: string, o: object): Promise<void>
-}
-interface Browser { newPage(o?: object): Promise<Tab>; close(): Promise<void> }
-const { chromium } = createRequire(import.meta.url)('playwright') as { chromium: { launch(): Promise<Browser> } }
-
-const args = process.argv.slice(2)
-const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
-const url = args.find((a, i) => !a.startsWith('--') && !(i > 0 && args[i - 1].startsWith('--')))
+const given = scriptArgs('clip', import.meta.url, { valued: ['--out', '--html', '--date'] })
+const opt = given.opt
+const url = given.rest[0]
 const outDir = resolve(opt('--out') ?? '.')
 const savedHtml = opt('--html')
-const date = opt('--date') ?? new Date().toISOString().slice(0, 10)
+const date = opt('--date') ?? new Intl.DateTimeFormat('en-CA').format(new Date()) // today here, not in UTC
 if (!url || !/^https?:\/\//.test(url)) {
   console.error('usage: node skills/send/clip.ts <url> --out <dir> [--html <saved page.html>] [--date YYYY-MM-DD]')
   process.exit(2)
@@ -74,18 +62,25 @@ async function blocker(): Promise<PlaywrightBlocker | null> {
   }
 }
 
-const browser = await chromium.launch()
+let browser: Browser
+try { browser = await chromium.launch() } catch (e) {
+  if (!chromiumIsMissing(e)) throw e
+  console.error(CHROMIUM_MISSING)
+  process.exit(1)
+}
 const notes: string[] = []
 try {
-  const tab = await browser.newPage({ viewport: { width: 1100, height: 1400 }, deviceScaleFactor: 1 })
+  // A saved page is read as it was saved: its scripts never run, and nothing is fetched but its pictures.
+  const tab = await browser.newPage({ viewport: { width: 1100, height: 1400 }, deviceScaleFactor: 1, javaScriptEnabled: !savedHtml })
   const ads = savedHtml ? null : await blocker()
-  if (ads) await ads.enableBlockingInPage(tab as unknown as Parameters<PlaywrightBlocker['enableBlockingInPage']>[0]) // our Tab is Playwright's Page, typed narrowly
+  if (ads) await ads.enableBlockingInPage(tab)
   else if (!savedHtml) notes.push('ad blocker unavailable (filter lists not reachable): relied on Defuddle alone')
 
   if (savedHtml) {
+    await tab.route('**/*', (route) => (route.request().resourceType() === 'image' ? route.continue() : route.abort()))
     await tab.setContent(readFileSync(savedHtml, 'utf8'), { waitUntil: 'load', timeout: 60000 })
   } else {
-    const res = await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 }) as { status(): number } | null
+    const res = await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
     const status = res ? res.status() : 0
     const challenge = /captcha-delivery|geo\.captcha|cf-chl|challenge-platform|perimeterx|px-captcha/i.test(await tab.content())
     if (status >= 400 || challenge) {
@@ -115,7 +110,7 @@ try {
 
   // Images: save each one beside the markdown; drop pixels and icons.
   const seen = new Map<string, string | null>() // null: a pixel or icon, dropped
-const failed = new Set<string>() // couldn't download: kept as a visible placeholder
+  const failed = new Set<string>() // couldn't download: kept as a visible placeholder
   const images = [...md.matchAll(/!\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g)]
   for (const m of images) {
     const src = new URL(m[2], finalUrl).href

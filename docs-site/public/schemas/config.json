@@ -37,6 +37,13 @@
       },
       "description": "Repos whose `paper.yml` says `placed_by: local`. A new commit sends whatever its `paper.yml` has due, straight into the device's folders on disk. Needs `drive`."
     },
+    "run_renderers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The repos, from `repos`, whose own renderer the watcher may run. A renderer named in a repo's `paper.yml` is that repo's code, and the watcher runs whatever commit is checked out, so it runs one only for the repos listed here. Without this, such a repo is sent only when you run `freehand send` in it yourself."
+    },
     "alive": {
       "type": "string",
       "description": "Your freehand inbox folder. While the watcher runs it keeps a small `freehand-watcher.json` there, and the freehand script leaves reading new pages to this computer. Optional.",

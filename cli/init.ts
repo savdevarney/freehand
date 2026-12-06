@@ -1,26 +1,33 @@
 #!/usr/bin/env node
 /**
  * freehand init: the start-local setup, in three questions. It writes ~/.freehand/config.yml for
- * `freehand watch`, checks it, and sends a test page to the device.
+ * `freehand watch`, checks it, gets the browser Freehand prints with, and sends a test page to the
+ * device.
  *
  *   freehand init [--drive <path>] [--device supernote] [--repo <path>]... [--config <file>]
  *                 [--force] [--no-test-page]
+ *   freehand init --chromium
  *
- *   --drive   where the synced drive is on disk. Default: Google Drive for desktop's, found in
- *             ~/Library/CloudStorage (asked if there are several)
- *   --device  which e-ink device: its folders inside the drive (only supernote, for now)
- *   --repo    a repo whose paper.yml should be sent from this computer; repeat for more
- *   --force   write over an existing config
+ *   --drive     where the synced drive is on disk. Default: Google Drive for desktop's, found in
+ *               ~/Library/CloudStorage. With several, the one the device syncs to; asked if that
+ *               doesn't settle it
+ *   --device    which e-ink device: its folders inside the drive (only supernote, for now)
+ *   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
+ *   --force     write over an existing config
+ *   --chromium  only get Chromium, the browser Freehand prints PDFs with (about 100 MB, once, kept
+ *               in Playwright's own cache). init gets it before the test page when it isn't there
  *
  * Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
  * GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
-import { fileURLToPath } from 'node:url'
 import { parse } from 'yaml'
+import { readArgs } from '../src/args.ts'
+import { notesOf, runCommand } from '../src/command.ts'
+import { chromiumReady, installChromium } from './chromium.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { expand, localFolders } from './place.ts'
 import { freehand } from './steps.ts'
@@ -79,10 +86,11 @@ Write anything on the next line and sync, and \`freehand watch\` will see it.
 `
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2)
-  if (args.includes('--help')) { console.log(readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]); return }
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-  const all = (n: string): string[] => args.flatMap((a, i) => (a === n && args[i + 1] ? [args[i + 1]] : []))
+  const given = readArgs(process.argv.slice(2), { valued: ['--config', '--device', '--drive', '--repo'], flags: ['--force', '--no-test-page', '--chromium'] })
+  if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
+  if (given.rest.length) throw new Error(`init takes options only, not "${given.rest[0]}"`)
+  if (given.has('--chromium')) return await getChromium(true)
+  const opt = given.opt
   const tty = process.stdin.isTTY
   const rl = tty ? createInterface({ input: process.stdin, output: process.stdout }) : null
   const ask = async (q: string, fallback?: string): Promise<string> => {
@@ -94,22 +102,33 @@ async function main(): Promise<void> {
   }
   try {
     const configFile = expand(opt('--config') ?? DEFAULT_CONFIG)
-    if (existsSync(configFile) && !args.includes('--force')) throw new Error(`${configFile} is already there: freehand watch --status shows it; --force writes over it`)
+    if (existsSync(configFile) && !given.has('--force')) throw new Error(`${configFile} is already there: freehand watch --status shows it; --force writes over it`)
 
     // 1. Which device?
     const device = opt('--device') ?? await ask(`Which device? (${Object.keys(DEVICES).join(', ')})`, 'supernote')
-    if (!DEVICES[device]) throw new Error(`no folders known for ${device}: say where its folders are in cli/init.ts's DEVICES`)
+    const folderNames = Object.hasOwn(DEVICES, device) ? DEVICES[device] : undefined
+    if (!folderNames) throw new Error(`no folders known for ${device}: say where its folders are in cli/init.ts's DEVICES`)
+    const synced = (d: string): boolean => Object.values(folderNames).every((f) => existsSync(join(d, f)))
 
     // 2. Where are its folders?
     let drive = opt('--drive')
     if (!drive) {
       const found = findDrives()
-      if (found.length === 1) { drive = found[0]; console.log(`Your drive: ${drive}`) }
-      else drive = await ask(found.length ? `Which drive?\n${found.map((d, i) => `  ${i + 1}. ${d}`).join('\n')}\n>` : 'Where is the drive on disk (the folder your sync app keeps)?', found.length ? '1' : undefined)
-      if (found.length > 1 && /^\d+$/.test(drive)) drive = found[Number(drive) - 1]
+      // With several accounts, the drive is the one the device syncs to; only when that doesn't settle it is it asked.
+      const mine = found.length === 1 ? found : found.filter(synced)
+      if (mine.length === 1) { drive = mine[0]; console.log(`Your drive: ${drive}`) }
+      else if (!found.length) drive = await ask('Where is the drive on disk (the folder your sync app keeps)?')
+      else {
+        const list = found.map((d, i) => `  ${i + 1}. ${d}`).join('\n')
+        if (!rl) throw new Error(`more than one drive is synced to this computer, so say which with --drive:\n${list}`)
+        const answer = await ask(`Which drive?\n${list}\n>`, '1')
+        drive = /^\d+$/.test(answer) ? found[Number(answer) - 1] : answer
+        if (!drive) throw new Error(`there is no drive ${answer}: pick 1 to ${found.length}`)
+      }
     }
-    drive = expand(drive!)
-    for (const f of Object.values(DEVICES[device])) if (!existsSync(join(drive, f))) throw new Error(`no ${f} in ${drive}: has your ${device} synced to this drive yet?`)
+    if (!drive) throw new Error('no drive given')
+    drive = expand(drive)
+    for (const f of Object.values(folderNames)) if (!existsSync(join(drive, f))) throw new Error(`no ${f} in ${drive}: has your ${device} synced to this drive yet?`)
     const settings = join(drive, 'freehand', 'settings.json')
     if (!existsSync(settings)) {
       mkdirSync(dirname(settings), { recursive: true })
@@ -122,7 +141,7 @@ async function main(): Promise<void> {
     for (const d of [folders.documents, folders.copies, folders.proofs, folders.sent]) mkdirSync(d, { recursive: true })
 
     // 3. Which repos?
-    let repos = all('--repo').map(expand)
+    let repos = given.all('--repo').map(expand)
     if (!repos.length && rl) {
       const cwd = process.cwd()
       const answer = await ask('Which repos should send to paper from here? (paths, comma-separated; blank for none)', existsSync(join(cwd, 'paper.yml')) ? cwd : '')
@@ -135,29 +154,38 @@ async function main(): Promise<void> {
     console.log(`Wrote ${configFile}.`)
     for (const r of repos.filter((r) => !placedLocally(r))) console.log(`  ${r}: add \`placed_by: local\` to its paper.yml, or it stays with Send to paper in CI.`)
 
-    if (!args.includes('--no-test-page')) {
+    if (!given.has('--no-test-page')) {
+      await getChromium(false)
       const dir = mkdtempSync(join(tmpdir(), 'freehand-init-'))
       try {
         writeFileSync(join(dir, 'test.md'), TEST_PAGE)
         // Waited for: the folder it reads from is removed below. A failure throws CommandFailed, which says why.
         try {
-          await freehand('render', [join(dir, 'test.md'), '--mode', 'copy', '--title', 'Freehand test page', '--source', 'freehand init',
-            '--version', 'init', '--out', dir, '--place', drive, '--settings', settings])
+          await freehand('send', [join(dir, 'test.md'), '--copy', '--title', 'Freehand test page', '--drive', drive, '--settings', settings])
         } catch (e) {
-          if (e instanceof CommandFailed) throw new Error(`the config is written, but the test page wasn't sent: freehand render ${e.reason} (its output is above)`)
+          if (e instanceof CommandFailed) throw new Error(`the config is written, but the test page wasn't sent: freehand send ${e.reason} (what it said is above). Once that's put right, \`freehand init --force\` sends it again.`)
           throw e
         }
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
-      console.log('Sent "Freehand test page" to your reading copies. Sync the device and it will be there.')
+      console.log('Sync the device and the test page will be in your reading copies.')
     }
-    console.log('Next: freehand watch (or freehand watch --install, to keep it running).')
+    console.log([
+      'Next, send something to mark up:  freehand send <file.md>   or   freehand send <a web address>',
+      'To have new pages and marks noticed on their own:  freehand watch --install',
+      'A first proof, step by step: https://freehand.sh/docs/tutorials/first-proof/',
+    ].join('\n'))
   } finally {
     rl?.close()
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  try { await main() } catch (e) { console.error(`init: ${(e as Error).message}`); process.exit(1) }
+/** Gets the browser Freehand prints with, saying so first: it is a large download. */
+async function getChromium(sayIfHere: boolean): Promise<void> {
+  if (await chromiumReady()) { if (sayIfHere) console.log('Chromium, the browser Freehand prints with, is already here.'); return }
+  console.log('Getting Chromium, the browser Freehand prints with (about 100 MB, once)...')
+  if (await installChromium() !== 0) throw new Error("Chromium didn't install (what went wrong is above). `freehand init --chromium` tries again; anything init wrote is still there.")
 }
+
+if (import.meta.main) await runCommand('init', main, [Error])

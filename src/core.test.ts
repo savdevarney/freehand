@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, docId, folderPath, footerLabel, formatTag, nextRound,
+  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, docId, fileTitle, folderPath, footerLabel, formatTag, nextRound,
   pageLayout, pageWords, parseRecordName, parseTag, pdfName, readPage, recordName, resolvePage, snapshot, textWidthPt, withTag,
 } from './core.ts'
 
@@ -164,4 +164,25 @@ test('the tag round-trips and replaces only its own line', () => {
 test('folder paths split cleanly', () => {
   assert.deepEqual(folderPath(' study / papers '), ['study', 'papers'])
   assert.deepEqual(folderPath(undefined), [])
+})
+
+test('a title becomes one file name in its folder, whatever the title holds', () => {
+  assert.equal(fileTitle('TCP/IP notes'), 'TCP-IP notes')
+  assert.equal(fileTitle('../../../../tmp/owned'), '-..-..-..-tmp-owned')
+  assert.equal(fileTitle('a\\b\tc\nd'), 'a-b-c-d')
+  assert.equal(fileTitle('  ...hidden  '), 'hidden')
+  assert.equal(fileTitle('//'), '-')
+  assert.equal(fileTitle('...'), 'Untitled')
+  assert.equal(fileTitle('x'.repeat(300)).length, 120)
+  for (const title of ['TCP/IP notes', '../../etc/passwd', 'a\\b', '.env']) {
+    for (const name of [pdfName(title, 'proof', 1), pdfName(title, 'copy', 1), recordName(title, 'proof', 1, '2026-12-06')]) {
+      assert.ok(!/[\\/]/.test(name) && !name.startsWith('.'), name)
+    }
+  }
+  assert.equal(pdfName('Either/Or', 'proof', 2), 'Either-Or - proof 2.pdf')
+})
+
+test('rounds of a title with a slash in it are still counted together', () => {
+  const sent = [recordName('Either/Or', 'proof', 1, '2026-12-01'), 'Either/Or (proof 2, 2026-12-02)']
+  assert.equal(nextRound('Either/Or', 'proof', sent), 3)
 })

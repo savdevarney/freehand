@@ -102,3 +102,10 @@ test('an already-aborted signal never starts the command', async () => {
   stop.abort()
   await assert.rejects(new CommandAction('exit 0').run([], stop.signal), Stopped)
 })
+
+test("the watcher runs a repo's own renderer only for the repos its config allows", () => {
+  const store = new KeyedStateStore<RepoState>(join(mkdtempSync(join(tmpdir(), 'freehand-state-')), 'watch.json'), 'repos', {})
+  const sender = new RepoSender(['/a', '/b'], '/drive', '/drive/settings.json', store, undefined, () => {}, ['/b'])
+  assert.deepEqual(sender.argsFor('/a'), ['--place', '/drive', '--settings', '/drive/settings.json', '--no-own-renderers'])
+  assert.deepEqual(sender.argsFor('/b'), ['--place', '/drive', '--settings', '/drive/settings.json'])
+})

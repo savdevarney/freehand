@@ -12,7 +12,6 @@
  * them): each one leaves a {{image:<alt>}} line for google-doc-images' place-images.
  */
 import { readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
 import { marked, type Token, type Tokens } from 'marked'
 
 interface Run { start: number; end: number; bold?: boolean; italic?: boolean; code?: boolean; link?: string }
@@ -115,7 +114,7 @@ export function requests(paras: Para[]): object[] {
   return reqs
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+if (import.meta.main) {
   const file = process.argv[2]
   if (!file) { console.error('usage: node tools/md-to-docs.ts <file.md>'); process.exit(2) }
   console.log(JSON.stringify({ requests: requests(paragraphs(readFileSync(file, 'utf8'))) }))

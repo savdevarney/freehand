@@ -48,6 +48,8 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AliveFile, CommandAction, FolderSource, JsonStateStore, KeyedStateStore, Stopped, Watcher, keepBeating, type State } from './watcher.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
+import { readArgs, type Args } from '../src/args.ts'
+import { notesOf, runCommand } from '../src/command.ts'
 import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
 import { expand } from './place.ts'
 
@@ -91,7 +93,8 @@ function launchctl(...args: string[]): void {
 // ---------------------------------------------------------------------------------------------
 
 const USAGE = 'usage: freehand watch [--config <file>] [--once | --install | --status] | <folder>... --run "<command>" [--state <file>] [--quiet <minutes>] [--every <seconds>] [--exclude a.note,b.note] [--alive <inbox folder>] [--once | --install] | --uninstall'
-const VALUED = new Set(['--run', '--state', '--quiet', '--every', '--exclude', '--alive', '--config'])
+const VALUED = ['--run', '--state', '--quiet', '--every', '--exclude', '--alive', '--config']
+const FLAGS = ['--once', '--install', '--uninstall', '--status']
 
 /** A watch, put together: one check, how often, and the command line launchd would run. */
 interface Setup { check(signal?: AbortSignal): Promise<void>; everyMs: number; program: string[]; describe: string; status?(): unknown }
@@ -114,7 +117,7 @@ export function fromConfig(file: string, log: (line: string) => void = (l) => co
       marksState, quietMs, undefined, log)])
   }
   const repoState = new KeyedStateStore<RepoState>(c.state, 'repos', {})
-  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState, undefined, log) : null
+  const repos = c.repos.length ? new RepoSender(c.repos, c.drive!, c.settings, repoState, undefined, log, c.runRenderers) : null
   const alive = c.alive ? new AliveFile(c.alive) : null
   return {
     // Each part on its own: one failing never holds back the others, and is tried again next time.
@@ -139,8 +142,7 @@ export function fromConfig(file: string, log: (line: string) => void = (l) => co
 }
 
 /** From the command line: folders and one command for any change. */
-function fromArgs(args: string[], folders: string[]): Setup {
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
+function fromArgs(opt: Args['opt'], folders: string[]): Setup {
   const command = opt('--run')
   const missing = folders.filter((f) => !existsSync(f) || !statSync(f).isDirectory())
   if (!folders.length || !command || missing.length) {
@@ -225,9 +227,10 @@ export function stopCode(signal: AbortSignal): number {
 const SAME_SIGNAL_MS = 300
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2)
-  const opt = (n: string): string | undefined => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined)
-  if (args.includes('--uninstall')) {
+  const given = readArgs(process.argv.slice(2), { valued: VALUED, flags: FLAGS })
+  if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
+  const opt = given.opt
+  if (given.has('--uninstall')) {
     launchctl('bootout', `gui/${process.getuid?.()}/${AGENT_LABEL}`)
     rmSync(agentPath(), { force: true })
     console.log(`watch: removed ${agentPath()}`)
@@ -242,17 +245,20 @@ async function main(): Promise<void> {
       if (Date.now() - stoppedAt > SAME_SIGNAL_MS) process.exit(128 + constants.signals[name]) // asked twice: stop now
     })
   }
-  const folders = args.filter((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.has(args[i - 1]))).map((f) => resolve(f))
+  const folders = given.rest.map((f) => resolve(f))
   let setup: Setup
   if (!folders.length && !opt('--run')) {
     try { setup = fromConfig(expand(opt('--config') ?? DEFAULT_CONFIG)) } catch (e) { console.error((e as Error).message); console.error(USAGE); process.exit(2) }
   } else {
-    setup = fromArgs(args, folders)
+    setup = fromArgs(opt, folders)
   }
-  if (args.includes('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
-  if (args.includes('--install')) return await install(setup.program)
-  if (args.includes('--once')) {
-    try { await setup.check(stop.signal) } catch (e) { if (!(e instanceof Stopped)) throw e }
+  if (given.has('--status')) { console.log(JSON.stringify(setup.status?.() ?? { watching: setup.describe }, null, 2)); return }
+  if (given.has('--install')) return await install(setup.program)
+  if (given.has('--once')) {
+    // Once is how launchd runs it: what went wrong goes to the log as a line, as the loop writes it.
+    try { await setup.check(stop.signal) } catch (e) {
+      if (!(e instanceof Stopped)) { console.error(`watch: ${e instanceof Error ? e.message : String(e)}`); process.exitCode = 1 }
+    }
   } else {
     console.log(`watch: watching ${setup.describe}, every ${setup.everyMs / 1000} seconds.`)
     await watchLoop(setup, stop.signal)
@@ -263,4 +269,4 @@ async function main(): Promise<void> {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await main()
+if (import.meta.main) await runCommand('watch', main)

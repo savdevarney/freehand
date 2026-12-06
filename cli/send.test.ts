@@ -1,12 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SendProblem, main, recordedAs, sentLine, titleOf } from './send.ts'
 import { readDrive } from './config.ts'
 import { COMMANDS, GROUPS, help, usage } from './freehand.ts'
+import { UsageError } from '../src/args.ts'
 import { wantsJson } from '../src/output.ts'
 
 const CLI = join(import.meta.dirname, 'freehand.ts')
@@ -102,4 +103,36 @@ test('JSON is for a pipe, or when asked', () => {
   assert.equal(wantsJson([], true), false)
   assert.equal(wantsJson(['--json'], true), true)
   assert.equal(wantsJson([], false), true)
+})
+
+test('an option send does not have stops it: a mistyped --plan never sends', async () => {
+  const dir = scratch()
+  writeFileSync(join(dir, 'a.md'), '# A\n')
+  await assert.rejects(main(['--paln']), (e: Error) => e instanceof UsageError && /there is no --paln option: did you mean --plan\?/.test(e.message))
+  await assert.rejects(main([join(dir, 'a.md'), '--tilte', 'A plan', '--out', dir]), /did you mean --title/)
+  await assert.rejects(main([join(dir, 'a.md'), join(dir, 'a.md'), '--out', dir]), /one file or web address at a time/)
+  await assert.rejects(main([join(dir, 'a.md'), '--plan', '--out', dir]), /--plan lists what a repo has due/)
+  // Through the command, in a repo with a paper.yml: it stops with exit 2 and says which option, and sends nothing.
+  writeFileSync(join(dir, 'paper.yml'), 'placed_by: local\ncopies: ["*.md"]\n')
+  const r = spawnSync(process.execPath, [CLI, 'send', '--paln', '--drive', join(dir, 'drive')], { cwd: dir, encoding: 'utf8' })
+  assert.equal(r.status, 2, r.stderr)
+  assert.match(r.stderr, /freehand send: there is no --paln option: did you mean --plan\?\n`freehand send --help` lists its options\./)
+})
+
+test('a name that is not a command says so, even when every object has it', () => {
+  for (const name of ['toString', 'constructor', '__proto__']) {
+    const r = spawnSync(process.execPath, [CLI, name, '--help'], { encoding: 'utf8' })
+    assert.equal(r.status, 2, name)
+    assert.match(r.stderr, new RegExp(`freehand: no command "${name}"`))
+  }
+})
+
+test('a command run through a symlink still runs', () => {
+  const dir = scratch()
+  symlinkSync(join(import.meta.dirname, '..'), join(dir, 'linked'), 'dir')
+  for (const script of ['cli/send.ts', 'cli/init.ts', 'cli/watch.ts', 'skills/read/read-pages.ts', 'skills/apply/read-marks.ts', 'skills/send/send-to-paper.ts', 'src/devices/supernote/cli.ts']) {
+    const r = spawnSync(process.execPath, [join(dir, 'linked', script), '--help'], { encoding: 'utf8', timeout: 20000 })
+    assert.equal(r.status, 0, `${script}: ${r.stderr}`)
+    assert.ok(r.stdout.split('\n').length > 5, `${script} printed its notes`)
+  }
 })

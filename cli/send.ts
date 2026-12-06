@@ -35,7 +35,8 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readArgs, UsageError } from '../src/args.ts'
+import { notesOf, runCommand } from '../src/command.ts'
 import { docId, type SentRecord } from '../src/core.ts'
 import { wantsJson } from '../src/output.ts'
 import { slugOf } from '../skills/setup/add-repo.ts'
@@ -43,8 +44,9 @@ import { DEFAULT_CONFIG, readDrive } from './config.ts'
 import { invocation } from './freehand.ts'
 import { expand, localFolders, settingsFile } from './place.ts'
 
-/** Options that take a value, so the value is never mistaken for the thing to send. */
+/** The options send has. Any other stops it: a mistyped --plan must never send. */
 const VALUED = ['--title', '--page', '--folder', '--round', '--doc', '--html', '--drive', '--config', '--out', '--mode', '--date', '--images', '--revision', '--settings']
+const FLAGS = ['--copy', '--plan', '--json']
 
 export class SendProblem extends Error {
   readonly code: number
@@ -52,12 +54,6 @@ export class SendProblem extends Error {
     super(message)
     this.code = code
   }
-}
-
-/** This file's own opening comment, as its usage. */
-function usage(): string {
-  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8')
-  return (/\/\*\*\n([\s\S]*?)\n \*\//.exec(source)?.[1] ?? '').replace(/^ \* ?/gm, '')
 }
 
 /** A file's title: its first heading, past any frontmatter, else its name without the ending. */
@@ -119,9 +115,11 @@ export function sentLine(r: Pick<SentRecord, 'title' | 'mode' | 'round' | 'pages
 interface Clip { markdown: string; title: string; site: string; url: string; words: number; images: number; looks_truncated: boolean; notes: string[]; blocked?: boolean; reason?: string }
 
 export async function main(argv: string[], say: (line: string) => void = (l) => console.error(l), print: (line: string) => void = (l) => console.log(l)): Promise<number> {
-  if (argv.includes('--help') || argv.includes('-h')) { print(usage()); return 0 }
-  const opt = (name: string): string | undefined => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined }
-  const what = argv.find((a, i) => !a.startsWith('--') && !(i > 0 && VALUED.includes(argv[i - 1])))
+  const given = readArgs(argv, { valued: VALUED, flags: FLAGS })
+  if (given.has('--help')) { print(notesOf(import.meta.url)); return 0 }
+  const opt = given.opt
+  if (given.rest.length > 1) throw new UsageError(`send takes one file or web address at a time, not ${given.rest.length}`)
+  const what = given.rest[0]
   const out = opt('--out')
   const place = (): { drive: string; settings: string | null } => {
     if (opt('--drive')) return { drive: expand(opt('--drive')!), settings: opt('--settings') ? expand(opt('--settings')!) : null }
@@ -135,7 +133,7 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
   // Nothing named: this repo's paper.yml.
   if (!what) {
     if (!existsSync('paper.yml')) throw new SendProblem("name a markdown file or a web address, or run it in a repo with a paper.yml. `freehand send --help` says more.")
-    const plan = argv.includes('--plan')
+    const plan = given.has('--plan')
     let at: { drive: string; settings: string | null } | null = null
     try { at = place() } catch (e) { if (!plan) throw e }
     return (await run('paper', [...(at ? placing(at) : []), ...(plan ? ['--plan'] : [])], true)).code
@@ -167,7 +165,8 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
   } else {
     if (!existsSync(what)) throw new SendProblem(`no file at ${what}`)
     if (!/\.(md|markdown)$/i.test(what)) throw new SendProblem(`${basename(what)} isn't markdown. freehand send takes a markdown file or a web address.`)
-    const mode = argv.includes('--copy') || opt('--mode') === 'copy' ? 'copy' : 'proof'
+    if (given.has('--plan')) throw new UsageError('--plan lists what a repo has due: run it in the repo, with no file')
+    const mode = given.has('--copy') || opt('--mode') === 'copy' ? 'copy' : 'proof'
     const common = ['--mode', mode, '--date', date, ...passed('--page', '--round', '--images'), ...where, ...(out ? [] : passed('--folder'))]
     const doc = opt('--doc')
     if (doc !== undefined) {
@@ -196,10 +195,4 @@ function timeZoneOf(at: { drive: string; settings: string | null }): string | un
   try { return localFolders(at.drive, at.settings ?? undefined).timeZone } catch { return undefined } // render says what's wrong with the settings
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  try { process.exit(await main(process.argv.slice(2))) } catch (e) {
-    if (!(e instanceof SendProblem)) throw e
-    console.error(`freehand send: ${e.message}`)
-    process.exit(e.code)
-  }
-}
+if (import.meta.main) await runCommand('send', () => main(process.argv.slice(2)), [SendProblem])

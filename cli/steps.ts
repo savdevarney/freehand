@@ -82,16 +82,25 @@ export type RepoState = Record<string, { commit: string | null; failedAt?: strin
 export class RepoSender {
   private readonly repos: readonly string[]
   private readonly placeArgs: readonly string[]
+  private readonly runRenderers: readonly string[]
   private readonly store: KeyedStateStore<RepoState>
   private readonly send: (repo: string, signal?: AbortSignal) => Promise<void>
   private readonly log: (line: string) => void
   constructor(repos: readonly string[], drive: string, settings: string | null, store: KeyedStateStore<RepoState>,
-    send?: (repo: string, signal?: AbortSignal) => Promise<void>, log: (line: string) => void = (l) => console.log(l)) {
+    send?: (repo: string, signal?: AbortSignal) => Promise<void>, log: (line: string) => void = (l) => console.log(l), runRenderers: readonly string[] = []) {
     this.repos = repos
+    this.runRenderers = runRenderers
     this.placeArgs = ['--place', drive, ...(settings ? ['--settings', settings] : [])]
     this.store = store
-    this.send = send ?? ((repo, signal) => freehand('paper', this.placeArgs, { cwd: repo, signal }))
+    this.send = send ?? ((repo, signal) => freehand('paper', this.argsFor(repo), { cwd: repo, signal }))
     this.log = log
+  }
+  /**
+   * What `freehand paper` is run with for a repo. A repo's own renderer is the repo's code, and the
+   * watcher runs whatever commit is checked out, so it runs one only for the repos the config allows.
+   */
+  argsFor(repo: string): string[] {
+    return [...this.placeArgs, ...(this.runRenderers.includes(repo) ? [] : ['--no-own-renderers'])]
   }
   /** One look at every repo; returns the ones it sent (or tried to). A stop ends it with Stopped, the repo it was sending not marked as sent. */
   async check(now = Date.now(), signal?: AbortSignal): Promise<string[]> {
