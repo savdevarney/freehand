@@ -147,8 +147,9 @@ export function readPaper(text: string): Paper {
     const rule = typeof c === 'string' ? { glob: c, folder: null, page: null }
       : isMap(c) ? { glob: str(c.glob, `${name}.glob`) ?? '', folder: underRoot(str(c.folder, `${name}.folder`)), page: str(c.page, `${name}.page`) }
         : null
-    if (!rule) { problems.push(`${name} should be a glob ("docs/**/*.md") or {glob, folder, page}`); return [] }
+    if (!rule) { problems.push(`${name} should be a folder ("docs/"), a glob ("docs/**/*.md") or {glob, folder, page}`); return [] }
     if (!rule.glob) { problems.push(`${name} needs a glob`); return [] }
+    rule.glob = wholeFolder(rule.glob)
     try { globRegex(rule.glob) } catch (e) { problems.push(`${name}: ${e instanceof Error ? e.message : String(e)}`); return [] }
     return [rule]
   })
@@ -192,6 +193,17 @@ export function dequeue(text: string, indexes: number[]): string {
 
 // ---------------------------------------------------------------------------------------------
 // Which files, called what, going where
+
+/**
+ * A folder's name stands for every markdown file under it: "docs/" and "docs" both read as
+ * "docs/**\/*.md". A name is a folder's when it has no wildcard and doesn't end in .md, since
+ * only markdown files are sent and such a name could match none of them.
+ */
+export function wholeFolder(glob: string): string {
+  const name = glob.replace(/\/+$/, '')
+  if (!name || name === '.') return '**/*.md'
+  return /[*?[]/.test(glob) || /\.md$/i.test(glob) ? glob : `${name}/**/*.md`
+}
 
 /** * and ? within one folder, ** across folders, [..] as in a shell. */
 export function globRegex(glob: string): RegExp {
