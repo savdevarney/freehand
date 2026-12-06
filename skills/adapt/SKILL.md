@@ -32,7 +32,7 @@ git switch -c adapt/<what-changes>
 | **Where notes go** (Obsidian, Notion, a Google Doc, a folder) | `pages.notes` in settings, and step 3 of `skills/read/SKILL.md` | Describe how their system files a note, a todo and a link |
 | **What their marks mean** (hashtags, colours, a symbol for "idea") | a section of their own in `skills/apply/marks.md` | Add to the table; don't change the general meanings |
 | **Another source of documents** (Notion, Word, a CMS) | a new route in `skills/convert/SKILL.md`, ending in markdown or a Doc | Then freehand-send takes it from there |
-| **Another AI agent** | `node tools/link-skills.ts --to <its skills folder>` | The skills are plain Agent Skills folders |
+| **Another AI agent** | `freehand skills --to <its skills folder>` | The skills are plain Agent Skills folders |
 | **Another cloud** (not Google Drive) | the freehand script is Apps Script, so this is the largest change | Sending markdown and reading pages work from any synced folder. Docs and the inbox need Google |
 
 ## 3. Keep the contract

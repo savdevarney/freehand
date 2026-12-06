@@ -49,7 +49,7 @@
     "clip": "node skills/send/clip.ts",
     "scripts:create": "node tools/deploy-scripts.ts --create",
     "scripts:push": "node tools/deploy-scripts.ts",
-    "skills:link": "node tools/link-skills.ts",
+    "skills:link": "node cli/skills.ts",
     "build:cli": "tsc -p tsconfig.build.json",
     "prepack": "npm run build:cli",
     "site:fonts": "mkdir -p site/fonts && cp brand/fonts/*.woff2 site/fonts/",

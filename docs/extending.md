@@ -140,7 +140,7 @@ and test it with the fakes the existing tests use.
   a notes system files a note, a todo and a link. Obsidian, Notion or a Google Doc is a new
   description there, not new code.
 - **Another AI agent:** the skills are plain [Agent Skills](https://agentskills.io) folders.
-  `node tools/link-skills.ts --to <its skills folder>`.
+  `freehand skills --to <its skills folder>`.
 
 ## Upstream or in your fork?
 

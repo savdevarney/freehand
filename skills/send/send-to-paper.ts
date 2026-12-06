@@ -457,7 +457,7 @@ export function localDate(timeZone = process.env.PAPER_TIME_ZONE || 'UTC', d = n
 /** owner/name: GITHUB_REPOSITORY in CI, else the origin remote, else the folder's name. */
 function slugFor(repo: string): string {
   if (process.env.GITHUB_REPOSITORY) return process.env.GITHUB_REPOSITORY
-  try { return slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8' })) } catch { return basename(repo) }
+  try { return slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) } catch { return basename(repo) }
 }
 
 function main(): void {

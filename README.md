@@ -107,7 +107,7 @@ Or let your AI **set it up for you**: after steps 1 and 5 (the code, and the ski
 
    Then, in the script editor: Project Settings, Script properties, add `FREEHAND_FOLDER_ID` (your `freehand` folder's ID), and run `setup`, allowing access when Google asks.
 4. **Turn on the panel in Docs:** in the script editor, Deploy, Test deployments, Google Workspace Add-on, **Install**. Open any Google Doc: Freehand is in the side panel on the right.
-5. **Give your AI the skills:** `npm run skills:link` links them into Claude Code (`~/.claude/skills`); for another agent, `node tools/link-skills.ts --to <its skills folder>`, or copy the skill folders (`skills/send/`, `skills/convert/`, `skills/apply/`, `skills/read/`, `skills/setup/`, `skills/adapt/`, `skills/google-doc-images/`) and `docs/` there (the skills read `../docs/connectors.md`).
+5. **Give your AI the skills:** `freehand skills` links them into Claude Code (`~/.claude/skills`); for another agent, `freehand skills --to <its skills folder>` (in a clone, `npm run skills:link` is the same), or copy the skill folders (`skills/send/`, `skills/convert/`, `skills/apply/`, `skills/read/`, `skills/setup/`, `skills/adapt/`, `skills/google-doc-images/`) and `docs/` there (the skills read `../docs/connectors.md`).
 6. **Optional, pages back to your AI:** copy [`skills/read/supernote.example.yml`](skills/read/supernote.example.yml) into your notes repo as `.github/workflows/supernote.yml` and set what its comments list (a read-only Google service account, your notebooks folder, and an Anthropic API key if Claude should read the pages for you). Then give the script the watcher's settings ([script/README.md](script/README.md), step 7): every sync starts that workflow, which downloads the changed notebooks, records each page and has your AI read the new ones.
 7. **Optional, images in Docs:** [skills/google-doc-images/README.md](skills/google-doc-images/README.md).
 
@@ -162,7 +162,7 @@ brand/                  the mark, the wordmark, Sav Hand, and draw.py, which dra
 site/                   freehand.sh: one static page, plus the docs built into site/docs
 docs-site/              the docs at freehand.sh/docs (Starlight, in the Diátaxis layout); `npm run docs` builds them
 .github/workflows/      check; release (tags); the shared workflows: send-to-paper, read-notebooks, deploy-script
-tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), link-skills.ts
+tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp)
 ```
 
 ## Make it yours, or make it better

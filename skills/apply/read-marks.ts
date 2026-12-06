@@ -20,18 +20,53 @@
  * the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
  * `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
  * the box is ticked.
+ *
+ * To see every marked PDF at once, and what changed:
+ *
+ *   node skills/apply/read-marks.ts scan [<folder | file.pdf>...] [--since YYYY-MM-DD] [--state <dir>]
+ *                                        [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>]
+ *
+ * `scan` looks through the folders you name for marked PDFs, Freehand's or not. With none named it
+ * uses your config (~/.freehand/config.yml, or --config): its `marks:` folders, or else the
+ * device's documents folder, for the PDFs Freehand sent.
+ * It prints JSON, one entry for each marked PDF: when its marks last changed (`marked_at`), each
+ * marked page, and, when the PDF is one Freehand sent, what it was sent as, from the record in
+ * --sent (by default the drive's freehand/sent): title, mode, round, version and source. A proof
+ * also has `done_page_marked`, `applied`, and `ready`: its Done page has ink and the round is
+ * still open. A line for each PDF goes to the terminal. Nothing is drawn or written without --out.
+ *
+ *   --since    only pages that changed on or after a day, and only the PDFs that have one.
+ *   --state    a folder you keep, to remember what you have seen. It holds a fingerprint of each
+ *              marked page's ink and a time, and nothing a mark says, so it's safe to commit. With
+ *              it each page is `new`, `changed` or `unchanged` since it was last drawn for you.
+ *   --against  a commit of the git repo the state folder is in: compare with what was remembered
+ *              then, so "what changed since that commit". It changes nothing.
+ *   --out      draw the pages, as above, into `<dir>/<pdf>/page-<n>.png`: all the pages listed, or
+ *              with --state (and no --since) only the new and changed ones. Those pages are then
+ *              remembered in --state as seen.
+ *
+ * A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
+ * changed no later than that. Without --state, every page has the file's time. The device keeps
+ * no time for each page.
+ *
+ * To close a proof's round when you made its edits yourself:
+ *
+ *   node skills/apply/read-marks.ts close <file.pdf> [--edits <n>] [--waiting "<line>"]... [--pull-request <url>]
+ *                                         [--sent <dir>] [--config <file>]
+ *
+ * `close` writes `<record name>.applied.json` beside the proof's record, as the freehand-apply
+ * skill does when your AI applies one: the day, how many edits, and the lines still waiting for
+ * an answer. A closed round is no longer `ready` in a scan. It never changes or removes the proof.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { basename } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readerFor } from '../../src/devices/index.ts'
-import { readMarkedPage, type Marked } from '../../src/ink/marks.ts'
-import { openPdf } from '../../src/ink/pdf.ts'
-import { encodePng, isBlank } from '../../src/ink/raster.ts'
-import { strip } from '../../src/ink/text.ts'
+import { isBlank } from '../../src/ink/raster.ts'
+import { drawMarked, type Page } from './draw-marks.ts'
+import { closeMain, main as scanMain } from './scan-marks.ts'
 
 interface Options { pdf: string; mark?: string; donePage?: number; out: string }
-interface Page { page: number; picture: string; page_text: string; marked: Marked[]; handwriting: string }
 export interface Result { pdf: string; pages: Page[]; done_page?: number; done_page_marked?: boolean }
 
 /** This file's own opening comment, as its usage. */
@@ -65,24 +100,10 @@ export function options(argv: string[]): Options | string {
 export async function readMarks(o: Options): Promise<Result> {
   const mark = o.mark ?? `${o.pdf}.mark`
   if (!existsSync(mark)) throw new Error(`no marks: ${mark} not found (nothing marked yet, or not synced)`)
-  mkdirSync(o.out, { recursive: true })
   let marked
   try { marked = readerFor(mark).marks(readFileSync(mark)) } catch (e) { throw new Error(`${basename(mark)}: ${(e as Error).message}`) }
-  const pdf = await openPdf(readFileSync(o.pdf))
-  const pages: Page[] = []
-  try {
-    for (const page of marked) {
-      const ink = page.picture()
-      if (isBlank(ink) || page.page < 1 || page.page > pdf.pages) continue
-      const read = await readMarkedPage(page, ink, await pdf.page(page.page), strip)
-      const picture = join(o.out, `page-${page.page}.png`)
-      writeFileSync(picture, encodePng(read.picture))
-      pages.push({ page: read.page, picture, page_text: read.page_text, marked: read.marked, handwriting: read.handwriting })
-    }
-  } finally {
-    await pdf.close()
-  }
-  pages.sort((a, b) => a.page - b.page)
+  mkdirSync(o.out, { recursive: true })
+  const pages = await drawMarked(o.pdf, marked.map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)), o.out)
   const result: Result = { pdf: basename(o.pdf), pages }
   if (o.donePage) {
     result.done_page = o.donePage
@@ -97,6 +118,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     console.log(usage())
     process.exit(0)
   }
+  if (argv[0] === 'scan') process.exit(await scanMain(argv.slice(1)))
+  if (argv[0] === 'close') process.exit(closeMain(argv.slice(1)))
   const o = options(argv)
   if (typeof o === 'string') {
     console.error(`usage: read-marks.ts <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>\nread-marks.ts: error: ${o}`)

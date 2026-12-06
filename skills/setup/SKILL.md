@@ -67,7 +67,7 @@ From the repo:
 
 ```sh
 npm ci && npm run check          # Node 22.18+
-npm run skills:link              # or: node tools/link-skills.ts --to <the agent's skills folder>
+freehand skills                  # or: freehand skills --to <the agent's skills folder>; in a clone, npm run skills:link
 npx playwright install chromium  # only to send markdown or web articles
 ```
 
