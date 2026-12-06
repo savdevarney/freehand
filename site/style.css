@@ -219,7 +219,7 @@ main > .halves { padding-top: 0; }
 
 /* ---- footer ---- */
 .foot {
-  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px;
   margin-top: 24px; padding-block: 18px 40px;
   border-top: 2px solid var(--ink);
 }
@@ -227,6 +227,8 @@ main > .halves { padding-top: 0; }
 /* For an AI agent that lands here: where to read first (llms.txt). A person can read it too. */
 .foot .for-agents { display: inline-flex; align-items: center; gap: 8px; padding: 0; background: none; font: 20px/1 var(--hand); color: var(--ink); }
 .foot .for-agents .icon { display: block; width: 30px; height: 30px; }
+/* The words sit level with the robot's neck, not its face: the neck is 35 of the drawing's 48 down. */
+.foot .for-agents span { position: relative; top: 8px; }
 .foot .for-agents:hover .icon { opacity: 0.6; }
 
 /* ---- the easter egg ---- */
