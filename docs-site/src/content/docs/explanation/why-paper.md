@@ -2,7 +2,7 @@
 title: Why paper
 description: Why Freehand puts a pen and an e-ink page in the middle of an AI workflow.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 Freehand's tagline is **keep your pen in the loop**. It keeps handwriting inside your AI workflow: you read, think and edit by hand, and an AI reads it all, connects it to what you already know, and hands it back as edits, notes and drafts. This page is about why the pen.

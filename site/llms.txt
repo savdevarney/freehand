@@ -17,6 +17,7 @@ If you are an AI agent helping someone use Freehand, follow its skills. They are
 ## Tutorials
 
 - [Your first proof](https://freehand.sh/docs/tutorials/first-proof/): Go from nothing to a proof on your e-ink device, and bring your handwritten marks back. About 20 minutes.
+- [An article on paper, there and back](https://freehand.sh/docs/tutorials/first-article/): Send a web page to your e-ink device as a reading copy, underline and write in the margin, and bring what you marked back as notes. About 15 minutes.
 - [A Google Doc on paper, there and back](https://freehand.sh/docs/tutorials/first-doc-loop/): Take a Google Doc round the whole loop from your own computer. Download it, send it as a proof, mark it by hand, and bring the marks back as edits. Nothing to install in Google. About 20 minutes.
 - [A repo on paper, there and back](https://freehand.sh/docs/tutorials/first-repo-loop/): Keep a draft in a git repo, send it as a proof from your laptop, mark it by hand, and bring the marks back as edits. Nothing runs in the cloud. About 30 minutes.
 - [Your first notebook pages](https://freehand.sh/docs/tutorials/first-notebook-pages/): Write on a Supernote notebook, sync, and have Freehand record and draw the new pages for your AI. About 15 minutes.
@@ -34,6 +35,9 @@ If you are an AI agent helping someone use Freehand, follow its skills. They are
 - [Set up Ask Agent](https://freehand.sh/docs/how-to/set-up-ask-agent/): Install the Ask Agent plugin on a Supernote, give it a Claude API key, and ask Claude a question from the page.
 - [Run the watcher as a launch agent](https://freehand.sh/docs/how-to/run-the-watcher-in-the-background/): Keep freehand watch checking your synced folders every minute on a Mac, without a terminal open.
 - [Step up to the cloud](https://freehand.sh/docs/how-to/step-up-to-the-cloud/): What the freehand script and GitHub Actions add to a local setup, and how to move over one piece at a time.
+- [Turn a reading copy's marks into notes](https://freehand.sh/docs/how-to/turn-a-copys-marks-into-notes/): Bring back what you underlined and wrote on a reading copy, all of it or only what's new, and what happens to your marks when the copy is sent again.
+- [Use Freehand with your own AI agent](https://freehand.sh/docs/how-to/use-your-own-ai-agent/): Give any AI agent Freehand's skills, whether it reads skill folders or only an instructions file, and have the watcher start it when you sync.
+- [When something doesn't arrive](https://freehand.sh/docs/how-to/when-something-doesnt-arrive/): A PDF that isn't on the device, marks that don't show up, notebook pages that aren't read, a watcher that does nothing. What to check, in order.
 
 ## Reference
 
@@ -46,5 +50,6 @@ If you are an AI agent helping someone use Freehand, follow its skills. They are
 ## Optional
 
 - [The loop](https://freehand.sh/docs/explanation/the-loop/): what Freehand is made of, and where each part can run.
+- [Proofs and reading copies](https://freehand.sh/docs/explanation/proofs-and-reading-copies/): the two kinds of PDF, and what your marks mean on each.
 - [The six seams](https://freehand.sh/docs/explanation/the-six-seams/): where a new device, format or agent plugs in.
 - [Source](https://github.com/savdevarney/freehand): the code, the skills and the issues.

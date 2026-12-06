@@ -2,7 +2,7 @@
 title: A repo on paper, there and back
 description: Keep a draft in a git repo, send it as a proof from your laptop, mark it by hand, and bring the marks back as edits. Nothing runs in the cloud. About 30 minutes.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 In this tutorial you will keep a draft in a git repo and take it round the whole loop: send it to your device as a proof, mark it with your pen, see what came back, turn the marks into edits, and send the next round. Every step runs on your own computer. There's no Apps Script, no GitHub and no token.

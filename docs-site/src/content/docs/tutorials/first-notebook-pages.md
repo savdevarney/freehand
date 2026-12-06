@@ -2,7 +2,7 @@
 title: Your first notebook pages
 description: Write on a Supernote notebook, sync, and have Freehand record and draw the new pages for your AI. About 15 minutes.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 In this tutorial you will write a page in a Supernote notebook, and then scan it: Freehand records the page and draws it, ready for your AI to read. By the end you'll have seen how Freehand keeps track of which pages are new, which have changed and which are read.

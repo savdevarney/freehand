@@ -14,7 +14,7 @@ freehand skills                       # into Claude Code: ~/.claude/skills
 freehand skills --to <skills folder>  # into another agent
 ```
 
-They are links, not copies, so the skills move on when Freehand does. Then ask in your own words: "send this to my Supernote", "apply my proof", "read my new pages".
+They are links, not copies, so the skills move on when Freehand does. Then ask in your own words: "send this to my Supernote", "apply my proof", "read my new pages". For an agent that isn't Claude Code, see [use Freehand with your own AI agent](/docs/how-to/use-your-own-ai-agent/).
 
 ## The skills
 
@@ -25,7 +25,7 @@ They are links, not copies, so the skills move on when Freehand does. Then ask i
 | [`freehand-apply`](https://github.com/savdevarney/freehand/blob/main/skills/apply/SKILL.md) | Apply the handwritten marks on a finished proof to its source (a Google Doc, a file in a git repo, or a plain file), and turn the marks on a reading copy into notes. | `marks scan`, `marks`, `marks close` |
 | [`freehand-read`](https://github.com/savdevarney/freehand/blob/main/skills/read/SKILL.md) | Read someone's handwritten notebook pages from a Supernote, page by page. | `pages scan`, `watch`, `supernote inspect`, `pages set`, `fetch` |
 | [`freehand-convert`](https://github.com/savdevarney/freehand/blob/main/skills/convert/SKILL.md) | The one way that works for each conversion Freehand needs, given what Google's connectors and Apps Script can and can't do. | `send`, `render`, `clip` |
-| [`freehand-adapt`](https://github.com/savdevarney/freehand/blob/main/skills/adapt/SKILL.md) | Change a fork of Freehand to fit someone's own setup. | `skills` |
+| [`freehand-adapt`](https://github.com/savdevarney/freehand/blob/main/skills/adapt/SKILL.md) | Change a fork of Freehand to fit someone's own setup. | `marks`, `send`, `init`, `watch`, `skills` |
 | [`google-doc-images`](https://github.com/savdevarney/freehand/blob/main/skills/google-doc-images/SKILL.md) | Place, replace and tag images in a Google Doc so they display, by asking the user's google-doc-images Apps Script through its Drive inbox; and keep a Doc's images as editable sources in its assets folder. | — |
 
 Some skills also use connectors (Google Drive, Google Docs) for the steps that happen in a Google account. Each one says what it needs at the top.

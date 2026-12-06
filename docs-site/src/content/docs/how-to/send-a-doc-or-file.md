@@ -10,6 +10,8 @@ Two choices: where it comes from (a markdown file, a web page or a Google Doc), 
 - A **proof** is one round of edits. It ends with a Done page, and every round is a new file. Your marks become edits to the source.
 - A **reading copy** is for reading. It keeps one name and is rewritten in place when the source changes, so your marks stay beside it. Your marks become notes, never edits.
 
+[Proofs and reading copies](/docs/explanation/proofs-and-reading-copies/) says why there are two.
+
 Either can go on a different page: larger type, no notes margin, room under each heading, the margin on the left. [Choose a page](/docs/how-to/choose-a-page/) shows how. With nothing said, you get a wide margin for notes on the right.
 
 :::tip[For your AI]

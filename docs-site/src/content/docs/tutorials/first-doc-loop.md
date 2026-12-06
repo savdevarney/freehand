@@ -2,7 +2,7 @@
 title: A Google Doc on paper, there and back
 description: Take a Google Doc round the whole loop from your own computer. Download it, send it as a proof, mark it by hand, and bring the marks back as edits. Nothing to install in Google. About 20 minutes.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 In this tutorial you will take a Google Doc round the whole loop: send it to your device as a proof, mark it with your pen, see what came back, make the edits in the Doc, and send the next round. Every step runs on your own computer. There's nothing to install in your Google account, and you don't need git or a folder of markdown.

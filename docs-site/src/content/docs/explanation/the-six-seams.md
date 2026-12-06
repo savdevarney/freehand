@@ -2,7 +2,7 @@
 title: The six seams
 description: The places a new device, format, page, sync app, trigger or notes system plugs into Freehand, and what every piece must keep.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 Freehand started as one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. It's built to grow past that. Everything that differs between one person's setup and another's sits at six seams. To support something new, you add a piece at one seam and leave the loop in the middle alone.
@@ -20,14 +20,30 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 Every seam is a small interface or a file contract with tests beside it. Nothing needs a framework.
 
+## Where each seam shows up
+
+The seams are where Freehand changes. The commands and skills are how you use it. Each seam is crossed by one job in [the loop](/docs/explanation/the-loop/), so each has its own commands and its own skill:
+
+| Seam | The job it's part of | Commands | Skill |
+|---|---|---|---|
+| **A way in** | Send | `freehand send`, `freehand clip` | `freehand-send`, `freehand-convert` |
+| **A page** | Send | `freehand render`, and `--page` on `freehand send` | `freehand-send` |
+| **A place** | Send, and bring it back | `freehand init` finds it; every command reads and writes there | `freehand-setup` |
+| **A device** | Bring it back | `freehand marks`, `freehand pages`, `freehand supernote` | `freehand-apply` and `freehand-read`, for the reading |
+| **A trigger** | Keep it going | `freehand watch` | `freehand-setup` |
+| **A way back** | Bring it back | none: this part is your AI's | `freehand-apply`, `freehand-read` |
+
+`freehand-adapt` is the skill for changing any of them, and its table is laid out by seam.
+
 ## What every piece keeps
 
-Whatever you add, the loop relies on five rules. A change that breaks one breaks it for everyone:
+Whatever you add, the loop relies on six rules. A change that breaks one breaks it for everyone:
 
 - **A proof is never replaced.** Each round is a new file, `<title> - proof <n>.pdf`, because e-ink devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is rewritten in place, so your marks stay beside it.
 - **Every page names its source, round and version** in its footer, so every mark maps back.
 - **The record and snapshot are written once.** Marks are read against the snapshot, the words exactly as printed, never against the source as it is now.
 - **Nothing is applied until the Done box is ticked.**
+- **The person's words are theirs.** Clear edits are applied, and everything else waits for a yes.
 - **Private stays private.** Pictures of handwriting are temporary, and state holds nothing the pages say.
 
 ## The seams, one at a time

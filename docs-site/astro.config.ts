@@ -74,8 +74,9 @@ export default defineConfig({
           items: [
             {
               label: 'The loop on your computer',
-              items: ['how-to/send-a-doc-or-file', 'how-to/choose-a-page', 'how-to/keep-a-repo-on-paper', 'how-to/apply-a-proof', 'how-to/review-your-marks',
-                'how-to/read-supernote-notebooks', 'how-to/put-an-image-in-a-notebook', 'how-to/run-the-watcher-in-the-background'],
+              items: ['how-to/send-a-doc-or-file', 'how-to/choose-a-page', 'how-to/keep-a-repo-on-paper', 'how-to/apply-a-proof', 'how-to/turn-a-copys-marks-into-notes',
+                'how-to/review-your-marks', 'how-to/read-supernote-notebooks', 'how-to/put-an-image-in-a-notebook', 'how-to/run-the-watcher-in-the-background',
+                'how-to/use-your-own-ai-agent', 'how-to/when-something-doesnt-arrive'],
             },
             { label: 'The loop on your cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
             { label: 'On your e-ink device', items: ['how-to/set-up-ask-agent'] },

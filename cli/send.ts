@@ -41,7 +41,7 @@ import { wantsJson } from '../src/output.ts'
 import { slugOf } from '../skills/setup/add-repo.ts'
 import { DEFAULT_CONFIG, readDrive } from './config.ts'
 import { invocation } from './freehand.ts'
-import { expand, localFolders } from './place.ts'
+import { expand, localFolders, settingsFile } from './place.ts'
 
 /** Options that take a value, so the value is never mistaken for the thing to send. */
 const VALUED = ['--title', '--page', '--folder', '--round', '--doc', '--html', '--drive', '--config', '--out', '--mode', '--date', '--images', '--revision', '--settings']
@@ -142,6 +142,9 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
   }
 
   const to = out ? null : place()
+  if (to && !existsSync(to.settings ?? settingsFile(to.drive))) {
+    throw new SendProblem(`${to.drive} has no freehand/settings.json, which says where the device's folders are. Run \`freehand init --drive "${to.drive}"\` to write one, or leave the files in a folder with --out <dir>`)
+  }
   const date = opt('--date') ?? new Intl.DateTimeFormat('en-CA', { timeZone: to ? timeZoneOf(to) : undefined }).format(new Date())
   const where = out ? ['--out', resolve(out)] : placing(to!)
   let args: string[]

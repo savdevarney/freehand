@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-// The landing page offers Ask Agent at freehand.sh/ask-agent, a redirect to one release's page, and
-// freehand.sh/ask-agent.snplg goes straight to its file. A new release changes versionName, and this
-// fails until both redirects and the page follow.
+// The landing page offers Ask Agent at freehand.sh/ask-agent, a redirect to the newest release's
+// page, and freehand.sh/ask-agent.snplg goes straight to its file. Both, and the version the page
+// names, are written by npm run docs:generate from versionName; this fails if they were edited by hand.
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 const { versionName } = JSON.parse(read('ask-agent/PluginConfig.json')) as { versionName: string }
 

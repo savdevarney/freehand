@@ -70,3 +70,33 @@ test('every skill is named in a guide a person would read', () => {
   for (const name of Object.keys(SKILLS)) assert.ok(guides.includes(name), name)
   assert.ok(existsSync(join(DOCS, 'reference/skills.md')))
 })
+
+// The seams and the loop's rules are written in three places: the docs' explanation, the repo's
+// extending guide, and the freehand-adapt skill an agent follows to change a fork. They say the same.
+const SEAMS_PAGE = 'docs-site/src/content/docs/explanation/the-six-seams.md'
+const KEEPERS = [SEAMS_PAGE, 'docs/extending.md', 'skills/adapt/SKILL.md']
+
+/** The rules under a "what every piece keeps" heading: each bullet's bold opening, without its last full stop. */
+function rulesIn(markdown: string): string[] {
+  const section = /^## (?:What every piece keeps|\d+\. Keep the contract)\n([\s\S]*?)(?=^## )/m.exec(markdown)?.[1] ?? ''
+  return [...section.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1].replace(/[.:]$/, ''))
+}
+
+test('the six seams have the same names wherever they are listed', () => {
+  // The page has two tables by seam (what plugs in, and where each shows up): both list the same six.
+  const listed = [...read(SEAMS_PAGE).matchAll(/^\| \*\*(A [\w ]+)\*\* \|/gm)].map((m) => m[1])
+  const seams = [...new Set(listed)]
+  assert.equal(seams.length, 6, `the seams page lists six seams, found: ${seams.join(', ')}`)
+  assert.equal(listed.length, 12, 'each seam is in both of the page\'s tables')
+  const extending = read('docs/extending.md'), adapt = read('skills/adapt/SKILL.md')
+  for (const seam of seams) {
+    assert.match(extending, new RegExp(`^## ${seam}\\b`, 'm'), `docs/extending.md has no section for "${seam}"`)
+    assert.ok(adapt.includes(`| **${seam}** |`), `freehand-adapt has no row for "${seam}"`)
+  }
+})
+
+test('the rules every piece keeps are the same list wherever they are written', () => {
+  const [first, ...rest] = KEEPERS.map((file) => ({ file, rules: rulesIn(read(file)) }))
+  assert.ok(first.rules.length >= 5, `${first.file} lists its rules`)
+  for (const other of rest) assert.deepEqual(other.rules, first.rules, `${other.file} and ${first.file} list different rules`)
+})

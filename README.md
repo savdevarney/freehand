@@ -89,7 +89,7 @@ The quickest way in: everything runs on your computer, and your sync app carries
 6. **See what came back:** `freehand marks scan` lists every marked PDF Freehand sent, and says which proofs are ready to apply. `--since <day>` keeps what changed since a day, and `--state <folder>` remembers what you've seen ([review your marks](https://freehand.sh/docs/how-to/review-your-marks/)).
 7. **Give your AI the skills:** `freehand skills` links them into Claude Code, so "apply my proof" and "read my new pages" work. Without an AI, `freehand marks scan --out <folder>` draws the pages and `freehand marks close` closes a round you edited by hand.
 
-That's the whole loop, on your computer. The tutorials walk one draft round it: [a Google Doc](https://freehand.sh/docs/tutorials/first-doc-loop/), or [a file in a git repo](https://freehand.sh/docs/tutorials/first-repo-loop/).
+That's the whole loop, on your computer. The tutorials walk it: [an article to read](https://freehand.sh/docs/tutorials/first-article/), or a draft to edit, as [a Google Doc](https://freehand.sh/docs/tutorials/first-doc-loop/) or [a file in a git repo](https://freehand.sh/docs/tutorials/first-repo-loop/). If something doesn't arrive, [start here](https://freehand.sh/docs/how-to/when-something-doesnt-arrive/).
 
 It stops while the computer is off. To keep sending and reading with the laptop shut, install everything below. A repo moves to CI by changing `placed_by: local` back to `workflow`.
 

@@ -55,15 +55,20 @@ test('what was sent, in a line', () => {
 
 test('send says what is wrong before it renders anything', async () => {
   const dir = scratch()
+  const drive = join(dir, 'drive')
+  mkdirSync(join(drive, 'freehand'), { recursive: true })
+  writeFileSync(join(drive, 'freehand', 'settings.json'), '{}')
   const said: string[] = []
   const say = (l: string): void => { said.push(l) }
-  await assert.rejects(main([join(dir, 'nope.md'), '--drive', dir], say), /no file at/)
+  await assert.rejects(main([join(dir, 'nope.md'), '--drive', drive], say), /no file at/)
   writeFileSync(join(dir, 'paper.pdf'), '%PDF')
-  await assert.rejects(main([join(dir, 'paper.pdf'), '--drive', dir], say), /isn't markdown/)
+  await assert.rejects(main([join(dir, 'paper.pdf'), '--drive', drive], say), /isn't markdown/)
   writeFileSync(join(dir, 'a.md'), '# A\n')
-  await assert.rejects(main([join(dir, 'a.md'), '--doc', 'not a doc', '--drive', dir], say), /--doc takes a Google Doc's link/)
+  await assert.rejects(main([join(dir, 'a.md'), '--doc', 'not a doc', '--drive', drive], say), /--doc takes a Google Doc's link/)
   // No drive named, and no config to read one from.
   await assert.rejects(main([join(dir, 'a.md'), '--config', join(dir, 'none.yml')], say), (e: Error) => e instanceof SendProblem && /run freehand init/.test(e.message) && /--out <dir>/.test(e.message))
+  // A drive nobody has set up: said plainly, before anything is rendered.
+  await assert.rejects(main([join(dir, 'a.md'), '--drive', dir], say), (e: Error) => e instanceof SendProblem && /has no freehand\/settings\.json/.test(e.message))
   assert.ok(new SendProblem('x').code === 2)
 })
 

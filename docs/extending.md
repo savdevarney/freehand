@@ -30,6 +30,7 @@ Whatever you add, the loop relies on these. A change that breaks one breaks it f
 - **The record and snapshot are written once** (`SentRecord` in `src/core.ts`, and `<record>.md`).
   Marks are read against the snapshot.
 - **Nothing is applied until the Done box is ticked.**
+- **The person's words are theirs.** Clear edits are applied, and everything else waits for a yes.
 - **Private stays private.** Pictures of handwriting are temporary; state holds nothing the pages say.
 
 ## A device

@@ -44,7 +44,7 @@ There's no set of marks to learn. A line through words usually means delete, a c
 
 ## Reading a copy's marks
 
-Marks on a reading copy are always notes, never edits. Ask your AI "read my marks on `<copy>`": it gives you the passages you underlined or highlighted and your margin notes, in your words, and puts them where you keep notes.
+Marks on a reading copy are always notes, never edits. Ask your AI "read my marks on `<copy>`": it gives you the passages you underlined or highlighted and your margin notes, in your words, and puts them where you keep notes. [Turn a reading copy's marks into notes](/docs/how-to/turn-a-copys-marks-into-notes/) has the rest.
 
 ## Without an AI
 

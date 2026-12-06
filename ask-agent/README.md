@@ -68,7 +68,7 @@ npx eslint src           # lint
 bash buildPlugin.sh      # package → build/outputs/AskAgent.snplg
 ```
 
-To release, set `versionName` (and bump `versionCode`) in `PluginConfig.json` and `src/app/version.ts`, commit, then push a tag that matches: `git tag ask-agent-v<versionName> && git push origin ask-agent-v<versionName>`. GitHub builds the plugin and attaches it to a release. Then point the site at it: the version in `site/_redirects` and in `site/index.html` (`npm test` fails until both match), and deploy the site.
+To release, set `versionName` (and bump `versionCode`) in `PluginConfig.json` and `src/app/version.ts`, commit, then push a tag that matches: `git tag ask-agent-v<versionName> && git push origin ask-agent-v<versionName>`. GitHub builds the plugin and attaches it to a release. Then point the site at it: `npm run docs:generate` writes the new version into `site/_redirects` and `site/index.html` (`npm run check` fails until it has), and deploy the site.
 
 Install with `npm ci`: `package-lock.json` pins the exact packages the plugin was tested with on a Supernote. Packaging needs only Node: the plugin has no native Android code, so the script
 skips the Gradle build. Keep React Native at **0.79.2** and keep `pluginID` in
