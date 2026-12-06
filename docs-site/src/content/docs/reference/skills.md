@@ -20,8 +20,8 @@ They are links, not copies, so the skills move on when Freehand does. Then ask i
 
 | Skill | What it's for | Commands it runs |
 |---|---|---|
-| [`freehand-setup`](https://github.com/savdevarney/freehand/blob/main/skills/setup/SKILL.md) | Set Freehand up for someone, or check an install. | `init`, `skills`, `check-settings`, `add-repo`, `marks scan`, `pages status`, `pages scan`, `send`, `watch` |
-| [`freehand-send`](https://github.com/savdevarney/freehand/blob/main/skills/send/SKILL.md) | Send a Google Doc or a markdown file to an e-ink device (a Supernote, or any e-ink device that syncs a Google Drive folder) as a PDF to mark up by hand. | `send`, `render`, `watch`, `paper`, `init`, `clip`, `supernote note`, `supernote inspect`, `supernote add` |
+| [`freehand-setup`](https://github.com/savdevarney/freehand/blob/main/skills/setup/SKILL.md) | Set Freehand up for someone, or check an install. | `init`, `skills`, `check-settings`, `add-repo`, `watch`, `send`, `marks scan`, `pages status`, `pages scan` |
+| [`freehand-send`](https://github.com/savdevarney/freehand/blob/main/skills/send/SKILL.md) | Send a Google Doc or a markdown file to an e-ink device (a Supernote, or any e-ink device that syncs a Google Drive folder) as a PDF to mark up by hand. | `send`, `render`, `init`, `watch`, `paper`, `clip`, `supernote note`, `supernote inspect`, `supernote add` |
 | [`freehand-apply`](https://github.com/savdevarney/freehand/blob/main/skills/apply/SKILL.md) | Apply the handwritten marks on a finished proof to its source (a Google Doc, a file in a git repo, or a plain file), and turn the marks on a reading copy into notes. | `marks scan`, `marks`, `marks close` |
 | [`freehand-read`](https://github.com/savdevarney/freehand/blob/main/skills/read/SKILL.md) | Read someone's handwritten notebook pages from a Supernote, page by page. | `pages scan`, `watch`, `supernote inspect`, `pages set`, `fetch` |
 | [`freehand-convert`](https://github.com/savdevarney/freehand/blob/main/skills/convert/SKILL.md) | The one way that works for each conversion Freehand needs, given what Google's connectors and Apps Script can and can't do. | `send`, `render`, `clip` |

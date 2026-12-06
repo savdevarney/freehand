@@ -23,7 +23,7 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 
 - **The person's drive.** On their computer, with the drive synced to disk, `--place` puts the PDF and its record straight into the device's folders, and nothing else is needed (step 6 of "Send markdown", below). Anywhere else, and for a Google Doc, the **Google Drive connector** (settings, records, uploads, the script's inbox).
 - **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
-- **Markdown and web articles** also need Playwright's Chromium, once: `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium` (in a clone, `npx playwright install chromium`).
+- **Markdown and web articles** also need Chromium, the browser Freehand prints with. `freehand init` gets it; on its own, `freehand init --chromium` does (about 100 MB, once; in a clone, `npx playwright install chromium`).
 - **Settings:** `freehand/settings.json` in the person's Drive (below). If it isn't there, run freehand-setup, or ask the person the questions it asks and write it yourself.
 
 ## Where things go
@@ -56,7 +56,7 @@ freehand: proof, error: <what went wrong>       skipped until someone edits the 
 
 A folder is a path under the e-ink device's documents folder; proofs always go to the proofs folder, so every open proof is in one place.
 
-**3. A git repo: `paper.yml` at the root.** Standing rules for copies (globs), a queue of proofs to send (each line removed once sent), files to follow, and how edits come back:
+**3. A git repo: `paper.yml` at the root.** Standing rules for copies (a folder such as `docs/`, or a glob), a queue of proofs to send (each line removed once sent), files to follow, and how edits come back:
 
 ```yaml
 copies:                  # kept current on the e-ink device; marks become notes

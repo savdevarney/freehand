@@ -13,10 +13,15 @@ When you're done, you will have seen the whole loop once: words go out to paper,
 
 You need:
 
-- **A Supernote** that syncs to Google Drive, and **Google Drive for desktop** on this computer, so the device's folders appear on disk. Right now Freehand reads pages and marks only from a Supernote.
-- **Node 22.18 or later.** Check with `node --version`.
+- **A Supernote** that syncs to Google Drive. Right now Freehand reads pages and marks only from a Supernote.
+- **A Mac, with [Google Drive for desktop](https://www.google.com/drive/download/)** installed and signed in, so the device's folders appear on this computer. Freehand is used every day on a Mac. On Linux or Windows nobody has reported trying it: there, tell `freehand init` where the drive is with `--drive <path>`.
+- **Node 22.18 or later.** Open the Terminal app and run `node --version`. If it says `command not found`, or a number below 22.18, install the LTS version from [nodejs.org](https://nodejs.org).
 
 Sync your Supernote once before you begin, so its `Supernote` folder is in Drive.
+
+:::tip[Not at home in a terminal?]
+An AI assistant that can run commands on your computer can do the typing, and you do the parts that need you: [have your AI set Freehand up](/docs/how-to/have-your-ai-set-it-up/).
+:::
 
 ## 1. Install the command
 
@@ -30,15 +35,7 @@ Now run:
 freehand --version
 ```
 
-It prints `0.6.1`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
-
-Freehand makes its PDFs with a browser, so install the one it uses, from the folder the command was installed into:
-
-```sh
-cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -
-```
-
-You do this once. It downloads a copy of Chromium for Freehand's own use, which takes a minute.
+It prints `0.6.2`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
 
 ## 2. Set it up
 
@@ -49,20 +46,24 @@ freehand init
 `init` asks three questions. Press Enter at each:
 
 1. **Which device?** The default is `supernote`, the only one for now.
-2. **Which drive?** It finds Google Drive for desktop in `~/Library/CloudStorage`. If you have more than one Google account, it lists them and you pick.
+2. **Which drive?** It finds Google Drive for desktop in `~/Library/CloudStorage` and prints `Your drive: ...`. With more than one Google account, it takes the one your Supernote syncs to, and asks only if that doesn't settle it.
 3. **Which repos should send to paper from here?** Leave this blank. A repo is something to try later: [keep a repo on paper](/docs/how-to/keep-a-repo-on-paper/).
 
-Then it writes your config to `~/.freehand/config.yml`, makes the folders Freehand needs in your drive, and sends a test page. You should see a line like:
+The folder it printed is what these docs call **your drive**: the top of your Google Drive, as it appears on this computer.
+
+Then it writes your config to `~/.freehand/config.yml` and makes the folders Freehand needs in your drive. Freehand makes its PDFs with a browser, so the first time, `init` downloads one for its own use: a copy of Chromium, about 100 MB, with a progress bar. Last, it sends a test page. You should see:
 
 ```text
-Sent "Freehand test page" to your reading copies. Sync the device and it will be there.
+placed copies/Freehand test page.pdf
+Sent "Freehand test page" as a reading copy (1 page). It's on the device after its next sync.
+Sync the device and the test page will be in your reading copies.
 ```
 
 Sync your Supernote. Open `Document`, then `study`, and you'll find **Freehand test page**. That page is a reading copy, one kind of thing Freehand sends. Now send a proof.
 
 ## 3. Write something to proof
 
-Make a file called `hello.md` anywhere you like:
+Make a file called `hello.md` in the folder your terminal is in (`pwd` prints which), with any plain-text editor:
 
 ```markdown
 # Hello, paper
@@ -123,7 +124,7 @@ Now draw the marked pages:
 freehand marks scan --out ~/proof-marks
 ```
 
-It prints a summary as JSON, with one entry for each page you marked, and draws a picture of each one in a folder named for the proof:
+It says where the pictures are, and draws one for each page you marked, in a folder named for the proof:
 
 ```text
 ~/proof-marks/supernote-document-proofs-my-first-proof-proof-1/page-1.png

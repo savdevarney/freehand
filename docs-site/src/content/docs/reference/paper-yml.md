@@ -15,7 +15,7 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `copies` | list | none | Reading copies, kept current on the device. Each entry is a glob (`docs/**/*.md`) or `{glob, folder, page}`. A copy is rewritten in place when its words, pictures, page or renderer change, so your marks stay beside it. Marks on a copy become notes. |
+| `copies` | list | none | Reading copies, kept current on the device. Each entry is a folder (`docs/`, every markdown file under it), a glob (`docs/**/*.md`, `docs/*.md` for one level) or `{glob, folder, page}`, where `glob` can be a folder too. A copy is rewritten in place when its words, pictures, page or renderer change, so your marks stay beside it. Marks on a copy become notes. |
 | `proofs` | list | none | Proofs to send, one round each. Each entry is a file or `{file, title, page}`. The line is removed from the file once it's sent. Without a `title`, a proof is called `<repo name> <the file's title>`. |
 | `folder` | text | the copies folder in `settings.json` | Where this repo's copies land, as a path under the device's documents folder (`study/my-repo`). A path written from the top of Drive (`Supernote/Document/study/my-repo`) works too. A `{glob, folder}` entry in `copies` overrides it for those files. |
 | `page` | text | your usual page | This repo's page, in [page words](/docs/reference/page/): `article`, `study large`. A `page` on a `copies` or `proofs` entry adds to it for those files, and a file's own frontmatter (`freehand: {page: worksheet}`) adds to both. When your laptop sends the repo, `page` in `settings.json` sits under all of them; a GitHub workflow can't read your settings, so say everything here. Not passed to a renderer of the repo's own. |
@@ -53,6 +53,15 @@ renderers:
     run: node tools/pdf/copy.mjs         # called as: <run> <file> --mode --title --round --date --out <dir>
     files: [tools/pdf/copy.mjs]          # its own files: a change to them sends every copy again
 ```
+
+A renderer is the repo's own code, run on your computer. So when you send the repo yourself, with `freehand send`, it runs. The background watcher runs one only for a repo you have listed under `run_renderers:` in `~/.freehand/config.yml`:
+
+```yaml
+repos: [~/code/my-repo]
+run_renderers: [~/code/my-repo]
+```
+
+Without that line the watcher stops at the repo and says so, and sends nothing from it.
 
 `run` is required. It runs from the repo's root and must print, as its last line, `{"pdf": "<path>", "pages": <n>}`. A copy's renderer may add `"to": "<folder>/<name>.pdf"` (under the documents folder) to name the copy itself, and a proof's may add `"done_page"`. A copy is never renamed once it's on the device, so a renderer that names copies must keep giving the same name. Freehand still writes the record and the snapshot.
 

@@ -132,11 +132,13 @@
     <div>
       <h2 id="start-title">ten minutes, no cloud setup</h2>
       <p>Your computer and your sync app do it all. You need Node 22.18 or later, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).</p>
+      <p>Then make <a href="/docs/tutorials/first-proof/">your first proof</a>: send a page, mark it up, and see your marks come back.</p>
+      <p>Not a terminal person? <a href="/docs/how-to/have-your-ai-set-it-up/">Have your AI set it up</a>: paste it one sentence, and do only the parts that need you.</p>
       <p>To keep it running with the laptop shut, <a href="https://github.com/savdevarney/freehand#install-everything-about-20-minutes">install everything</a> later.</p>
     </div>
     <pre class="sk terminal" tabindex="0"><code><span class="prompt">$</span> npm install -g @savdevarney/freehand
 <span class="prompt">$</span> freehand init
-<span class="aside"># finds your drive, writes the config, sends a test page</span>
+<span class="aside"># finds your drive, gets its browser, sends a test page</span>
 <span class="prompt">$</span> freehand watch --install
 <span class="aside"># checks every minute in the background (macOS)</span></code></pre>
   </section>

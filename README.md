@@ -82,9 +82,9 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example).
 
 1. **Install the command:** `npm install -g @savdevarney/freehand`
-2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, and sends a test page. Sync the device and the page is in your reading copies.
+2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, downloads the Chromium it prints with (about 100 MB, once), and sends a test page. Sync the device and the page is in your reading copies.
 3. **Send a file, a web page or a Google Doc:** `freehand send notes.md` sends a proof, and `freehand send <web address>` a reading copy of an article. For a Google Doc, download it as markdown (File, Download, Markdown) and run `freehand send "<Doc name>.md" --doc "<the Doc's link>"`.
-4. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and `freehand send` in the repo sends what's due. So does the watcher's next check.
+4. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send (`copies: [docs/]` keeps a whole folder on the device) ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and `freehand send` in the repo sends what's due. So does the watcher's next check.
 5. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).
 6. **See what came back:** `freehand marks scan` lists every marked PDF Freehand sent, and says which proofs are ready to apply. `--since <day>` keeps what changed since a day, and `--state <folder>` remembers what you've seen ([review your marks](https://freehand.sh/docs/how-to/review-your-marks/)).
 7. **Give your AI the skills:** `freehand skills` links them into Claude Code, so "apply my proof" and "read my new pages" work. Without an AI, `freehand marks scan --out <folder>` draws the pages and `freehand marks close` closes a round you edited by hand.
@@ -174,13 +174,23 @@ tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.
 
 Freehand started as one person's setup: a Supernote, Google Drive, Google Docs and a markdown notes repo. It's built to grow past that. [docs/extending.md](docs/extending.md) maps the seams where a new device, format, sync app or notes system plugs in, what each piece must keep, and the open work. The first big piece is a device profile, so a reMarkable or a Boox is one file. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps.
 
+Step by step, with what you should see at each one: [your first proof](https://freehand.sh/docs/tutorials/first-proof/). Rather not type commands? [Have your AI set Freehand up](https://freehand.sh/docs/how-to/have-your-ai-set-it-up/).
+
 For your own taste (your marks, your folders, your page), fork it: ask your AI to "adapt Freehand for my <device or tool>", and freehand-adapt knows where each choice lives and what must not break.
 
 **Ask for what you'd use:** [request a device, app or agent](https://github.com/savdevarney/freehand/issues/new?template=request.yml), or thumbs-up a [request that's already there](https://github.com/savdevarney/freehand/issues?q=is%3Aissue+is%3Aopen+label%3Aenhancement). The most-wanted get built first. Freehand is free and open source, and [sponsors'](https://github.com/sponsors/savdevarney) requests go to the front of the list.
 
 ## Privacy
 
-Freehand runs in your accounts: the script in your Google account, the skills in your AI agent. The script reads only the folders and Docs you point it at. The records of what was sent, with a copy of the text as printed, live in your own Drive. Nothing is sent anywhere else.
+Freehand has no server, no account and no analytics: nothing you send or write goes to its author. It runs in places that are already yours.
+
+- **On your computer,** the command reads the files and folders you name, and the PDFs travel through your own sync app. Sending a web article fetches that page, and an ad blocker's filter lists from GitHub.
+- **Your AI** reads your marks and pages from pictures, so those pictures go to your AI's provider, under your account with them.
+- **The script,** if you install it, runs as you in your Google account. It acts only on the Docs you tag and the folders in your settings, but Google has no permission that narrow, so it asks for access to all of your Drive and Docs.
+- **Send to paper,** if you use it, leaves each PDF on GitHub as a workflow artifact until the script places it (14 days at most).
+- **The records** of what was sent, with a copy of the text as printed, live in your own Drive.
+
+[What Freehand can see](https://freehand.sh/docs/explanation/what-freehand-can-see/) has all of it.
 
 Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page, plus your note. It goes straight from the e-ink device to Anthropic's API with your own key ([details](ask-agent/README.md)).
 

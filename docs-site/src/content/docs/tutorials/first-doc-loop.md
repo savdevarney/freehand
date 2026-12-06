@@ -85,7 +85,9 @@ The pictures are of your handwriting, so they go as soon as you've read them.
 
 ### With your AI
 
-This needs an AI agent that can edit your Google Docs: Claude with its Google Docs connector turned on, for example. Give it Freehand's skills, once:
+This needs one AI agent that can do two things: **run commands on this computer**, to read your marks, and **edit your Google Docs**, to make the edits. Claude Code with the Google Docs connector turned on does both. A chat assistant that can edit Docs but can't run commands can't read your marks: use "By hand" above, or [have an agent that can set Freehand up](/docs/how-to/have-your-ai-set-it-up/).
+
+Give the agent Freehand's skills, once:
 
 ```sh
 freehand skills
@@ -101,11 +103,13 @@ Either way, run `freehand marks scan` again. The line now ends `applied 2026-12-
 
 ## 7. Send the next round
 
-Download the Doc as markdown again, and run the same command:
+Download the Doc as markdown again. If the first download is still in your Downloads folder, your browser names the new one `Trip notes (1).md`, so send that file, and say the title so it's still the same proof:
 
 ```sh
-freehand send ~/Downloads/"Trip notes.md" --doc "<the Doc's link>"
+freehand send ~/Downloads/"Trip notes (1).md" --doc "<the Doc's link>" --title "Trip notes"
 ```
+
+If you deleted the first download, the new file is `Trip notes.md` again and the command from step 3 is the one to run.
 
 ```text
 placed proofs/Trip notes - proof 2.pdf
@@ -114,7 +118,6 @@ Sent "Trip notes" as proof 2 (2 pages). It's on the device after its next sync.
 
 It's a new file, `proof 2`, made from the Doc as it is now. Freehand counted the rounds of that title in `freehand/sent`. Round 1 stays where it is, with your marks beside it.
 
-If your browser named the second download `Trip notes (1).md`, add `--title "Trip notes"` so it's still the same title.
 
 ## What you've done
 

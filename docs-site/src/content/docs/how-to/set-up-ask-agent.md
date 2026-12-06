@@ -54,7 +54,7 @@ If it won't connect:
 - **"Site can't be reached"** usually means the computer and the Supernote are on different networks. Compare the first three numbers of their addresses. Join both to the same network name, or to your phone's hotspot.
 - **The page loads blank in Chrome.** Use Safari, or the `curl` command.
 - **"Network request failed".** The Supernote turns Wi-Fi off after syncing. Turn it back on.
-- **Other ways in:** a USB cable, or cloud sync once. With cloud sync, put the file in `Supernote/Document/ask-agent`, sync, tap **Load key file**, then sync again and empty your cloud trash. The key sits in your cloud storage for a few minutes.
+- **Other ways in:** a USB cable, or cloud sync once. With cloud sync, put the file in `Supernote/Document/ask-agent`, sync, tap **1. Read key file** and the two steps after it, then sync again and empty your cloud trash. The key sits in your cloud storage for a few minutes.
 
 To test without a real key, type any short text as the key and tap **Test key**. It should return `HTTP 401`, which proves the keyboard, the network and the plugin's network permission all work.
 
