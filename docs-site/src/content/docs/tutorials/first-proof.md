@@ -30,7 +30,7 @@ Now run:
 freehand --version
 ```
 
-It prints `0.4.0`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
+It prints `0.5.0`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
 
 Freehand makes its PDFs with a browser, so install the one it uses, from the folder the command was installed into:
 
