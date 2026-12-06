@@ -1,11 +1,13 @@
 /**
  * Skills, docs and commands stay in step. A skill is the recipe an agent follows and a guide is the
  * same recipe for a person; both may only name commands and options the `freehand` command has.
+ * The README and the other pages in the repo are held to the same, and to the files, docs pages
+ * and npm scripts they point at.
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { COMMANDS } from '../cli/freehand.ts'
 import { SKILLS } from '../cli/skill-list.ts'
 import { calls, codeIn, commandsIn, headerNotes, skills } from '../docs-site/scripts/reference.ts'
@@ -100,4 +102,96 @@ test('the rules every piece keeps are the same list wherever they are written', 
   const [first, ...rest] = KEEPERS.map((file) => ({ file, rules: rulesIn(read(file)) }))
   assert.ok(first.rules.length >= 5, `${first.file} lists its rules`)
   for (const other of rest) assert.deepEqual(other.rules, first.rules, `${other.file} and ${first.file} list different rules`)
+})
+
+// The pages in the repo itself (the README first) point at files, at pages of the docs, at npm
+// scripts and at commands. A page that names one that is gone sends a reader nowhere.
+/** Every hand-written page outside the docs site. */
+const REPO_PAGES = [...new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'script/README.md', 'brand/README.md', 'ask-agent/README.md',
+  ...mdIn('docs'), ...SKILL_FILES, 'skills/apply/marks.md', 'skills/google-doc-images/README.md'])]
+/** A page without its code, so an example of a link is not taken for one. */
+const prose = (markdown: string): string => markdown.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '')
+/** Where a page's links and pictures point. */
+const linksIn = (markdown: string): string[] => [
+  ...[...prose(markdown).matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => m[1]),
+  ...[...markdown.matchAll(/\b(?:src|srcset|href)="([^"]+)"/g)].map((m) => m[1]),
+]
+/** A heading's anchor, as GitHub and the docs site make it. */
+const anchorOf = (heading: string): string => heading.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-')
+const anchorsIn = (markdown: string): string[] => [...markdown.replace(/^```[\s\S]*?^```/gm, '').matchAll(/^#{1,6} (.+)$/gm)].map((m) => anchorOf(m[1]))
+
+test('every link to a file in the repo, and every link within a page, goes somewhere', () => {
+  for (const file of REPO_PAGES) {
+    const page = read(file)
+    for (const link of linksIn(page)) {
+      if (/^(?:[a-z]+:|\/)/.test(link)) continue // another site, or a path on freehand.sh
+      const [path, anchor] = link.split('#')
+      if (!path) {
+        assert.ok(anchorsIn(page).includes(anchor), `${file} links to #${anchor}, which is not one of its headings`)
+        continue
+      }
+      assert.ok(existsSync(join(ROOT, dirname(file), decodeURIComponent(path))), `${file} links to ${path}, which isn't there`)
+    }
+  }
+})
+
+test('every link to the docs names a page that exists, and a heading on it', () => {
+  for (const file of REPO_PAGES) {
+    for (const [, kind, slug, anchor] of read(file).matchAll(/https:\/\/freehand\.sh\/docs\/([a-z-]+)\/([a-z0-9-]+)\/?(?:#([a-z0-9-]+))?/g)) {
+      const page = [`${kind}/${slug}.md`, `${kind}/${slug}.mdx`].find((p) => existsSync(join(DOCS, p)))
+      assert.ok(page, `${file} links to freehand.sh/docs/${kind}/${slug}/, which is not a page of the docs`)
+      if (anchor) assert.ok(anchorsIn(readFileSync(join(DOCS, page), 'utf8')).includes(anchor), `${file} links to #${anchor} on ${page}, which is not one of its headings`)
+    }
+  }
+})
+
+test('every npm script a page names is one package.json has', () => {
+  const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts
+  // Ask Agent has a package.json of its own.
+  for (const file of [...new Set([...REPO_PAGES, ...WRITTEN])].filter((f) => !f.startsWith('ask-agent/'))) {
+    for (const [, name] of read(file).matchAll(/\bnpm run ([a-z][\w:-]*)/g)) assert.ok(name in scripts, `${file} says \`npm run ${name}\`, which package.json doesn't have`)
+  }
+})
+
+test('every page asks for the Node that package.json asks for', () => {
+  const wants = (JSON.parse(read('package.json')) as { engines: { node: string } }).engines.node.replace(/^>=/, '')
+  for (const file of [...new Set([...REPO_PAGES, ...WRITTEN])].filter((f) => !f.startsWith('ask-agent/'))) {
+    for (const [said, version] of read(file).matchAll(/\bNode (\d+\.\d+)\b/g)) assert.equal(version, wants, `${file} says "${said}", and package.json asks for ${wants}`)
+  }
+})
+
+test('the README names every command', () => {
+  const readme = read('README.md')
+  for (const name of Object.keys(COMMANDS)) assert.match(readme, new RegExp('`(?:freehand )?' + name + '\\b'), `the README never mentions \`freehand ${name}\``)
+})
+
+test('the README\'s map of the repo lists what is there, and nothing that is not', () => {
+  const map = /^```\n(README\.md {2,}this guide\n[\s\S]*?)^```/m.exec(read('README.md'))?.[1]
+  assert.ok(map, 'the README has its map of the repo')
+  // An entry is a path at the start of a line (a skill's folder is indented under skills/), then
+  // what it holds; a line that starts further in carries on the entry above it.
+  const entries: { path: string; says: string }[] = []
+  let parent = ''
+  for (const line of map.split('\n')) {
+    const m = /^( {0,2})(\S+) {2,}(\S.*)$/.exec(line)
+    if (!m) { if (entries.length) entries[entries.length - 1].says += ' ' + line.trim(); continue }
+    if (!m[1]) parent = m[2]
+    entries.push({ path: m[1] ? join(parent, m[2]) : m[2], says: m[3] })
+  }
+  const listed = entries.map((e) => e.path.replace(/\/$/, ''))
+  for (const { path, says } of entries) {
+    assert.ok(existsSync(join(ROOT, path)), `the README lists ${path}, which isn't there`)
+    if (!path.endsWith('/') || path === '.github/workflows/') continue
+    for (const [name] of says.matchAll(/\b[\w.-]+\.(?:ts|md|yml|py)\b/g)) assert.ok(existsSync(join(ROOT, path, name)), `the README says ${path} has ${name}, which isn't there`)
+  }
+  const foldersIn = (dir: string): string[] => readdirSync(join(ROOT, dir), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+  // Not in the map: what a tool makes (node_modules, dist), and what this repo's own sends leave (freehand).
+  for (const dir of foldersIn('.').filter((d) => !d.startsWith('.') && !['node_modules', 'dist', 'freehand'].includes(d))) {
+    assert.ok(listed.some((p) => p === dir || p.startsWith(`${dir}/`)), `the README's map leaves out ${dir}/`)
+  }
+  for (const dir of Object.values(SKILLS)) assert.ok(listed.includes(`skills/${dir}`), `the README's map leaves out skills/${dir}/`)
+  const workflows = entries.find((e) => e.path === '.github/workflows/')?.says ?? ''
+  for (const file of readdirSync(join(ROOT, '.github/workflows'))) {
+    assert.match(workflows, new RegExp(`\\b${file.replace(/\.ya?ml$/, '')}\\b`), `the README's map leaves out the workflow ${file}`)
+  }
 })

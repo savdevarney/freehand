@@ -51,6 +51,6 @@ Do these in order. Each one is safe to skip if you never set that part up.
 
 6. **The freehand script,** if you installed it: open [script.google.com](https://script.google.com), open the project, and delete it from its **Overview** page (the bin icon). That stops its checks. Then remove its access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
-7. **In a repo:** delete `paper.yml`, the `.freehand` folder and `.github/workflows/send-to-paper.yml`.
+7. **In a repo:** delete `paper.yml`, the `freehand` folder (its note of what was sent, `freehand/paper.json`) and `.github/workflows/send-to-paper.yml`.
 
 8. **Ask Agent:** remove it in **Settings**, **Apps**, **Plugins** on the Supernote, and revoke its API key in the [Claude Console](https://console.anthropic.com/settings/keys).
