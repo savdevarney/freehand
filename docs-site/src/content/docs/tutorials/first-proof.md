@@ -51,7 +51,7 @@ freehand init
 
 The folder it printed is what these docs call **your drive**: the top of your Google Drive, as it appears on this computer.
 
-Then it writes your config to `~/.freehand/config.yml` and makes the folders Freehand needs in your drive. Freehand makes its PDFs with a browser, so the first time, `init` downloads one for its own use: a copy of Chromium, about 100 MB, with a progress bar. Last, it sends a test page. You should see:
+Then it writes your config to `~/.freehand/config.yml` and makes the folders Freehand needs in your drive. Freehand makes its PDFs with a browser, so the first time, `init` downloads one for its own use: a copy of Chromium, about 100 MB, with a progress bar. Last, it sends a test page. Among its last lines you should see:
 
 ```text
 placed copies/Freehand test page.pdf
