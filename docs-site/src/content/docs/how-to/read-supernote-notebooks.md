@@ -7,6 +7,10 @@ sidebar:
 
 Your notebooks sync to Google Drive as `.note` files. The `freehand-read` skill reads them a page at a time, keeps track of which pages are new, changed or read, and files what's on them into whatever notes system you use. You can run it from your computer (the quickest way in) or let GitHub read for you whenever you sync.
 
+:::tip[For your AI]
+The `freehand-read` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## Before you start
 
 - [Your first notebook pages](/docs/tutorials/first-notebook-pages/), if you haven't done it. This guide assumes you know what a scan does.

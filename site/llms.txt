@@ -1,0 +1,50 @@
+# Freehand
+
+> Freehand sends documents to an e-ink device as PDFs to mark up by hand, and brings the marks and the handwritten notebook pages back to an AI agent. The whole loop runs on the person's own computer with the `freehand` command. The cloud (an Apps Script in their Google account, GitHub Actions) is an optional step up.
+
+If you are an AI agent helping someone use Freehand, follow its skills. They are the recipes for each job, written for agents, and a test keeps them in step with the commands. On the person's computer, `npm install -g @savdevarney/freehand` and then `freehand skills` links them into your skills folder (`--to <folder>` for one that isn't Claude Code's). Or read the one you need below. Follow a skill in place of anything you remember about Freehand.
+
+## Skills
+
+- [freehand-setup](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/setup/SKILL.md): Set Freehand up for someone, or check an install.
+- [freehand-send](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/send/SKILL.md): Send a Google Doc or a markdown file to an e-ink device (a Supernote, or any e-ink device that syncs a Google Drive folder) as a PDF to mark up by hand.
+- [freehand-apply](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/apply/SKILL.md): Apply the handwritten marks on a finished proof to its source (a Google Doc, a file in a git repo, or a plain file), and turn the marks on a reading copy into notes.
+- [freehand-read](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/read/SKILL.md): Read someone's handwritten notebook pages from a Supernote, page by page.
+- [freehand-convert](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/convert/SKILL.md): The one way that works for each conversion Freehand needs, given what Google's connectors and Apps Script can and can't do.
+- [freehand-adapt](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/adapt/SKILL.md): Change a fork of Freehand to fit someone's own setup.
+- [google-doc-images](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/google-doc-images/SKILL.md): Place, replace and tag images in a Google Doc so they display, by asking the user's google-doc-images Apps Script through its Drive inbox; and keep a Doc's images as editable sources in its assets folder.
+
+## Tutorials
+
+- [Your first proof](https://freehand.sh/docs/tutorials/first-proof/): Go from nothing to a proof on your e-ink device, and bring your handwritten marks back. About 20 minutes.
+- [A Google Doc on paper, there and back](https://freehand.sh/docs/tutorials/first-doc-loop/): Take a Google Doc round the whole loop from your own computer. Download it, send it as a proof, mark it by hand, and bring the marks back as edits. Nothing to install in Google. About 20 minutes.
+- [A repo on paper, there and back](https://freehand.sh/docs/tutorials/first-repo-loop/): Keep a draft in a git repo, send it as a proof from your laptop, mark it by hand, and bring the marks back as edits. Nothing runs in the cloud. About 30 minutes.
+- [Your first notebook pages](https://freehand.sh/docs/tutorials/first-notebook-pages/): Write on a Supernote notebook, sync, and have Freehand record and draw the new pages for your AI. About 15 minutes.
+
+## How-to guides
+
+- [Install the Apps Script with GitHub Actions](https://freehand.sh/docs/how-to/install-the-apps-script/): Put the freehand script into your Google account from a repo of yours, and move it to a newer release with a one-line change.
+- [Send a markdown file, a web page or a Google Doc](https://freehand.sh/docs/how-to/send-a-doc-or-file/): Get one document onto your e-ink device as a PDF, as a proof to edit or a reading copy to read and annotate.
+- [Choose a page](https://freehand.sh/docs/how-to/choose-a-page/): Pick the page a document is laid out on, by where you want to write and how you want it to read.
+- [Keep a repo's docs on paper](https://freehand.sh/docs/how-to/keep-a-repo-on-paper/): Send a git repo's markdown to your e-ink device whenever it changes, from your laptop or from GitHub Actions.
+- [Apply a proof's marks](https://freehand.sh/docs/how-to/apply-a-proof/): Have your AI turn the marks on a finished proof into edits, and keep what needs your yes for you.
+- [Read Supernote notebooks](https://freehand.sh/docs/how-to/read-supernote-notebooks/): Track your handwritten notebook pages, transcribe them with your AI, and file what's on them into your notes.
+- [Review your marks](https://freehand.sh/docs/how-to/review-your-marks/): See every marked PDF at once, what changed since a day or since you last looked, and which version each mark was made on.
+- [Put an image in a Supernote notebook](https://freehand.sh/docs/how-to/put-an-image-in-a-notebook/): Make a notebook with your images on its pages, to write on and around with the pen.
+- [Set up Ask Agent](https://freehand.sh/docs/how-to/set-up-ask-agent/): Install the Ask Agent plugin on a Supernote, give it a Claude API key, and ask Claude a question from the page.
+- [Run the watcher as a launch agent](https://freehand.sh/docs/how-to/run-the-watcher-in-the-background/): Keep freehand watch checking your synced folders every minute on a Mac, without a terminal open.
+- [Step up to the cloud](https://freehand.sh/docs/how-to/step-up-to-the-cloud/): What the freehand script and GitHub Actions add to a local setup, and how to move over one piece at a time.
+
+## Reference
+
+- [Commands](https://freehand.sh/docs/reference/commands/): every freehand command, with its own usage notes.
+- [Skills](https://freehand.sh/docs/reference/skills/): each skill, and the commands it runs.
+- [paper.yml](https://freehand.sh/docs/reference/paper-yml/): what a repo sends to paper.
+- [Watch config](https://freehand.sh/docs/reference/config/): ~/.freehand/config.yml.
+- [settings.json](https://freehand.sh/docs/reference/settings-json/): the device's folders.
+
+## Optional
+
+- [The loop](https://freehand.sh/docs/explanation/the-loop/): what Freehand is made of, and where each part can run.
+- [The six seams](https://freehand.sh/docs/explanation/the-six-seams/): where a new device, format or agent plugs in.
+- [Source](https://github.com/savdevarney/freehand): the code, the skills and the issues.

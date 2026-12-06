@@ -12,7 +12,7 @@ How to read the marks themselves: `marks.md`, beside this file. What the connect
 ## What you need
 
 - **The person's files.** On their computer, the synced drive on disk is enough: the proofs, the marks and the records in `freehand/sent` are all there, and nothing else is needed. Anywhere else, the **Google Drive connector**, signed in as the account that runs the freehand script.
-- **Node 22.18+** and the `freehand` command (`npm install -g @savdevarney/freehand`, or `npm ci` in a clone, where `freehand marks` is `node skills/apply/read-marks.ts`).
+- **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
 - To apply to a Doc, the **Google Docs connector**. To apply to a repo, a checkout of it, and push access if it has a remote.
 
 ## 1. Find proofs that are ready

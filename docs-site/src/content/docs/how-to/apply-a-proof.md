@@ -7,6 +7,10 @@ sidebar:
 
 When you tick the **Done** box on a proof's last page and sync, your AI can apply what you wrote: clear edits go into the source, and comments and questions wait for your yes. This is the job of the `freehand-apply` skill.
 
+:::tip[For your AI]
+The `freehand-apply` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## Before you start
 
 - Your AI agent has Freehand's skills. `freehand skills` links them into Claude Code (`~/.claude/skills`). For another agent, run `freehand skills --to <its skills folder>`.

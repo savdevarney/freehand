@@ -7,6 +7,10 @@ sidebar:
 
 `freehand marks scan` looks through your device's folders for marked PDFs and tells you what's there. It runs on your computer, from the folders your sync app keeps on disk. It only draws a page when you ask it to.
 
+:::tip[For your AI]
+The `freehand-apply` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## See everything that's marked
 
 ```sh

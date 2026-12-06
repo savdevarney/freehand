@@ -13,7 +13,7 @@ Turns one source into pages for a pen, and keeps a record of exactly what was se
 
 **Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
 - **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
-- **Markdown:** `render.ts` here, with Node and Playwright's Chromium.
+- **Markdown:** `freehand render`, with Node and Playwright's Chromium.
 
 Both follow `../../src/core.ts`, so every PDF is named, labelled, laid out and recorded the same way.
 
@@ -22,7 +22,8 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 ## What you need
 
 - **The person's drive.** On their computer, with the drive synced to disk, `--place` puts the PDF and its record straight into the device's folders, and nothing else is needed (step 6 of "Send markdown", below). Anywhere else, and for a Google Doc, the **Google Drive connector** (settings, records, uploads, the script's inbox).
-- **Markdown:** Node 22.18+ and Playwright's Chromium; `npm install` at the repo root.
+- **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
+- **Markdown and web articles** also need Playwright's Chromium, once: `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium` (in a clone, `npx playwright install chromium`).
 - **Settings:** `freehand/settings.json` in the person's Drive (below). If it isn't there, run freehand-setup, or ask the person the questions it asks and write it yourself.
 
 ## Where things go
@@ -121,7 +122,7 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 3. **The round:** one more than the highest round of this title and mode in `sent/` (`nextRound` in `src/core.ts`).
 4. **Render:**
    ```sh
-   node skills/send/render.ts <file.md> --mode proof --title "<title>" --source "<label>" --version "<short version>" \
+   freehand render <file.md> --mode proof --title "<title>" --source "<label>" --version "<short version>" \
      --source-ref '<json>' [--images four-steps,pipeline] [--page "<words>"] --round <n> --date <the person's local date> --out <scratch dir>
    ```
    - `--title`: the piece's name. For a repo, start with the repo's name ("my-app launch plan"), so the e-ink device's folder sorts by where proofs came from.
@@ -137,13 +138,13 @@ A **copy** follows its file anyway: when the file changes and has settled, the c
 
 A web page is markdown with one step in front: clip it, then render the markdown as a reading copy. It's always a copy, never a proof: it isn't the person's page, so marks on it come back as notes, like book notes, never edits. It goes in the articles folder (on a Supernote, `Document/articles`) by convention only; any folder works.
 
-1. **Clip it:** `node skills/send/clip.ts <url> --out <scratch dir> --date <the person's local date>`. It loads the page with an ad blocker, pulls out the article with Defuddle, saves its images beside the markdown, and writes `<slug>.md` (with a citation header) and `page.png` (what a reader sees). It prints a summary:
+1. **Clip it:** `freehand clip <url> --out <scratch dir> --date <the person's local date>`. It loads the page with an ad blocker, pulls out the article with Defuddle, saves its images beside the markdown, and writes `<slug>.md` (with a citation header) and `page.png` (what a reader sees). It prints a summary:
    - `blocked`: the site showed a bot check or an error. Never try to get past one. Read the page through the person's own signed-in browser instead (Claude in Chrome, on their computer): save the page's HTML (`document.documentElement.outerHTML`) to a file, or ask them to save it (Chrome: Save Page As, Webpage, HTML Only), then clip that with `--html <file>` (the url stays the article's address).
    - `looks_truncated`: a paywall or sign-up wall cut it short. Same fix: their signed-in browser, or a gift link. Never use text the page hides from its reader.
 2. **Check it** against `page.png` and the page: remove leftovers the extraction kept (newsletter boxes, "Related", "Advertisement", share buttons, audio-player text), keep figures with their captions, and never change the article's own words. Images that couldn't be downloaded are marked in the text; say so.
 3. **Render it as a copy:**
    ```sh
-   node skills/send/render.ts <slug>.md --mode copy --page article --title "<article title>" --source "<publication>: <article title>" \
+   freehand render <slug>.md --mode copy --page article --title "<article title>" --source "<publication>: <article title>" \
      --version "clipped <date>" --source-ref '{"kind":"web","url":"<url>","retrieved":"<date>"}' --round 1 --date <date> --out <dir>
    ```
    Links stay tappable in the PDF. Look at two or three pages. `--page article` is for reading straight through; leave it out if the person takes notes on articles and wants the margin. Without `--place`, add `--settings <their settings.json>` so their usual page applies.
@@ -154,12 +155,12 @@ A web page is markdown with one step in front: clip it, then render the markdown
 
 When the person wants an image *in a notebook*, to write on and around with the pen, and not a PDF to mark: a diagram to annotate, a photo to trace, a screenshot to think beside. It makes a new `.note` with one page for each image, or adds each image as a new page of a notebook they already have (below).
 
-1. **Make it:** `node src/devices/supernote/cli.ts note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
+1. **Make it:** `freehand supernote note <image>... --out "<name>.note" [--device nomad|manta|a6x]`. PNG, JPEG, WebP, GIF or SVG. The name is what the notebook is called on the device.
    - `--as layer` (the default) gives the image a layer of its own, over the page's template, which they can hide from the layers panel. `--as ink` puts it on the main layer, with their ink (on a Nomad the eraser leaves it alone there too). `--as template` makes it the page's template.
    - `--place top` (the default) leaves room to write under the image; `middle`; or `fill` for the whole page.
    - For a device with no pattern, or after a device update: `--like <a notebook that device wrote>`.
 2. **Place it** in the device's notebooks folder (on a Supernote, `Note`): upload it with the Drive connector, or on a computer that syncs the drive, write it straight there with `--out`.
-3. **Tell the person** to sync, and that this is new (a Nomad opens these; other models haven't been tried): if the notebook doesn't open or looks wrong, ask for what they see and the output of `node src/devices/supernote/cli.ts inspect` on a notebook their device made.
+3. **Tell the person** to sync, and that this is new (a Nomad opens these; other models haven't been tried): if the notebook doesn't open or looks wrong, ask for what they see and the output of `freehand supernote inspect` on a notebook their device made.
 
 No record is kept and nothing comes back by itself: once they've written in it, it is a notebook like any other, and `freehand-read` reads it.
 
@@ -169,7 +170,7 @@ When they name a notebook ("put this in my Meetings notebook", "after page 12").
 
 1. **Find the notebook** by the name they gave, under the device's notebooks folder. If two could be meant, ask which. If they named none, say which one you'd pick and why, or offer a new notebook.
 2. **Make sure the drive has their latest.** Ask them to sync the e-ink device first, unless they said they just did. Adding to a notebook they have written in since its last sync can lose one side's changes.
-3. **Add it:** `node src/devices/supernote/cli.ts add <image>... --to "<the notebook>.note" [--after <page>]`. With no `--after` the new page goes at the end. The new page has the template of the page it follows (their dots or lines carry on, and show through the image's white) with the image on a layer over it; only `--as template` replaces that. It prints the page each image is on, the copy it kept (`backup`), and a `note` when the page went somewhere other than asked: pass that on.
+3. **Add it:** `freehand supernote add <image>... --to "<the notebook>.note" [--after <page>]`. With no `--after` the new page goes at the end. The new page has the template of the page it follows (their dots or lines carry on, and show through the image's white) with the image on a layer over it; only `--as template` replaces that. It prints the page each image is on, the copy it kept (`backup`), and a `note` when the page went somewhere other than asked: pass that on.
 4. **Tell the person** which page it is on, to sync before writing in that notebook, and where the copy is. If the notebook doesn't open or a page looks wrong, copy the `backup` over it and ask what they saw.
 
 Never run `add` on a notebook in a folder the computer doesn't sync, upload the result over a notebook with a connector, or delete the copies it keeps.

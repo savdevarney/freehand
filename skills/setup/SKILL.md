@@ -5,7 +5,26 @@ description: "Set Freehand up for someone, or check an install: ask a few questi
 
 # freehand-setup
 
-Freehand needs one settings file in the person's Google Drive, a few folders, an Apps Script in their Google account, and the skills in their AI. You can do most of it. The script install needs them, in the browser, for about ten minutes. Do your part first, so their part is a short list.
+Start on the person's own computer: the whole loop runs there, in about ten minutes, with nothing installed in Google. The rest of this skill is the step up from that, for a Google Doc sent without a download and for everything that should carry on with the laptop shut. Offer the step up; don't assume it.
+
+## Start local
+
+On their computer, with the e-ink device's drive synced to disk (Google Drive for desktop, say):
+
+```sh
+npm install -g @savdevarney/freehand     # Node 22.18+
+freehand init                            # or: freehand init --drive "<the drive on disk>" [--repo <path>]...
+freehand skills                          # links these skills into ~/.claude/skills; --to <folder> for another agent
+cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -
+```
+
+`init` finds the drive, writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, and sends a test page. Ask them to sync and look for it. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages --state <state folder> status` what's waiting in their notebooks.
+
+From here they can send a markdown file, a web article, a Google Doc they downloaded as markdown, or a repo with a `paper.yml` (freehand-send), apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
+
+## The step up: the script in their Google account
+
+This part needs one settings file in the person's Google Drive with each folder's ID, an Apps Script in their Google account, and the skills in their AI. You can do most of it. The script install needs them, in the browser, for about ten minutes. Do your part first, so their part is a short list.
 
 What each piece is: the repo's `README.md`. What the connectors can and can't do: `../../docs/connectors.md`.
 
@@ -56,20 +75,22 @@ Write `settings.json` locally first, then check it:
 `notebooks` and `pages` are only for reading pages. `timeZone` dates what the script sends; without it the script uses its own, which is UTC as shipped. Then:
 
 ```sh
-node skills/setup/check-settings.ts <settings.json>
+freehand check-settings <settings.json>
 ```
 
 Fix anything it reports, then upload the file into `freehand/` with the Drive connector (`create_file`, `application/json`, `disableConversionToGoogleType: true`). If a `settings.json` is already there, the person may have set it up before: show them the differences and ask before replacing it. The connector can't rewrite a file it didn't create, so a replacement is a new file and the old one goes to the trash.
 
 ## 4. Your AI's side
 
-From the repo:
+If "Start local" is done, so is this. Otherwise:
 
 ```sh
-npm ci && npm run check          # Node 22.18+
-freehand skills                  # or: freehand skills --to <the agent's skills folder>; in a clone, npm run skills:link
-npx playwright install chromium  # only to send markdown or web articles
+npm install -g @savdevarney/freehand     # Node 22.18+
+freehand skills                          # or: freehand skills --to <the agent's skills folder>
+cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium && cd -   # only to send markdown or web articles
 ```
+
+In a clone of Freehand, `npm ci && npm run check` and `npm run skills:link` do the same.
 
 ## 5. Their side: one timed list
 
@@ -88,7 +109,7 @@ When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
 2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
-3. **Reading, if they asked for it:** `node skills/read/read-pages.ts --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
+3. **Reading, if they asked for it:** `freehand pages --state <state folder> status` runs, and a first `scan` with `--since` set to a date they choose lists the pages waiting.
 
 ## 7. Write down where things are
 
@@ -100,7 +121,7 @@ So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git 
 
 1. **For each repo,** in a checkout of its default branch:
    ```sh
-   node skills/setup/add-repo.ts <checkout> --time-zone <their zone> [--branch <default branch>]
+   freehand add-repo <checkout> --time-zone <their zone> [--branch <default branch>]
    ```
    It writes `paper.yml` (an empty queue, with examples in its comments) unless there is one, and `.github/workflows/send-to-paper.yml`, and prints the repo's `owner/name`. Commit them the way that repo takes changes: its own rules first (a pull request if it reviews everything), else straight to its default branch. Nothing runs until the workflow is on that branch.
 2. **Tell the script.** Add each `owner/name` to `freehand/repos.json` in Drive (`{"repos": ["owner/name", ...]}`) with the Drive connector: create it if it isn't there (then the connector can update it later), else update it. If the connector can't update it because another account made it, ask the person to add the lines, or set the script property `GITHUB_REPOS` instead.
@@ -112,4 +133,4 @@ So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git 
 
 ## Checking an existing install
 
-Run the steps in order, changing nothing yourself: read `settings.json` and run `check-settings.ts` on it, check that every folder id opens, drop a `scan` request in the inbox, and report what's working and the one thing to fix first.
+Run the steps in order, changing nothing yourself: read `settings.json` and run `freehand check-settings` on it, check that every folder id opens, drop a `scan` request in the inbox, and report what's working and the one thing to fix first.

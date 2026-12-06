@@ -9,6 +9,10 @@ Everything in the tutorials runs on your computer: you send from it, your sync a
 
 The cloud adds the things a computer can't do while it's shut, and the things that only happen inside a Google account. You can take one piece and leave the rest.
 
+:::tip[For your AI]
+The `freehand-setup` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## What each piece adds
 
 | You want | Add | It needs |

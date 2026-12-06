@@ -12,6 +12,10 @@ Two choices: where it comes from (a markdown file, a web page or a Google Doc), 
 
 Either can go on a different page: larger type, no notes margin, room under each heading, the margin on the left. [Choose a page](/docs/how-to/choose-a-page/) shows how. With nothing said, you get a wide margin for notes on the right.
 
+:::tip[For your AI]
+The `freehand-send` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## Send a markdown file
 
 Markdown is rendered on your computer. You need Node 22.18 or later and the Chromium that Freehand prints with. If you installed the command with `npm install -g`, get it once with `cd "$(npm root -g)/@savdevarney/freehand" && npx playwright install chromium`. In a clone, `npx playwright install chromium` does it.

@@ -13,6 +13,10 @@ Supernote doesn't publish its notebook format. Freehand writes notebooks the way
 
 Only images go in for now. To put words on a page, make them an image first: an SVG works. Typed text that the device can edit comes from [Ask Agent](/docs/how-to/set-up-ask-agent/), on the device itself.
 
+:::tip[For your AI]
+The `freehand-send` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## Make the notebook
 
 ```sh

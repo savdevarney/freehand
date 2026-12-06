@@ -12,6 +12,10 @@ A repo's `paper.yml` says which of its markdown files go to your device. Reading
 
 A repo is sent by one of them, never both. If this is your first repo, [a repo on paper, there and back](/docs/tutorials/first-repo-loop/) takes one draft the whole way round from your laptop. If your laptop already sends and you want it to carry on with the lid shut, see [step up to the cloud](/docs/how-to/step-up-to-the-cloud/).
 
+:::tip[For your AI]
+The `freehand-send` skill is this guide written for an agent, with `freehand-setup` for adding a repo. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
+:::
+
 ## 1. Write the `paper.yml`
 
 Put this at the repo's root. Every part is optional:

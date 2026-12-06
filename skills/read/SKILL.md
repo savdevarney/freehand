@@ -11,7 +11,7 @@ Two steps, with a status for each, so a long notebook can be read over several s
 
 ## What you need
 
-- **Node 22.18+** and Freehand's packages (`npm ci` in a clone, or the `freehand` command installed).
+- **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
 - **The notebooks:** on a Mac with Google Drive for desktop, they're already at `~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Supernote/Note/`. Otherwise, download the changed `.note` files with the Drive connector (`download_file_content`) into a scratch folder. A year's notebook can be hundreds of MB, so download only what changed since the last scan.
 - **A state folder** the person keeps, ideally in their notes repo, for example `freehand/pages/`. It's plain JSON (page ids, dates, ink fingerprints, statuses) with nothing about what the pages say, so it's safe to commit.
 - **Where notes go:** their notes system (a folder of markdown, Obsidian, a repo, a Google Doc). Ask once and save the answers in `freehand/settings.json`:
@@ -23,7 +23,7 @@ Two steps, with a status for each, so a long notebook can be read over several s
 ## 1. Scan
 
 ```sh
-node skills/read/read-pages.ts --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
+freehand pages --state <state folder> scan <notebook.note>... --out <scratch>/pages > <scratch>/scan.json
 ```
 
 Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the e-ink device knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
@@ -40,7 +40,7 @@ What the `.json` holds, beside the page's number, id and date:
 
 **A renamed notebook** keeps its state, pages read and all: the scan says `<old> is now <new>`. Its state file keeps its first name, so notes that point at it still do. A copy of a notebook starts new.
 
-**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `node src/devices/supernote/cli.ts inspect <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
+**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `freehand supernote inspect <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
 
 ## 2. Parse: transcribe each page
 
@@ -63,7 +63,7 @@ Oldest first. For each waiting page:
    keywords: [idea]
    ---
    ```
-4. **Mark it read:** `read-pages.ts --state <dir> set <notebook> <page> parsed`.
+4. **Mark it read:** `freehand pages --state <dir> set <notebook> <page> parsed`.
 
 When the person corrects a reading, fix the transcription, and add the correction to their glossary if they keep one.
 
@@ -89,6 +89,6 @@ Tell the person what's new, in a few lines grouped by topic: what you filed, and
 
 ## Reading automatically
 
-The freehand script's watcher (`../../script/watch.ts`) notices when a sync brings new pages and starts a GitHub workflow in the person's notes repo. `supernote.example.yml`, beside this file, is that workflow: a short file that calls Freehand's shared workflow (`../../.github/workflows/read-notebooks.yml`), so fixes on Freehand's main reach the person without copying anything again. Copy it into the notes repo as `.github/workflows/supernote.yml`. It downloads only the notebooks that changed (`fetch-notebooks.ts`, with a read-only Google service account), records every page, and, given an `ANTHROPIC_API_KEY` secret, has Claude follow this skill on the waiting pages and commit the notes. Its comments list the settings it needs. Without a key it only records what's waiting, and the reading happens in a session. Tested 2026-12-03 in a fresh private repo, as a new user would set it up: keyless sign-in, a year of real notebooks (about 650 MB) downloaded and recorded without a key, then a test notebook transcribed and filed by Claude, in about a minute. That test ran the workflow's first readers, written in Python. Run again 2026-12-05 with the readers rewritten in TypeScript, on that repo's state and as a new user from an empty one: the test notebook downloaded with keyless sign-in and recorded, then transcribed and filed by Claude.
+The freehand script's watcher (`../../script/watch.ts`) notices when a sync brings new pages and starts a GitHub workflow in the person's notes repo. `supernote.example.yml`, beside this file, is that workflow: a short file that calls Freehand's shared workflow (`../../.github/workflows/read-notebooks.yml`), so fixes on Freehand's main reach the person without copying anything again. Copy it into the notes repo as `.github/workflows/supernote.yml`. It downloads only the notebooks that changed (`freehand fetch`, with a read-only Google service account), records every page, and, given an `ANTHROPIC_API_KEY` secret, has Claude follow this skill on the waiting pages and commit the notes. Its comments list the settings it needs. Without a key it only records what's waiting, and the reading happens in a session. Tested 2026-12-03 in a fresh private repo, as a new user would set it up: keyless sign-in, a year of real notebooks (about 650 MB) downloaded and recorded without a key, then a test notebook transcribed and filed by Claude, in about a minute. That test ran the workflow's first readers, written in Python. Run again 2026-12-05 with the readers rewritten in TypeScript, on that repo's state and as a new user from an empty one: the test notebook downloaded with keyless sign-in and recorded, then transcribed and filed by Claude.
 
 To use a fork, change the file's `uses:` line and add `freehand-repo` under `with:`, as its comments say. If that repo is private, add a `FREEHAND_TOKEN` secret (a fine-grained token that can read its contents) and let the person's repos use its workflows (Settings, Actions, General, Access).

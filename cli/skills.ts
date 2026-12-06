@@ -15,6 +15,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { source } from '../src/where.ts'
+import { SKILLS } from './skill-list.ts'
 
 if (process.argv.includes('-h') || process.argv.includes('--help')) {
   console.log((/\/\*\*\n([\s\S]*?)\n \*\//.exec(readFileSync(fileURLToPath(import.meta.url), 'utf8'))?.[1] ?? '').replace(/^ \* ?/gm, ''))
@@ -22,7 +23,6 @@ if (process.argv.includes('-h') || process.argv.includes('--help')) {
 }
 const i = process.argv.indexOf('--to')
 const to = resolve(i >= 0 ? process.argv[i + 1] : join(homedir(), '.claude', 'skills'))
-const SKILLS: Record<string, string> = { 'freehand-send': 'send', 'freehand-convert': 'convert', 'freehand-apply': 'apply', 'freehand-read': 'read', 'freehand-setup': 'setup', 'freehand-adapt': 'adapt', 'google-doc-images': 'google-doc-images' }
 
 mkdirSync(to, { recursive: true })
 for (const [name, dir] of Object.entries(SKILLS)) {

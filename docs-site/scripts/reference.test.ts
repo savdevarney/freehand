@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { COMMANDS } from '../../cli/freehand.ts'
-import { commandsPage, configPage, headerNotes, schemaFile } from './reference.ts'
+import { calls, codeIn, commandsIn, commandsPage, configPage, headerNotes, llmsTxt, schemaFile, skillsPage } from './reference.ts'
+import { SKILLS } from '../../cli/skill-list.ts'
 import { configSchema } from '../../cli/config.schema.ts'
 
 test('a script\'s header comment loses its margin', () => {
@@ -21,4 +22,22 @@ test('the config page has a row for every key in the schema, and the schema file
   const page = configPage()
   for (const key of ['drive', 'notebooks', 'on.pages.then', 'on.marks.then', 'quiet_minutes', 'state']) assert.ok(page.includes(`| \`${key}\` |`), key)
   assert.deepEqual(JSON.parse(schemaFile()), JSON.parse(JSON.stringify(configSchema)))
+})
+
+test('only shell blocks and inline code count as commands, and words inside code do not', () => {
+  const md = 'Run `freehand marks scan --since 2026-12-01`, in `<the freehand folder>`.\n\n```sh\ncd x && freehand paper --place "$D" \\\n  --settings s.json | tee log\n```\n\n```text\n   freehand script (Apps Script)\n```\n'
+  assert.equal(codeIn(md).length, 3)
+  assert.deepEqual(calls(md), [{ command: 'paper', rest: ' --place "$D"    --settings s.json ' }, { command: 'marks', rest: ' scan --since 2026-12-01' }])
+  assert.deepEqual(commandsIn(md), ['paper', 'marks scan'])
+})
+
+test('the skills page and llms.txt name every skill, with a way to get them', () => {
+  for (const [name, dir] of Object.entries(SKILLS)) {
+    assert.ok(skillsPage().includes(`[\`${name}\`](https://github.com/savdevarney/freehand/blob/main/skills/${dir}/SKILL.md)`), name)
+    assert.ok(llmsTxt().includes(`[${name}](https://raw.githubusercontent.com/savdevarney/freehand/main/skills/${dir}/SKILL.md)`), name)
+  }
+  assert.ok(skillsPage().includes('| `marks scan`, `marks`, `marks close` |'), 'a skill is listed with the commands it runs')
+  assert.match(llmsTxt(), /^# Freehand\n\n> /)
+  for (const page of ['tutorials/first-proof/', 'tutorials/first-doc-loop/', 'how-to/step-up-to-the-cloud/']) assert.ok(llmsTxt().includes(`https://freehand.sh/docs/${page}`), page)
+  assert.ok(llmsTxt().includes('freehand skills'))
 })

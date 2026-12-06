@@ -83,7 +83,7 @@ export default defineConfig({
         },
         {
           label: 'Reference',
-          items: ['reference/commands', 'reference/config', 'reference/paper-yml', 'reference/settings-json', 'reference/page', typeDocSidebarGroup],
+          items: ['reference/commands', 'reference/skills', 'reference/config', 'reference/paper-yml', 'reference/settings-json', 'reference/page', typeDocSidebarGroup],
         },
         { label: 'Explanation', items: [{ autogenerate: { directory: 'explanation' } }] },
       ],
