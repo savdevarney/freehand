@@ -22,7 +22,7 @@ Put this at the repo's root. Every part is optional:
 
 ```yaml
 copies:                    # kept current on the device; marks become notes
-  - docs/**/*.md
+  - docs/                  # a folder: every markdown file under it. A glob works too: docs/guides/*.md
 folder: study/my-repo      # where this repo's copies go, under the device's documents folder
 proofs:                    # one round each, and the line is removed once it's sent
   - docs/plan.md

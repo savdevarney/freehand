@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, globRegex, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, globRegex, wholeFolder, placeFor, plan, readPaper, record, render, setupRenderers, summary, titleOf, type Plan, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -199,6 +199,19 @@ test('paper.yml is checked as it is read: a typo is said, not sent around', () =
   // What the docs show still reads, the key only an agent uses included.
   const p = readPaper('placed_by: local\nfollow: [docs/plan.md]\ncopies:\n  - docs/**/*.md\n  - {glob: "notes/*.md", folder: study/notes, page: article}\nproofs:\n  - {file: docs/plan.md, title: The plan}\npresets: {quiz: worksheet large}\n')
   assert.deepEqual([p.placedBy, p.copies.length, p.copies[1]?.folder, p.proofs[0]?.title, p.presets.quiz], ['local', 2, 'study/notes', 'The plan', 'worksheet large'])
+})
+
+test('a folder named under copies means every markdown file in it', () => {
+  assert.equal(wholeFolder('docs/'), 'docs/**/*.md')
+  assert.equal(wholeFolder('docs'), 'docs/**/*.md')
+  assert.equal(wholeFolder('./'), '**/*.md')
+  assert.equal(wholeFolder('docs/*.md'), 'docs/*.md')
+  assert.equal(wholeFolder('docs/a.md'), 'docs/a.md')
+  const p = readPaper('copies:\n  - docs/\n  - {glob: notes, folder: study/notes}\n')
+  assert.deepEqual(p.copies.map((c) => c.glob), ['docs/**/*.md', 'notes/**/*.md'])
+  const re = globRegex(p.copies[0]!.glob)
+  assert.ok(re.test('docs/a.md') && re.test('docs/deep/er/b.md'))
+  assert.ok(!re.test('docsy/a.md') && !re.test('docs/a.txt') && !re.test('a.md'))
 })
 
 test('a glob with an unclosed [ is refused, not looped on', () => {
