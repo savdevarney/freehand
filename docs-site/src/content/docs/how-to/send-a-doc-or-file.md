@@ -14,7 +14,7 @@ Either can go on a different page: larger type, no notes margin, room under each
 
 ## Send a Google Doc
 
-This needs the freehand script ([install the Apps Script](/docs/how-to/install-the-apps-script/)). Use whichever of these suits you. They all end in the same place.
+This is the one kind of sending that needs the cloud: the freehand script, running in your Google account ([step up to the cloud](/docs/how-to/step-up-to-the-cloud/)). Without it, export the Doc as markdown and send that, as below. With it, use whichever of these suits you. They all end in the same place.
 
 **From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the device. Each has a **Page** menu, if you want a page other than your usual one.
 

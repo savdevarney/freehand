@@ -30,7 +30,7 @@ Now run:
 freehand --version
 ```
 
-It prints `0.4.0`. Run `freehand` on its own and it lists every command it has. You will use four of them today.
+It prints `0.4.0`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
 
 Freehand makes its PDFs with a browser, so install the one it uses, from the folder the command was installed into:
 
@@ -105,26 +105,32 @@ Sync again.
 
 ## 6. Bring your marks back
 
-The Supernote saves your ink in a file beside the PDF, called `My first proof - proof 1.pdf.mark`. Check it arrived:
+The Supernote saves your ink in a file beside the PDF, called `My first proof - proof 1.pdf.mark`. Ask Freehand what has come back:
 
 ```sh
-ls "<your drive>/Supernote/Document/proofs"
+freehand marks scan
 ```
-
-Now read the marks:
-
-```sh
-freehand marks "<your drive>/Supernote/Document/proofs/My first proof - proof 1.pdf" --done-page 2 --out ~/proof-marks
-```
-
-`marks` prints a summary as JSON, with one entry for each page you marked, and draws a picture of each one:
 
 ```text
-~/proof-marks/page-1.png
-~/proof-marks/page-2.png
+My first proof - proof 1.pdf: 2 pages marked | last marked 2026-12-06 | proof 1 | Done page marked: ready to apply
 ```
 
-Open `page-1.png`. It's the PDF's own page with your pen on top of it, in red. That's what comes back: your handwriting, on the page you wrote it on. `page-2.png` is the Done page, and `done_page_marked` in the summary says your ink is on it.
+`scan` looks through your device's folders for the PDFs Freehand sent that have marks on them. It found your proof, and ink on its Done page. If it says `no marks found`, the sync hasn't finished: wait a moment and run it again.
+
+Now draw the marked pages:
+
+```sh
+freehand marks scan --out ~/proof-marks
+```
+
+It prints a summary as JSON, with one entry for each page you marked, and draws a picture of each one in a folder named for the proof:
+
+```text
+~/proof-marks/supernote-document-proofs-my-first-proof-proof-1/page-1.png
+~/proof-marks/supernote-document-proofs-my-first-proof-proof-1/page-2.png
+```
+
+Open `page-1.png`. It's the PDF's own page with your pen on top of it, in red. That's what comes back: your handwriting, on the page you wrote it on. `page-2.png` is the Done page.
 
 ## What you've done
 
@@ -138,6 +144,7 @@ rm -r ~/proof-marks
 
 ## Where to go next
 
-- **Let your AI make the edits.** Reading the marks is half of it. [Apply a proof's marks](/docs/how-to/apply-a-proof/) shows how your AI applies them to the source.
 - **Read your handwritten notebooks.** [Your first notebook pages](/docs/tutorials/first-notebook-pages/) is the next tutorial.
+- **Take a draft all the way round.** [A repo on paper, there and back](/docs/tutorials/first-repo-loop/) sends a file from a git repo, turns your marks into edits, and sends the next round.
+- **Let your AI make the edits.** [Apply a proof's marks](/docs/how-to/apply-a-proof/) shows how your AI applies them to the source.
 - **Understand what you just did.** [The loop](/docs/explanation/the-loop/) explains how the pieces fit.

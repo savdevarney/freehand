@@ -10,7 +10,7 @@ A repo's `paper.yml` says which of its markdown files go to your device. Reading
 - **Your laptop** (`placed_by: local`): `freehand watch` sees a new commit and sends. No GitHub setup, but it only runs while the computer is on.
 - **GitHub Actions** (`placed_by: workflow`, the default): a workflow renders on every push and the freehand script places the PDFs in Drive within a minute. It works with every computer off.
 
-A repo is sent by one of them, never both.
+A repo is sent by one of them, never both. If this is your first repo, [a repo on paper, there and back](/docs/tutorials/first-repo-loop/) takes one draft the whole way round from your laptop. If your laptop already sends and you want it to carry on with the lid shut, see [step up to the cloud](/docs/how-to/step-up-to-the-cloud/).
 
 ## 1. Write the `paper.yml`
 

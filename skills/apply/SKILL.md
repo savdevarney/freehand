@@ -11,23 +11,33 @@ How to read the marks themselves: `marks.md`, beside this file. What the connect
 
 ## What you need
 
-- The **Google Drive connector**, signed in as the account that runs the freehand script (records, PDFs, marks).
-- **Node 22.18+** and Freehand's packages (`npm ci` in a clone, or the `freehand` command installed), for `read-marks.ts`.
-- To apply to a Doc, the **Google Docs connector**. To apply to a repo, push access to it.
+- **The person's files.** On their computer, the synced drive on disk is enough: the proofs, the marks and the records in `freehand/sent` are all there, and nothing else is needed. Anywhere else, the **Google Drive connector**, signed in as the account that runs the freehand script.
+- **Node 22.18+** and the `freehand` command (`npm install -g @savdevarney/freehand`, or `npm ci` in a clone, where `freehand marks` is `node skills/apply/read-marks.ts`).
+- To apply to a Doc, the **Google Docs connector**. To apply to a repo, a checkout of it, and push access if it has a remote.
 
 ## 1. Find proofs that are ready
 
+**On their computer,** one command does it:
+
+```sh
+freehand marks scan --out <scratch>/pages > <scratch>/scan.json
+```
+
+It lists every marked PDF Freehand sent, from the folders in `~/.freehand/config.yml`, and draws each marked page. A proof to apply has `"ready": true`: ink on its Done page, and no `<record>.applied.json` yet. Each entry has the record's `source`, `version` and `done_page`; the snapshot is `<record>.md` in the sent folder. Skip to "Only when it's done" in step 2.
+
+**Through the Drive connector:**
+
 1. **Open rounds:** the records in `sent/` (from `freehand/settings.json`) with `mode: proof` and no `<name>.applied.json` beside them.
 2. **Marked?** For each one, look in the proofs folder for `<pdf>.mark` beside the record's `pdf`. No `.mark` means nothing is marked yet: skip it.
-3. **Get both files** into a scratch folder: the PDF and its `.mark` (Drive connector `download_file_content`, or copy them from Google Drive for desktop on a Mac). Get the snapshot too, `<record name>.md` in `sent/`.
+3. **Get both files** into a scratch folder: the PDF and its `.mark` (`download_file_content`). Get the snapshot too, `<record name>.md` in `sent/`.
 
 ## 2. Read the marks
 
 ```sh
-node skills/apply/read-marks.ts "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
+freehand marks "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
 ```
 
-It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the e-ink device's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
+(`freehand marks scan --out` has already done this for every PDF it listed.) It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the e-ink device's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
 
 **Only when it's done.** Apply a proof only when the Done page is among the marked pages *and* its picture shows the box ticked. Otherwise leave it, however much is marked, and say nothing: the person is still working on it, over as many sittings as they like.
 
@@ -55,17 +65,17 @@ The record's `source.kind` says where:
 **A Google Doc** (`google-doc`): edit in place with the Docs connector. Find each passage by its text, check it still reads as it did in the snapshot, then make the edit. A note beside a diagram is an edit to the diagram: change its source, re-render it and swap it with google-doc-images (`../convert/SKILL.md`, "A diagram into a Google Doc"). Waiting lines go to the person in your reply, quoting each passage.
 
 **A file in a git repo** (`git`): do what a person would.
-1. Clone the repo (`source.repo`) and branch from its main: `proof/<file stem>-<round>`.
+1. Use the checkout you're in if it is that repo (`source.repo`; for a repo with no remote, its folder's name), or clone it. Branch from its main: `proof/<file stem>-<round>`. With `source.edits: main` and no remote, work on main itself.
 2. Check what changed since the proof: `git diff <source.commit> main -- <source.path>`.
 3. Apply the clear edits to the file on that branch.
 4. Commit in the repo's own style (its AGENTS.md or CLAUDE.md, its recent log), saying the edits came from a handwritten proof, round n.
-5. Open a pull request listing each edit and each waiting line, or push to main if `source.edits` is `main` and the repo allows it. Let the repo's own checks run, and leave the merge to the person.
+5. Open a pull request listing each edit and each waiting line, or push to main if `source.edits` is `main` and the repo allows it. Let the repo's own checks run, and leave the merge to the person. A repo with no remote has nowhere to push: leave the commit where it is, and say which branch it's on.
 
 **A plain file** (`file`): edit it in place, and list what you changed and what's waiting.
 
 ## 5. Close the round
 
-1. **Write `<record name>.applied.json`** in `sent/`, beside the record, which is never changed:
+1. **Write `<record name>.applied.json`** in `sent/`, beside the record, which is never changed. On their computer, `freehand marks close "<pdf>" --edits <n> --waiting "<line>" [--pull-request <url>]` writes it:
    ```json
    {"applied": "2026-12-03", "edits": 12, "waiting": ["Part 2: 'is this one too many?'"], "pull_request": "<url>", "merge_commit": null}
    ```
@@ -75,7 +85,7 @@ The record's `source.kind` says where:
 
 ## A reading copy
 
-Marks on a copy (records with `mode: copy`, or a PDF in a copies or articles folder) are notes, never edits. Read them the same way, with `read-marks.ts` and no `--done-page`. Then give the person what they marked: the passages they underlined or highlighted (quoted only as far as they marked them), their margin notes in their words, and where each one sits. Put them where they keep notes, or in your reply if you don't know. A copy has no Done box and is never closed.
+Marks on a copy (records with `mode: copy`, or a PDF in a copies or articles folder) are notes, never edits. Read them the same way, with `freehand marks` and no `--done-page` (`freehand marks scan` lists them too, with `"mode": "copy"`). Then give the person what they marked: the passages they underlined or highlighted (quoted only as far as they marked them), their margin notes in their words, and where each one sits. Put them where they keep notes, or in your reply if you don't know. A copy has no Done box and is never closed.
 
 ## Rules
 

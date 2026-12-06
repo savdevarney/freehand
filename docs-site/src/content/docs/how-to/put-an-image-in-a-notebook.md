@@ -11,6 +11,8 @@ A PDF is for marking up. Sometimes you want the image in a **notebook** instead:
 Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. So far a Nomad has opened them; a Manta and an A6 X haven't been tried. Making a **new** notebook never touches the ones your device wrote. [Adding a page](#add-it-to-a-notebook-you-already-have) to one of those is newer still: read its cautions first.
 :::
 
+Only images go in for now. To put words on a page, make them an image first: an SVG works. Typed text that the device can edit comes from [Ask Agent](/docs/how-to/set-up-ask-agent/), on the device itself.
+
 ## Make the notebook
 
 ```sh

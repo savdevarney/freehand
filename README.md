@@ -86,6 +86,11 @@ The quickest way in: everything runs on your computer, and your sync app carries
 3. **Send a repo:** put a `paper.yml` at its root with `placed_by: local` and the files to send ([skills/send/SKILL.md](skills/send/SKILL.md), "Where things go"). Commit, and the next check sends what's due.
 4. **Watch:** `freehand watch` while you work, or `freehand watch --install` to check every minute in the background (macOS). New notebook pages are recorded and drawn for your AI, and `then:` in the config can start it: `claude -p "read my new pages in $FREEHAND_PAGES"`. `freehand watch --status` shows what it watches and what it has handled. Ctrl-C stops it cleanly, even in the middle of a check (nothing half-done is remembered; it exits 130, or 143 for SIGTERM).
 
+5. **See what came back:** `freehand marks scan` lists every marked PDF Freehand sent, and says which proofs are ready to apply. `--since <day>` keeps what changed since a day, and `--state <folder>` remembers what you've seen ([review your marks](https://freehand.sh/docs/how-to/review-your-marks/)).
+6. **Give your AI the skills:** `freehand skills` links them into Claude Code, so "apply my proof" and "read my new pages" work. Without an AI, `freehand marks scan --out <folder>` draws the pages and `freehand marks close` closes a round you edited by hand.
+
+That's the whole loop, on your computer. [A repo on paper, there and back](https://freehand.sh/docs/tutorials/first-repo-loop/) walks one draft round it.
+
 It stops while the computer is off. To keep sending and reading with the laptop shut, install everything below. A repo moves to CI by changing `placed_by: local` back to `workflow`.
 
 ## Install everything (about 20 minutes)

@@ -68,7 +68,19 @@ export default defineConfig({
       ],
       sidebar: [
         { label: 'Tutorials', items: [{ autogenerate: { directory: 'tutorials' } }] },
-        { label: 'How-to guides', items: [{ autogenerate: { directory: 'how-to' } }] },
+        // Local first: everything in the first group runs on the person's own computer. The cloud is a step up from it.
+        {
+          label: 'How-to guides',
+          items: [
+            {
+              label: 'On your computer',
+              items: ['how-to/send-a-doc-or-file', 'how-to/choose-a-page', 'how-to/keep-a-repo-on-paper', 'how-to/apply-a-proof', 'how-to/review-your-marks',
+                'how-to/read-supernote-notebooks', 'how-to/put-an-image-in-a-notebook', 'how-to/run-the-watcher-in-the-background'],
+            },
+            { label: 'A step up: the cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
+            { label: 'On the device', items: ['how-to/set-up-ask-agent'] },
+          ],
+        },
         {
           label: 'Reference',
           items: ['reference/commands', 'reference/config', 'reference/paper-yml', 'reference/settings-json', 'reference/page', typeDocSidebarGroup],

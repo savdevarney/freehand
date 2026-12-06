@@ -23,8 +23,9 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 | [`watch`](#watch) | watch the synced folders on this computer, and run a command when pages arrive |
 | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 | [`pages`](#pages) | notebook pages: what's new, changed and left to read, drawn for your AI |
-| [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink |
+| [`marks`](#marks) | the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan) |
 | [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
+| [`skills`](#skills) | give your AI agent Freehand's skills, by linking them into its skills folder |
 | [`init`](#init) | start local: write the config for watch, and send a test page |
 | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
@@ -255,7 +256,7 @@ skills/apply/read-marks.ts for those.
 
 ## marks
 
-`freehand marks` — the marks on a PDF, each marked page drawn with its ink.
+`freehand marks` — the marks on a PDF, each marked page drawn with its ink, or every marked PDF and what changed (scan).
 
 - **Runs:** [`skills/apply/read-marks.ts`](https://github.com/savdevarney/freehand/blob/main/skills/apply/read-marks.ts)
 
@@ -282,6 +283,43 @@ arrows, ticks and margin notes are not detected, so read those from the picture.
 the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
 `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
 the box is ticked.
+
+To see every marked PDF at once, and what changed:
+
+  node skills/apply/read-marks.ts scan [<folder | file.pdf>...] [--since YYYY-MM-DD] [--state <dir>]
+                                       [--against <commit>] [--out <dir>] [--sent <dir>] [--config <file>]
+
+`scan` looks through the folders you name for marked PDFs, Freehand's or not. With none named it
+uses your config (~/.freehand/config.yml, or --config): its `marks:` folders, or else the
+device's documents folder, for the PDFs Freehand sent.
+It prints JSON, one entry for each marked PDF: when its marks last changed (`marked_at`), each
+marked page, and, when the PDF is one Freehand sent, what it was sent as, from the record in
+--sent (by default the drive's freehand/sent): title, mode, round, version and source. A proof
+also has `done_page_marked`, `applied`, and `ready`: its Done page has ink and the round is
+still open. A line for each PDF goes to the terminal. Nothing is drawn or written without --out.
+
+  --since    only pages that changed on or after a day, and only the PDFs that have one.
+  --state    a folder you keep, to remember what you have seen. It holds a fingerprint of each
+             marked page's ink and a time, and nothing a mark says, so it's safe to commit. With
+             it each page is `new`, `changed` or `unchanged` since it was last drawn for you.
+  --against  a commit of the git repo the state folder is in: compare with what was remembered
+             then, so "what changed since that commit". It changes nothing.
+  --out      draw the pages, as above, into `<dir>/<pdf>/page-<n>.png`: all the pages listed, or
+             with --state (and no --since) only the new and changed ones. Those pages are then
+             remembered in --state as seen.
+
+A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
+changed no later than that. Without --state, every page has the file's time. The device keeps
+no time for each page.
+
+To close a proof's round when you made its edits yourself:
+
+  node skills/apply/read-marks.ts close <file.pdf> [--edits <n>] [--waiting "<line>"]... [--pull-request <url>]
+                                        [--sent <dir>] [--config <file>]
+
+`close` writes `<record name>.applied.json` beside the proof's record, as the freehand-apply
+skill does when your AI applies one: the day, how many edits, and the lines still waiting for
+an answer. A closed round is no longer `ready` in a scan. It never changes or removes the proof.
 ```
 
 ## supernote
@@ -340,6 +378,26 @@ the file here is the latest, and after, before writing in that notebook again.
 
 It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
 `note` is there when the pages went somewhere other than asked, and says why.
+```
+
+## skills
+
+`freehand skills` — give your AI agent Freehand's skills, by linking them into its skills folder.
+
+- **Runs:** [`cli/skills.ts`](https://github.com/savdevarney/freehand/blob/main/cli/skills.ts)
+
+The script's own notes:
+
+```text
+Give your AI agent Freehand's skills: sending, applying a proof's marks, reading notebook pages
+and the rest. Each skill is a folder of plain instructions; this links every one into the
+agent's skills folder (Claude Code: ~/.claude/skills; another agent's with --to <dir>).
+
+  node cli/skills.ts [--to <skills dir>]
+
+Links, not copies, so the skills move on when Freehand does: with `npm install -g` again, or a
+`git pull` in a clone. A folder of that name that isn't a link is left alone. It works the same
+from an installed copy and from a clone, and needs nothing but the files.
 ```
 
 ## init

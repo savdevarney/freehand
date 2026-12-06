@@ -76,4 +76,4 @@ The state folder stays. It has nothing private in it.
 
 ## What you've done
 
-You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/how-to/read-supernote-notebooks/).
+You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/how-to/read-supernote-notebooks/). The last tutorial takes a draft the whole way round: [a repo on paper, there and back](/docs/tutorials/first-repo-loop/).

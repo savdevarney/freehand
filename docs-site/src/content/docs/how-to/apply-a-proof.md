@@ -9,7 +9,7 @@ When you tick the **Done** box on a proof's last page and sync, your AI can appl
 
 ## Before you start
 
-- Your AI agent has Freehand's skills. From a clone of Freehand, `npm run skills:link` links them into Claude Code (`~/.claude/skills`). For another agent, run `node tools/link-skills.ts --to <its skills folder>`.
+- Your AI agent has Freehand's skills. `freehand skills` links them into Claude Code (`~/.claude/skills`). For another agent, run `freehand skills --to <its skills folder>`.
 - You have a proof on your device that you've marked, with the Done box ticked, and synced.
 
 ## Apply it
@@ -22,7 +22,7 @@ Or just "apply my proof". If `freehand watch` has a `marks:` folder in its confi
 
 Here's what the skill does:
 
-1. **Finds the open rounds:** the records in `freehand/sent/` for proofs with no `.applied.json` beside them, and checks that the proofs folder has a `.mark` file for each.
+1. **Finds the proofs that are ready** with `freehand marks scan`: the ones with ink on the Done page and no `.applied.json` beside their record in `freehand/sent/`.
 2. **Reads the marks** with `freehand marks`, which draws each marked page with your ink over the PDF's own page.
 3. **Applies a proof only when it's done.** The Done page must be among the marked pages and its picture must show the box ticked. Otherwise it leaves the proof alone and says nothing.
 4. **Matches each mark to the words you saw,** using the proof's snapshot (the words exactly as printed), never the source as it is now.
@@ -43,4 +43,4 @@ Marks on a reading copy are always notes, never edits. Ask your AI "read my mark
 
 ## Without an AI
 
-`freehand marks` on its own draws the pages and prints what it found. [Your first proof](/docs/tutorials/first-proof/) walks through it.
+`freehand marks scan --out <folder>` draws the marked pages for you to read. Make the edits yourself, then close the round with `freehand marks close`, so the proof stops showing as ready. [A repo on paper, there and back](/docs/tutorials/first-repo-loop/#by-hand) walks through it, and [review your marks](/docs/how-to/review-your-marks/) has the rest.

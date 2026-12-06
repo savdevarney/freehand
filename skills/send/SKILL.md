@@ -21,7 +21,7 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 
 ## What you need
 
-- The **Google Drive connector** (settings, records, uploads, the script's inbox).
+- **The person's drive.** On their computer, with the drive synced to disk, `--place` puts the PDF and its record straight into the device's folders, and nothing else is needed (step 6 of "Send markdown", below). Anywhere else, and for a Google Doc, the **Google Drive connector** (settings, records, uploads, the script's inbox).
 - **Markdown:** Node 22.18+ and Playwright's Chromium; `npm install` at the repo root.
 - **Settings:** `freehand/settings.json` in the person's Drive (below). If it isn't there, run freehand-setup, or ask the person the questions it asks and write it yourself.
 

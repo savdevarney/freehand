@@ -10,7 +10,7 @@ Your notebooks sync to Google Drive as `.note` files. The `freehand-read` skill 
 ## Before you start
 
 - [Your first notebook pages](/docs/tutorials/first-notebook-pages/), if you haven't done it. This guide assumes you know what a scan does.
-- Your AI agent has Freehand's skills (`npm run skills:link` from a clone).
+- Your AI agent has Freehand's skills: `freehand skills` links them into Claude Code, and `--to <folder>` into another agent.
 - A **state folder**, ideally in your notes repo, for example `freehand/pages/`. It holds page ids, dates, ink fingerprints and statuses, with nothing about what your pages say, so it's safe to commit.
 
 ## From your computer
