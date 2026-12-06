@@ -33,7 +33,7 @@ To send a Doc, it makes a copy, lays the copy out for the e-ink device (6 × 8 i
 
 Then tag a Doc: in Drive, open its Details and add the line `freehand: proof` to its description. Within five minutes (or run `scanNow`) the proof is in your e-ink device's proofs folder and the line says `freehand: proof 1 sent <date>`.
 
-**Keeping it current:** paste a newer release's `freehand-Code.js` (and `freehand-appsscript.json` when it changed). Or install from a repo of yours with [`install.example.yml`](install.example.yml), or `npm run scripts:push` with [clasp](https://github.com/google/clasp) from a clone (the main [README](../README.md), "Keeping the scripts current"). Your script properties, triggers and the panel's install stay.
+**Keeping it current:** paste a newer release's `freehand-Code.js` (and `freehand-appsscript.json` when it changed). Or install from a repo of yours with [`install.example.yml`](install.example.yml), or `npm run scripts:push` with [clasp](https://github.com/google/clasp) from a clone (the main [README](../README.md), "Keeping it current"). Your script properties, triggers and the panel's install stay.
 
 ## Good to know
 
@@ -42,7 +42,8 @@ Then tag a Doc: in Drive, open its Details and add the line `freehand: proof` to
 - **Images are found again by their tag** (alt title), which google-doc-images sets. Untagged images are numbered by position.
 - **Quotas:** scheduled scripts get about 90 minutes a day on a personal Google account, 6 hours on Google Workspace. Checking every minute takes a few seconds a time; each Doc sent takes ten to thirty.
 - **Copies are rewritten in place** (same Drive file), which should keep your marks on the e-ink device. Not yet tested on a Supernote.
+- **Sending the same words twice changes nothing.** A copy from a repo that is word for word what was last sent is left as it is, and the same words never make a second proof. The script knows by the fingerprint filed with each record in `freehand/sent`.
 
 ## Working on it
 
-The source is TypeScript: [`main.ts`](main.ts), plus the rules it shares with the markdown renderer in [`../src/core.ts`](../src/core.ts). `npm run build` bundles both into `dist/Code.js`; `npm run check` type-checks against Google's Apps Script types, fails if `dist/` is stale, and runs the tests, which run the built file against a fake Google Drive ([`main.test.ts`](main.test.ts)).
+The source is TypeScript: [`main.ts`](main.ts) (sending Docs, and the inbox), [`watch.ts`](watch.ts) (the watcher), [`panel.ts`](panel.ts) (the panel in Docs) and [`paper.ts`](paper.ts) (placing what Send to paper rendered), plus the rules they share with the `freehand` command in [`../src/core.ts`](../src/core.ts), [`../src/place.ts`](../src/place.ts) and [`../src/watch.ts`](../src/watch.ts). The script and the command run the same rules, so they can't come apart. `npm run build` bundles both into `dist/Code.js`; `npm run check` type-checks against Google's Apps Script types, fails if `dist/` is stale, and runs the tests, which run the built file against a fake Google Drive ([`main.test.ts`](main.test.ts)).
