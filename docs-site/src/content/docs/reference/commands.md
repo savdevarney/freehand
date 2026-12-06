@@ -192,8 +192,9 @@ config lists, and leaves one that has the workflow to the workflow. `freehand se
 repo, always sends. Whoever sends second finds it done: what was sent is in the repo, and the
 placer leaves alone a copy or a proof that is the same as the last one (src/place.ts).
 
-An older paper.yml may say `placed_by: local`. It is still read for now, and tells the workflow
-to leave the repo to a computer; `placed_by: workflow` does nothing.
+An older paper.yml may have a `placed_by` line. It is still read for now, as it always was: any
+value but `workflow` (`local`, or a word of the repo's own such as `mac`) tells the workflow to
+leave the repo to a computer, and `placed_by: workflow` does nothing.
 
 Settings come from the environment: PAPER_MANIFEST (default freehand/paper.json), PAPER_TIME_ZONE
 (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)

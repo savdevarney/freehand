@@ -182,7 +182,6 @@ test('the plan says what is due and who has it, and never that something was sen
 })
 
 test('paper.yml is checked as it is read: a typo is said, not sent around', () => {
-  assert.throws(() => readPaper('placed_by: locl\n'), /placed_by should be workflow or local, not "locl"/)
   assert.throws(() => readPaper('edits: mian\n'), /edits should be pull-request or main, not "mian"/)
   assert.throws(() => readPaper('copies: docs\/*.md\n'), /copies should be a list/)
   assert.throws(() => readPaper('copies:\n  - folder: study\n'), /copies\[0\] needs a glob/)
@@ -195,7 +194,7 @@ test('paper.yml is checked as it is read: a typo is said, not sent around', () =
   assert.throws(() => readPaper('- a\n- b\n'), /should be a set of keys/)
   assert.throws(() => readPaper('copies: [\n'), /isn't valid YAML/)
   // Every problem at once, so it is fixed in one go.
-  assert.throws(() => readPaper('placed_by: locl\nedits: mian\n'), (e: Error) => e.message.split('\n').length === 3)
+  assert.throws(() => readPaper('presets:\n  quiz: 5\nedits: mian\n'), (e: Error) => e.message.split('\n').length === 3)
   // What the docs show still reads, the key only an agent uses included.
   const p = readPaper('placed_by: local\nfollow: [docs/plan.md]\ncopies:\n  - docs/**/*.md\n  - {glob: "notes/*.md", folder: study/notes, page: article}\nproofs:\n  - {file: docs/plan.md, title: The plan}\npresets: {quiz: worksheet large}\n')
   assert.deepEqual([p.placedBy, p.copies.length, p.copies[1]?.folder, p.proofs[0]?.title, p.presets.quiz], ['local', 2, 'study/notes', 'The plan', 'worksheet large'])
@@ -257,6 +256,10 @@ test('each sender is chosen where it is set up, and only the watcher steps aside
   // An older paper.yml: placed_by: local still keeps the workflow off, and the watcher on.
   assert.match(leftTo({ placedBy: 'local' }, { here: false, unlessWorkflow: false, workflow }) ?? '', /placed_by: local, which leaves this repo to a computer.*going away/)
   assert.equal(leftTo({ placedBy: 'local' }, { here: true, unlessWorkflow: true, workflow }), null)
+  // The key was never checked before, so a repo may have a word of its own there. It reads as it always did.
+  assert.equal(readPaper('placed_by: mac\n').placedBy, 'mac')
+  assert.match(leftTo({ placedBy: 'mac' }, { here: false, unlessWorkflow: false, workflow }) ?? '', /placed_by: mac, which leaves this repo to a computer/)
+  assert.equal(leftTo({ placedBy: 'mac' }, { here: true, unlessWorkflow: true, workflow }), null)
 })
 
 test('a sender that lost its note of what it sent sends nothing twice, and a repeated proof keeps its place in the queue', () => {

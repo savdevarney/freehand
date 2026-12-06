@@ -81,8 +81,10 @@ export function repoNote(repo: string): string | null {
   const file = join(repo, 'paper.yml')
   if (!existsSync(file)) return 'it has no paper.yml yet, so there is nothing to send. https://freehand.sh/docs/reference/paper-yml/ says what goes in one.'
   const workflow = workflowFor(repo)
-  const local = ((parse(readFileSync(file, 'utf8')) ?? {}) as { placed_by?: string }).placed_by === 'local'
-  if (workflow && !local) return `it has the Send to paper workflow (${workflow}), so GitHub sends it and the watcher leaves it alone. \`freehand send\` in it still sends from here.`
+  const placedBy = ((parse(readFileSync(file, 'utf8')) ?? {}) as { placed_by?: unknown }).placed_by
+  // An older paper.yml: any placed_by but `workflow` keeps the workflow off (skills/send/send-to-paper.ts).
+  const workflowOff = placedBy !== undefined && placedBy !== null && placedBy !== 'workflow'
+  if (workflow && !workflowOff) return `it has the Send to paper workflow (${workflow}), so GitHub sends it and the watcher leaves it alone. \`freehand send\` in it still sends from here.`
   return null
 }
 
