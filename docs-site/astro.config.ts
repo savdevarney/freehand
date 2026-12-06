@@ -73,12 +73,12 @@ export default defineConfig({
           label: 'How-to guides',
           items: [
             {
-              label: 'On your computer',
+              label: 'The loop on your computer',
               items: ['how-to/send-a-doc-or-file', 'how-to/choose-a-page', 'how-to/keep-a-repo-on-paper', 'how-to/apply-a-proof', 'how-to/review-your-marks',
                 'how-to/read-supernote-notebooks', 'how-to/put-an-image-in-a-notebook', 'how-to/run-the-watcher-in-the-background'],
             },
-            { label: 'A step up: the cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
-            { label: 'On the device', items: ['how-to/set-up-ask-agent'] },
+            { label: 'The loop on your cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
+            { label: 'On your e-ink device', items: ['how-to/set-up-ask-agent'] },
           ],
         },
         {
