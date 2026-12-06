@@ -21,6 +21,7 @@
  * script property, so a run that times out halfway never sends a proof twice.
  */
 
+import { newestRecordLike, parseRecordName } from '../src/core.ts'
 import { placeEntry as place, type Batch, type PaperEntry, type Placed, type Store } from '../src/place.ts'
 
 interface Artifact { id: number; name: string; created_at: string; expired: boolean }
@@ -147,7 +148,8 @@ function pullRepo(repo: string, folders: PaperFolders, started: number, placed: 
       const pdf = files[e.file]
       if (!pdf) throw new Error(`${a.name}: ${e.file} is missing`)
       const result = placeEntry(e, pdf.setName(e.name).setContentType('application/pdf'), folders)
-      if (e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId))
+      // Nothing is filed for what was left as it is: its record is the one already there.
+      if (!result.unchanged && e.record && e.snapshot && e.record_name) fileRecord(e, files, folders.sent, String(result.fileId), !!result.already)
       done.push(e.file)
       props().setProperty(key, JSON.stringify(done))
       record.push({ source: e.source, mode: e.mode, path: e.path, commit: e.commit, ...result })
@@ -210,7 +212,7 @@ export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Pla
   const kept = { get id(): string { return store.child(DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || ''), 'kept').getId() } }
   const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
   const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
-  const placed = place(store, e, pdf, roots, stamp)
+  const placed = place(store, e, pdf, roots, stamp, () => (e.record_name ? lastFingerprint(folders.sent, e.record_name) : null))
   return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed
 }
 
@@ -218,15 +220,42 @@ export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Pla
  * The record and snapshot freehand-apply reads to map marks back to words, filed in freehand/sent
  * as a send from a session would be, with the placed PDF's ID added.
  */
-function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.Blob>, sentId: string, pdfId: string): void {
+function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.Blob>, sentId: string, pdfId: string, already = false): void {
   const rec = files[e.record!]
   const snap = files[e.snapshot!]
   if (!rec || !snap) throw new Error(`${e.file}: its record or snapshot is missing`)
   if (e.record_name!.includes('/')) throw new Error(`not a record name: ${e.record_name}`)
   const sent = DriveApp.getFolderById(sentId)
-  const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId }
+  // A proof that was already there has its record too, unless the run that sent it stopped in between.
+  if (already && firstLive(sent.getFilesByName(`${e.record_name}.json`))) return
+  const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId, ...(e.fingerprint ? { fingerprint: e.fingerprint } : {}) }
   sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
   sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
+}
+
+/**
+ * The fingerprint the newest record of this title and mode was filed with (src/place.ts says what
+ * it is for), or null. Asked only for a copy that is already on the device and a proof that isn't,
+ * so most sends cost one search. A search that finds nothing only means the PDF is written as before.
+ */
+function lastFingerprint(sentId: string, recordName: string): string | null {
+  const want = parseRecordName(recordName)
+  if (!want) return null
+  const byName: Record<string, GoogleAppsScript.Drive.File> = {}
+  const found = DriveApp.getFolderById(sentId).searchFiles(`title contains '${want.title.replace(/[\\']/g, '\\$&')}' and trashed = false`)
+  while (found.hasNext()) {
+    const f = found.next()
+    const name = f.getName()
+    if (name.endsWith('.json')) byName[name.slice(0, -5)] = f
+  }
+  const newest = newestRecordLike(recordName, Object.keys(byName))
+  if (!newest) return null
+  try {
+    const fp = (JSON.parse(byName[newest].getBlob().getDataAsString()) as { fingerprint?: unknown }).fingerprint
+    return typeof fp === 'string' ? fp : null
+  } catch {
+    return null
+  }
 }
 
 /**

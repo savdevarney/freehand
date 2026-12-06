@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, docId, fileTitle, folderPath, footerLabel, formatTag, nextRound,
+  PAGE_OPTIONS, PAGE_WORDS, PRESETS, buildRecord, checkPage, cleanMarkdown, countPdfPages, docId, fileTitle, folderPath, footerLabel, formatTag, newestRecordLike, nextRound,
   pageLayout, pageWords, parseRecordName, parseTag, pdfName, readPage, recordName, resolvePage, snapshot, textWidthPt, withTag,
 } from './core.ts'
 
@@ -185,4 +185,12 @@ test('a title becomes one file name in its folder, whatever the title holds', ()
 test('rounds of a title with a slash in it are still counted together', () => {
   const sent = [recordName('Either/Or', 'proof', 1, '2026-12-01'), 'Either/Or (proof 2, 2026-12-02)']
   assert.equal(nextRound('Either/Or', 'proof', sent), 3)
+})
+
+test('the newest record of a title and mode: the highest round, then the latest date', () => {
+  const names = ['A (copy 1, 2026-12-01)', 'A (copy 2, 2026-12-03)', 'A (copy 2, 2026-12-05)', 'A (proof 7, 2026-12-06)', 'AB (copy 9, 2026-12-06)', 'notes']
+  assert.equal(newestRecordLike('A (copy 3, 2026-12-07)', names), 'A (copy 2, 2026-12-05)')
+  assert.equal(newestRecordLike('A (proof 8, 2026-12-07)', names), 'A (proof 7, 2026-12-06)')
+  assert.equal(newestRecordLike('B (copy 1, 2026-12-07)', names), null)
+  assert.equal(newestRecordLike('not a record name', names), null)
 })

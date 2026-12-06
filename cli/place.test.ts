@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { localFolders, placeBatches, stamp } from './place.ts'
+import { lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
 import type { PaperEntry } from '../src/place.ts'
 
 /** A synced drive on disk, with a settings.json naming its folders by path, as the script's does. */
@@ -145,4 +145,58 @@ test('a record name or a --folder that reaches outside its folder is refused bef
   assert.throws(() => placeRendered(join(dir, 'Notes.pdf'), '../Notes', 'copy', localFolders(top), null, () => {}), /not a record name/)
   assert.deepEqual(readdirSync(join(top, 'Supernote/Document/study')), [])
   assert.deepEqual(readdirSync(join(top, 'freehand/sent')), [])
+})
+
+test('sending the same thing twice changes nothing: a copy is left as it is, and a proof is not another round', () => {
+  const top = drive()
+  const f = localFolders(top)
+  const said: string[] = []
+  const log = (s: string): void => { said.push(s) }
+  const sentFiles = (): string[] => readdirSync(f.sent).sort()
+  const copy = (round: number, fingerprint: string, date: string): PaperEntry => ({ ...entry('001.pdf', 'copy', 'copies', [], 'A.pdf'), record_name: `A (copy ${round}, ${date})`, fingerprint })
+  const files = (pdf: string, words: string): Record<string, string> => ({ '001.pdf': pdf, '001.json': '{"name": "A"}', '001.md': words })
+
+  placeBatches(batch([copy(1, 'aaaa', '2026-12-06')], files('%PDF one', 'words')), f, log)
+  assert.equal(JSON.parse(readFileSync(join(f.sent, 'A (copy 1, 2026-12-06).json'), 'utf8')).fingerprint, 'aaaa', 'the record says what the copy was made from')
+  writeFileSync(join(f.copies, 'A.pdf.mark'), 'ink')
+
+  // The sender lost its note of what it sent, or a second sender has the same repo: round 1 again, a day later.
+  const again = placeBatches(batch([copy(1, 'aaaa', '2026-12-07')], files('%PDF one, made again', 'words')), f, log)
+  assert.equal(again[0]?.placed.unchanged, true)
+  assert.equal(readFileSync(join(f.copies, 'A.pdf'), 'utf8'), '%PDF one', 'the PDF on the device was not touched')
+  assert.ok(!existsSync(f.kept), 'so nothing had to be kept')
+  assert.deepEqual(sentFiles(), ['A (copy 1, 2026-12-06).json', 'A (copy 1, 2026-12-06).md'], 'and no second record was filed')
+  assert.equal(said.at(-1), 'already current: x/A.pdf')
+
+  // Different words are a new copy, as before.
+  const changed = placeBatches(batch([copy(2, 'bbbb', '2026-12-07')], files('%PDF two', 'new words')), f, log)
+  assert.ok(!changed[0]?.placed.unchanged)
+  assert.equal(readFileSync(join(f.copies, 'A.pdf'), 'utf8'), '%PDF two')
+  assert.ok(existsSync(f.kept), 'the marked one was kept first')
+
+  // A copy that is gone from the device is put back, even unchanged.
+  rmSync(join(f.copies, 'A.pdf'))
+  const back = placeBatches(batch([copy(2, 'bbbb', '2026-12-08')], files('%PDF two', 'new words')), f, log)
+  assert.equal(back[0]?.placed.created, true)
+
+  const proof = (round: number, fingerprint: string): PaperEntry => ({ ...entry('001.pdf', 'proof', 'proofs', [], `B - proof ${round}.pdf`), record_name: `B (proof ${round}, 2026-12-06)`, fingerprint })
+  placeBatches(batch([proof(1, 'cccc')], files('%PDF proof', 'draft')), f, log)
+  const second = placeBatches(batch([proof(2, 'cccc')], files('%PDF proof', 'draft')), f, log)
+  assert.equal(second[0]?.placed.unchanged, true)
+  assert.ok(!existsSync(join(f.proofs, 'B - proof 2.pdf')), 'the same words are not a second round')
+  assert.match(said.at(-1) ?? '', /^not sent again: .* is word for word what the last proof of it was$/)
+  assert.equal(placeBatches(batch([proof(2, 'dddd')], files('%PDF proof 2', 'second draft')), f, log)[0]?.placed.created, true, 'new words are')
+})
+
+test('a record filed before records kept a fingerprint says nothing, so the copy is written as before', () => {
+  const top = drive()
+  const f = localFolders(top)
+  writeFileSync(join(f.copies, 'A.pdf'), '%PDF old')
+  writeFileSync(join(f.sent, 'A (copy 1, 2026-11-01).json'), '{"name": "A (copy 1, 2026-11-01)"}')
+  assert.equal(lastFingerprint(f.sent, 'A (copy 2, 2026-12-06)'), null)
+  const e: PaperEntry = { ...entry('001.pdf', 'copy', 'copies', [], 'A.pdf'), record_name: 'A (copy 2, 2026-12-06)', fingerprint: 'aaaa' }
+  const r = placeBatches(batch([e], { '001.pdf': '%PDF new', '001.json': '{}', '001.md': 'words' }), f, () => {})
+  assert.ok(!r[0]?.placed.unchanged)
+  assert.equal(readFileSync(join(f.copies, 'A.pdf'), 'utf8'), '%PDF new')
+  assert.equal(lastFingerprint(f.sent, 'A (copy 3, 2026-12-07)'), 'aaaa', 'and from now on it can tell')
 })
