@@ -14,7 +14,7 @@ If you'd rather not use GitHub, you can [paste the release's files](https://gith
 - **A private repo of yours.** The workflow holds a login to your Google account, so keep the repo private.
 - **The Google account the scripts run as**, the one your device syncs to, or one that can edit your device's folder and your `freehand` folder.
 - **Node 22.18 or later** on your computer, for the one-time login.
-- **A release of Freehand to install.** Releases are at [github.com/savdevarney/freehand/releases](https://github.com/savdevarney/freehand/releases). This guide uses `v0.8.1`.
+- **A release of Freehand to install.** Releases are at [github.com/savdevarney/freehand/releases](https://github.com/savdevarney/freehand/releases). This guide uses `v0.8.2`.
 
 ## 1. Turn on the Apps Script API
 
@@ -53,17 +53,17 @@ Copy [`script/install.example.yml`](https://github.com/savdevarney/freehand/blob
 ```yaml
 jobs:
   install:
-    uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.8.1
+    uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.8.2
     secrets:
       CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
       FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
       GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
     with:
-      version: v0.8.1
+      version: v0.8.2
       time-zone: ${{ vars.SCRIPT_TIME_ZONE || 'UTC' }}
 ```
 
-The `@v0.8.1` after `uses:` and the `version:` line name the same release. Keep them the same. The secrets are passed by name, so the workflow gets those three and no others. For the strictest pin, name the release's commit in both places instead of its tag; [SECURITY.md](https://github.com/savdevarney/freehand/blob/main/SECURITY.md) says how.
+The `@v0.8.2` after `uses:` and the `version:` line name the same release. Keep them the same. The secrets are passed by name, so the workflow gets those three and no others. For the strictest pin, name the release's commit in both places instead of its tag; [SECURITY.md](https://github.com/savdevarney/freehand/blob/main/SECURITY.md) says how.
 
 ## 5. Add the secrets
 
