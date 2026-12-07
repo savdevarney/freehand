@@ -16,7 +16,7 @@ const TODAY = '2026-11-30'
 interface Node { id: string; name: string; parent: string | null; folder: boolean; trashed: boolean;
   description: string; content: string; created: number; updated: number; mime: string }
 
-interface FakeArtifact { id: number; name: string; created_at: string; expired?: boolean; files: Record<string, string>; deleted?: boolean; repo?: string }
+interface FakeArtifact { id: number; name: string; created_at: string; expired?: boolean; files: Record<string, string>; deleted?: boolean; repo?: string; fork?: boolean; noRun?: boolean }
 
 function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[]; deleteCode?: number; denied?: string[]; auth?: string[] } = {}) {
   let n = 0
@@ -159,7 +159,7 @@ function google(opts: { now?: number; github?: number; artifacts?: FakeArtifact[
         opts.auth?.push(`${repo} ${o.headers!.Authorization}`)
         if (opts.denied?.includes(repo)) return { getResponseCode: () => 403, getContentText: () => '{}' }
         const list = (opts.artifacts || []).filter((a) => !a.repo || a.repo === repo)
-        if (!art[1]) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ artifacts: list.filter((a) => !a.deleted).map((a) => ({ id: a.id, name: a.name, created_at: a.created_at, expired: !!a.expired })) }) }
+        if (!art[1]) return { getResponseCode: () => 200, getContentText: () => JSON.stringify({ artifacts: list.filter((a) => !a.deleted).map((a) => ({ id: a.id, name: a.name, created_at: a.created_at, expired: !!a.expired, ...(a.noRun ? {} : { workflow_run: { id: a.id * 10, repository_id: 100, head_repository_id: a.fork ? 200 : 100, head_branch: 'main', head_sha: 'abc1234' } }) })) }) }
         const a = list.find((x) => x.id === Number(art[1]))!
         if (art[2]) {
           assert.equal(o.followRedirects, false, 'the redirect is followed by hand, without the token')
@@ -663,6 +663,26 @@ test('paper: artifacts are placed oldest first, copies in place, proofs as new f
   const rec = JSON.parse(g.live((x) => x.name === `notes paper-aaaaaaa-1 (placed ${TODAY}).json`)[0].content)
   assert.deepEqual(rec.entries.map((r: { mode: string; created?: boolean }) => [r.mode, !!r.created]), [['copy', false], ['copy', true], ['proof', true]])
   assert.equal(g.props.get('PAPER_1'), undefined, 'progress cleared once deleted')
+})
+
+test("paper: an artifact from a fork's pull request is never placed or deleted, whatever its name", () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const proofs = g.folders.proofs.id
+  const one = (id: number, name: string, pdf: string, more: Partial<FakeArtifact> = {}): FakeArtifact =>
+    ({ id, name, created_at: `2026-12-01T2${id}:00:00Z`, files: batchOf(name, [entry('001.pdf', 'proof', proofs, [], `${pdf}.pdf`)], { '001.pdf': '%PDF' }), ...more })
+  artifacts.push(
+    one(1, 'paper-aaaaaaa-1', 'from a fork', { fork: true }), // the oldest, and it holds nothing up
+    one(2, 'paper-bbbbbbb-1', 'no run named', { noRun: true }),
+    one(3, 'paper-ccccccc-1', 'our own'),
+  )
+  g.call('run')
+  g.call('run')
+
+  assert.deepEqual(g.live((x) => x.parent === proofs).map((x) => x.name), ['our own.pdf'])
+  assert.deepEqual(artifacts.map((a) => [a.name, !!a.deleted]), [['paper-aaaaaaa-1', false], ['paper-bbbbbbb-1', false], ['paper-ccccccc-1', true]])
+  assert.equal(g.live((x) => x.name.includes('paper-aaaaaaa-1') || x.name.includes('paper-bbbbbbb-1')).length, 0, 'no record of either')
 })
 
 test('paper: if GitHub will not delete, the PDFs stay placed and the next run does not place them twice', () => {

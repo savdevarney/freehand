@@ -19,12 +19,15 @@
  * read and write on it (read lists and downloads artifacts, write deletes them). Without a repo and a
  * token it does nothing. Progress through an artifact is kept in a
  * script property, so a run that times out halfway never sends a proof twice.
+ *
+ * Only an artifact made by the repo's own code is placed (fromOwnRepo): a pull request from a fork
+ * can upload one with the same name, and that one is left where it is.
  */
 
 import { newestRecordLike, parseRecordName } from '../src/core.ts'
 import { placeEntry as place, type Batch, type PaperEntry, type Placed, type Store } from '../src/place.ts'
 
-interface Artifact { id: number; name: string; created_at: string; expired: boolean }
+interface Artifact { id: number; name: string; created_at: string; expired: boolean; workflow_run?: { repository_id?: number; head_repository_id?: number } }
 
 /** The person's folders, from settings.json: where a PDF goes when its entry has no folder ID. */
 export interface PaperFolders { sent: string; documents: string; copies: string; proofs: string; timeZone?: string }
@@ -94,11 +97,23 @@ function github(repo: string, path: string, method: GoogleAppsScript.URL_Fetch.H
  */
 export const PAPER_ARTIFACT = /^paper-[0-9a-f]{7,40}(-\d+)?-\d+$/
 
+/**
+ * Made by a run of the repo's own code, and not by a pull request from a fork. GitHub keeps what a
+ * fork's pull request uploads among the repo's own artifacts, under any name the fork chooses, so
+ * the name alone says nothing about who made it. An artifact that names no run is not trusted.
+ */
+export function fromOwnRepo(a: Artifact): boolean {
+  const run = a.workflow_run
+  return !!run && typeof run.repository_id === 'number' && run.repository_id === run.head_repository_id
+}
+
 function waiting(repo: string): Artifact[] {
   const res = github(repo, '/actions/artifacts?per_page=100')
   if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`)
   const all = (JSON.parse(res.getContentText()) as { artifacts: Artifact[] }).artifacts || []
-  return all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired)
+  const ours = all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired)
+  for (const a of ours.filter((x) => !fromOwnRepo(x))) console.log(`paper: left ${a.name} alone (${repo}): a pull request from a fork made it, not the repo itself`)
+  return ours.filter(fromOwnRepo)
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name))
 }
 
