@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dequeue, emptyManifest, globRegex, leftTo, placeFor, placeHere, plan, readPaper, record, render, setupRenderers, summary, titleOf, wholeFolder, workflowFor, type Manifest, type Plan, type Renderer } from './send-to-paper.ts'
@@ -72,6 +72,21 @@ test('the plan: changed copies and queued proofs, each with its next round', () 
   ])
   assert.equal(p.due[1].place.path, 'Supernote/Document/study/papers/A paper.pdf')
   assert.equal(p.due[2].place.name, 'notes Launch - proof 3.pdf')
+})
+
+test('only files the repo really holds are sent: no path out of it, and no link to somewhere else', () => {
+  const secret = join(mkdtempSync(join(tmpdir(), 'paper-elsewhere-')), 'private.md')
+  writeFileSync(secret, '# Private\n\nnot the repo\'s to send\n')
+  const dir = repo({ 'paper.yml': 'copies:\n  - docs/*.md\n', 'docs/a.md': '# A\n' })
+  symlinkSync(secret, join(dir, 'docs/linked.md'))
+  symlinkSync(join(dir, 'docs/a.md'), join(dir, 'docs/also-a.md')) // a link inside the repo is the repo's own
+  const due = plan(dir, emptyManifest(), 'notes', RENDERER).due.map((d) => d.path).sort()
+  assert.deepEqual(due, ['docs/a.md', 'docs/also-a.md'])
+
+  for (const file of ['docs/linked.md', `../${secret.split('/').slice(-2).join('/')}`]) {
+    writeFileSync(join(dir, 'paper.yml'), `proofs:\n  - ${file}\n`)
+    assert.throws(() => plan(dir, emptyManifest(), 'notes', RENDERER), /is not a file in this repo/, file)
+  }
 })
 
 test("the page: the repo's, an entry's, and the person's usual one, in that order; a change sends the copy again", () => {
