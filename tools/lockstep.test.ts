@@ -107,7 +107,7 @@ test('the rules every piece keeps are the same list wherever they are written', 
 // The pages in the repo itself (the README first) point at files, at pages of the docs, at npm
 // scripts and at commands. A page that names one that is gone sends a reader nowhere.
 /** Every hand-written page outside the docs site. */
-const REPO_PAGES = [...new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'script/README.md', 'brand/README.md', 'ask-agent/README.md',
+const REPO_PAGES = [...new Set(['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'SECURITY.md', 'script/README.md', 'brand/README.md', 'ask-agent/README.md',
   ...mdIn('docs'), ...SKILL_FILES, 'skills/apply/marks.md', 'skills/google-doc-images/README.md'])]
 /** A page without its code, so an example of a link is not taken for one. */
 const prose = (markdown: string): string => markdown.replace(/^```[\s\S]*?^```/gm, '').replace(/`[^`\n]*`/g, '')

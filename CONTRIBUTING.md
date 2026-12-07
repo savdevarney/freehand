@@ -53,6 +53,14 @@ A tag `v<version>` that matches `package.json` publishes every piece (`.github/w
 The same workflow publishes that version to npm as `@savdevarney/freehand`, through npm's trusted publishing (no token).
 Ask Agent has its own tags (`ask-agent-v<version>`); see [ask-agent/README.md](ask-agent/README.md).
 
+## Security
+
+[SECURITY.md](SECURITY.md) says how to report a problem and how a release is kept safe. The rules
+for workflows are tests (`tools/workflows.test.ts`): every action pinned to a commit, packages
+installed without their install scripts, no code run in a job that can publish, secrets given to one
+step. Dependabot offers updates to actions and packages; Claude Code's version in
+`read-notebooks.yml` is the one pin it can't see, so move that by hand.
+
 ## Privacy
 
 Freehand handles people's handwriting. Never add anything that keeps a picture of a page, sends

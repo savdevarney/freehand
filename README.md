@@ -161,6 +161,7 @@ TypeScript throughout, run directly by Node 22.18+. `npm run check` type-checks 
 README.md               this guide
 AGENTS.md               the conventions for an AI agent changing the code
 CONTRIBUTING.md         how to send a change
+SECURITY.md             how to report a problem, and how a release is kept safe
 paper.yml               what this repo itself keeps on paper
 settings.example.json   the settings your freehand folder needs
 src/                    the shared rules, with tests: core.ts (sending), watch.ts (watching), place.ts (placing),
@@ -189,7 +190,8 @@ docs-site/              the docs at freehand.sh/docs (Starlight, in the Diátaxi
 .github/workflows/      check; release and ask-agent-release (tags); the shared workflows: send-to-paper,
                         read-notebooks, deploy-script; own-paper (this repo's own Send to paper)
 tools/                  md-to-docs.ts (markdown to a blank Doc), deploy-scripts.ts (clasp), lockstep.test.ts and
-                        site-links.test.ts (what's written stays in step with what's built)
+                        site-links.test.ts (what's written stays in step with what's built), workflows.test.ts
+                        (the workflows stay safe to run)
 ```
 
 ## Make it yours, or make it better
