@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
+import { entryOnDisk, lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
 import type { PaperEntry } from '../src/place.ts'
 
 /** A synced drive on disk, with a settings.json naming its folders by path, as the script's does. */
@@ -36,6 +36,24 @@ test('settings.json folder paths, found on disk under the drive', () => {
   const f = localFolders(top)
   assert.deepEqual([f.documents, f.proofs, f.copies, f.sent, f.kept, f.timeZone],
     [join(top, 'Supernote/Document'), join(top, 'Supernote/Document/proofs'), join(top, 'Supernote/Document/study'), join(top, 'freehand/sent'), join(top, 'freehand/kept'), 'America/Los_Angeles'])
+})
+
+test("a folder paper.yml names by Drive ID is found by its path in the drive, and never anywhere else on the computer", () => {
+  const top = drive()
+  const elsewhere = mkdtempSync(join(tmpdir(), 'freehand-elsewhere-'))
+  const named = (path: string, id: string): PaperEntry => ({ ...entry('001.pdf', 'copy', 'copies', [], 'Notes.pdf'), folder: { path, id } })
+  const files = { '001.pdf': '%PDF copy', '001.json': '{"freehand":1}', '001.md': 'words' }
+
+  // A real Drive ID: the disk uses the path beside it.
+  placeBatches(batch([named('Supernote/Document/study', '1AbCdEf')], files), localFolders(top), () => {})
+  assert.equal(readFileSync(join(top, 'Supernote/Document/study/Notes.pdf'), 'utf8'), '%PDF copy')
+
+  // A path on this computer in the ID's place, or a path that climbs out of the drive: refused, and nothing is written.
+  for (const e of [named('study', elsewhere), named(elsewhere, 'x'), named('../' + elsewhere.split('/').pop(), 'x'), named('Supernote/../../..', 'x')]) {
+    assert.throws(() => placeBatches(batch([e], files), localFolders(top), () => {}), /not a folder inside|no folder at/, JSON.stringify(e.folder))
+  }
+  assert.deepEqual(readdirSync(elsewhere), [])
+  assert.equal(entryOnDisk(entry('001.pdf', 'copy', 'copies', [], 'Notes.pdf'), top).folder.id, '', 'a folder named by setting is left as it is')
 })
 
 test('a proof is a new file; a copy goes in its folder; records and snapshots are filed in sent', () => {

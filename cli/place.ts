@@ -9,7 +9,7 @@
  */
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { newestRecordLike } from '../src/core.ts'
 import { placeEntry, type Batch, type PaperEntry, type Placed, type Roots, type Store } from '../src/place.ts'
 
@@ -28,8 +28,22 @@ export const diskStore: Store<string, string, Buffer> = {
   copy: (file, to, name) => { copyFileSync(file, join(to, name)) },
 }
 
-/** The person's folders on disk, and where records go. */
-export interface LocalFolders extends Roots { sent: string; timeZone?: string }
+/** The person's folders on disk, where records go, and where the top of the drive is. */
+export interface LocalFolders extends Roots { drive: string; sent: string; timeZone?: string }
+
+/**
+ * An entry as the disk reads it. A Drive ID means nothing on disk, and one from a repo's paper.yml
+ * must never be taken for a path on this computer (it could name any folder you can write to). So
+ * a folder that paper.yml names by ID is found by its path from the top of the drive, and it has
+ * to be inside the drive.
+ */
+export function entryOnDisk(e: PaperEntry, drive: string): PaperEntry {
+  if (!e.folder.id) return e
+  const top = resolve(drive)
+  const at = resolve(top, e.folder.path)
+  if (at !== top && !at.startsWith(top + sep)) throw new Error(`"${e.folder.path}" is not a folder inside ${top}: paper.yml's drive: paths start at the top of the drive`)
+  return { ...e, folder: { ...e.folder, id: at } }
+}
 
 /** `~` and relative paths, made absolute. */
 export function expand(path: string): string {
@@ -57,7 +71,7 @@ export function localFolders(drive: string, file = settingsFile(drive)): LocalFo
     return join(drive, folder)
   }
   const sent = at('sent')
-  return { documents: at('documents', false) || at('copies'), copies: at('copies'), proofs: at('proofs'), sent, kept: join(dirname(sent), 'kept'), timeZone: s.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
+  return { drive, documents: at('documents', false) || at('copies'), copies: at('copies'), proofs: at('proofs'), sent, kept: join(dirname(sent), 'kept'), timeZone: s.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
 }
 
 /** The time a kept copy is filed under: yyyy-MM-ddTHHmm in the person's zone. */
@@ -77,7 +91,8 @@ const lazyRoots = (folders: LocalFolders): Roots => ({ ...folders, get kept(): s
  * file whatever is still missing; different words under a name already filed are refused before
  * anything is placed, so marks are never read against words that weren't printed.
  */
-function placeAndFile(dir: string, e: PaperEntry, folders: LocalFolders, roots: Roots, log: (s: string) => void): Placed {
+function placeAndFile(dir: string, entry: PaperEntry, folders: LocalFolders, roots: Roots, log: (s: string) => void): Placed {
+  const e = entryOnDisk(entry, folders.drive)
   const files = e.record && e.snapshot && e.record_name ? { record: join(dir, e.record), snapshot: join(dir, e.snapshot), name: e.record_name } : null
   if (files) {
     if (/[\\/]/.test(files.name)) throw new Error(`not a record name: ${files.name}`)

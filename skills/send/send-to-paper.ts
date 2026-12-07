@@ -38,7 +38,7 @@
  * (the person's, for the date on the pages; default UTC, or settings.json's timeZone with --place)
  * and GITHUB_REPOSITORY (owner/name; on a computer, the origin remote's).
  */
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
@@ -310,13 +310,24 @@ export function fingerprint(file: string, renderer: string[] = SOURCES, page = '
   return h.digest('hex').slice(0, 16)
 }
 
+/**
+ * Whether a file in the repo really is in the repo: not a path that climbs out of it (../../x) and
+ * not a link to somewhere else on the computer. What paper.yml names is printed and filed, so a
+ * repo must not be able to name a file of yours that it does not hold.
+ */
+export function insideRepo(repo: string, path: string): boolean {
+  const top = realpathSync(repo)
+  const at = realpathSync(join(repo, path))
+  return at.startsWith(top + sep)
+}
+
 function* markdownFiles(repo: string, dir = repo): Generator<string> {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     // Hidden folders count (a repo may keep its notes in one), but not git's, Freehand's own or packages.
     if (['.git', '.github', '.freehand', 'node_modules'].includes(e.name)) continue
     const p = join(dir, e.name)
     if (e.isDirectory()) yield* markdownFiles(repo, p)
-    else if (e.name.endsWith('.md')) yield relative(repo, p).split(sep).join('/')
+    else if (e.name.endsWith('.md') && insideRepo(repo, relative(repo, p))) yield relative(repo, p).split(sep).join('/')
   }
 }
 
@@ -370,6 +381,7 @@ export function plan(repo: string, manifest: Manifest, repoName: string, rendere
   for (const p of paper.proofs) {
     const path = trimPath(p.file)
     if (!existsSync(join(repo, path))) throw new Error(`paper.yml: no file ${path} to proof`)
+    if (!insideRepo(repo, path)) throw new Error(`paper.yml: ${path} is not a file in this repo, so it is not sent`)
     // A repo's proofs start with its name, so the e-ink device's proofs folder sorts by where they came from.
     const title = p.title ?? `${repoName} ${titleOf(readFileSync(join(repo, path), 'utf8'), path)}`
     const round = next('proof', title)
