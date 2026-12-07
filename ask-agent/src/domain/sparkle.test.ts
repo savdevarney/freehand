@@ -69,6 +69,13 @@ describe('the ✦ tag', () => {
     expect(parseSparkleTag('{"askagent":"sesn_1"}')).toBeUndefined();
   });
 
+  it('takes no id that could be a path: it goes into the address of an API call', () => {
+    for (const id of ['../../v1/files', 'sesn_1/events', 'sesn_1?x=1', 'a b', '']) {
+      expect(parseSparkleTag(JSON.stringify({ askagent: id, r: [1, 2, 3, 4] }))).toBeUndefined();
+    }
+    expect(parseSparkleTag(JSON.stringify({ askagent: 'sesn_01AbC-9', r: [1, 2, 3, 4] }))?.conversation).toBe('sesn_01AbC-9');
+  });
+
   it('matches a finger tap near the ✦, and the nearest of two', () => {
     const a = { conversation: 'a', rect: { left: 100, top: 100, right: 160, bottom: 160 } };
     const b = { conversation: 'b', rect: { left: 220, top: 100, right: 280, bottom: 160 } };

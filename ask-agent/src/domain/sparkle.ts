@@ -141,6 +141,11 @@ export function parseSparkleTag(userData: string | undefined): SparkleTag | unde
     if (typeof value[TAG_KEY] !== 'string' || !Array.isArray(r) || r.length !== 4 || !r.every(n => typeof n === 'number')) {
       return undefined;
     }
+    // The id goes into the address of an API call, and a notebook can come from anyone: only the
+    // letters, digits, _ and - an id is made of, never a path.
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(value[TAG_KEY])) {
+      return undefined;
+    }
     const [left, top, right, bottom] = r as number[];
     return { conversation: value[TAG_KEY] as string, rect: { left, top, right, bottom } };
   } catch {
