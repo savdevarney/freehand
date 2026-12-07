@@ -20,6 +20,10 @@
  * that ends in a subscribe box is reported as `looks_truncated`, and a site that answers with an
  * error or a captcha is reported as `blocked` (exit 3), so the agent asks for the page saved from
  * the person's own browser.
+ *
+ * The page loads in Chromium with its sandbox on, and may not ask for anything on your own network
+ * (localhost, a private address) unless the address you gave is there yourself. If the sandbox
+ * can't start on this computer, FREEHAND_CHROMIUM_SANDBOX=off loads without it: only for pages you trust.
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -28,9 +32,10 @@ import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import { Defuddle } from 'defuddle/node'
 import { PlaywrightBlocker } from '@ghostery/adblocker-playwright'
-import { chromium, type Browser } from 'playwright'
+import type { Browser } from 'playwright'
 import { scriptArgs } from '../../src/command.ts'
-import { CHROMIUM_MISSING, chromiumIsMissing } from '../../cli/chromium.ts'
+import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
+import { privateHost } from '../../src/hosts.ts'
 
 const given = scriptArgs('clip', import.meta.url, { valued: ['--out', '--html', '--date'] })
 const opt = given.opt
@@ -62,8 +67,12 @@ async function blocker(): Promise<PlaywrightBlocker | null> {
   }
 }
 
+const hostOf = (address: string): string => { try { return new URL(address).hostname } catch { return '' } }
+/** The person may clip a page on their own network by naming it. Only then may anything there be asked for. */
+const ownNetwork = !savedHtml && privateHost(hostOf(url))
+
 let browser: Browser
-try { browser = await chromium.launch() } catch (e) {
+try { browser = await launchChromium() } catch (e) {
   if (!chromiumIsMissing(e)) throw e
   console.error(CHROMIUM_MISSING)
   process.exit(1)
@@ -80,7 +89,10 @@ try {
     await tab.route('**/*', (route) => (route.request().resourceType() === 'image' ? route.continue() : route.abort()))
     await tab.setContent(readFileSync(savedHtml, 'utf8'), { waitUntil: 'load', timeout: 60000 })
   } else {
+    // After the ad blocker, so this is asked first: a page on the web gets nothing from this computer's own network.
+    if (!ownNetwork) await tab.route('**/*', (route) => (privateHost(hostOf(route.request().url())) ? route.abort() : route.fallback()))
     const res = await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 })
+    if (!ownNetwork && privateHost(hostOf(tab.url()))) throw new Error(`${url} sent the browser to ${tab.url()}, an address on your own network: not clipped`)
     const status = res ? res.status() : 0
     const challenge = /captcha-delivery|geo\.captcha|cf-chl|challenge-platform|perimeterx|px-captcha/i.test(await tab.content())
     if (status >= 400 || challenge) {
@@ -115,6 +127,7 @@ try {
   for (const m of images) {
     const src = new URL(m[2], finalUrl).href
     if (seen.has(src) || src.startsWith('data:')) continue
+    if (!ownNetwork && privateHost(hostOf(src))) { failed.add(src); continue }
     try {
       const res = await tab.request.get(src, { timeout: 30000 })
       if (!res.ok()) { failed.add(src); continue }
