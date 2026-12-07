@@ -7,7 +7,7 @@ import { z } from 'zod';
 export type AskProgress = { step: string; text?: string };
 export type OnProgress = (progress: AskProgress) => void;
 
-const toolInput = z.record(z.unknown());
+const toolInput = z.record(z.string(), z.unknown());
 
 /** The first path-like string in a tool's input: read and write take a file, glob and grep a pattern. */
 function pathIn(input: unknown): string {
