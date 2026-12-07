@@ -70,6 +70,9 @@ updates:
       # The command-line tools follow React Native's version: 18 goes with 0.79.
       - dependency-name: "@react-native-community/cli*"
         update-types: ["version-update:semver-major"]
+      # Babel follows React Native too: 0.79.2's own Babel preset and bundler, and jest 29, need Babel 7.
+      - dependency-name: "@babel/*"
+        update-types: ["version-update:semver-major"]
       # A new major of the type checker, linter or test runner is taken by hand, with its config.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
