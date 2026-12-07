@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
-    "@babel/core": "^7.25.2",
+    "@babel/core": "^8.1.4",
     "@babel/preset-env": "^7.25.3",
     "@babel/runtime": "^7.25.0",
     "@react-native-community/cli": "18.0.1",
