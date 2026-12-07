@@ -54,13 +54,16 @@ Copy [`script/install.example.yml`](https://github.com/savdevarney/freehand/blob
 jobs:
   install:
     uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.8.1
-    secrets: inherit
+    secrets:
+      CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+      FREEHAND_SCRIPT_ID: ${{ secrets.FREEHAND_SCRIPT_ID }}
+      GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
     with:
       version: v0.8.1
       time-zone: ${{ vars.SCRIPT_TIME_ZONE || 'UTC' }}
 ```
 
-The `@v0.8.1` after `uses:` and the `version:` line name the same release. Keep them the same.
+The `@v0.8.1` after `uses:` and the `version:` line name the same release. Keep them the same. The secrets are passed by name, so the workflow gets those three and no others. For the strictest pin, name the release's commit in both places instead of its tag; [SECURITY.md](https://github.com/savdevarney/freehand/blob/main/SECURITY.md) says how.
 
 ## 5. Add the secrets
 

@@ -28,6 +28,8 @@
 # A version of Freehand: the uses: line and freehand-ref below name the same release, so the workflow
 # and the scripts it runs match. To move to a newer one (github.com/savdevarney/freehand/releases),
 # change both. Changing Freehand itself? Point both at your fork (and add freehand-repo).
+# Strictest: name the release's commit in both, not its tag (a tag can be moved, a commit can't).
+# SECURITY.md in Freehand says how to find it.
 #
 # Privacy: page pictures exist only on the runner, for the length of the run. What Claude writes is
 # committed to this repo in plain text, so keep the repo private.

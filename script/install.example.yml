@@ -2,6 +2,8 @@
 # Copy this into a repo of yours (a private one: it holds a login to your Google account) as
 # .github/workflows/install-freehand.yml. To move to a newer Freehand, change the version in both
 # places below and push; it installs it. Releases: github.com/savdevarney/freehand/releases
+# Strictest: name the release's commit in both places, not its tag (a tag can be moved, a commit
+# can't). SECURITY.md in Freehand says how to find it.
 #
 # Settings (that repo: Settings, Secrets and variables, Actions):
 #   secrets   CLASPRC_JSON                 ~/.clasprc.json after `npx clasp login` on your computer, as
