@@ -112,4 +112,5 @@ jobs:
             exit 0
           fi
           npm --version
-          npm publish "release/savdevarney-freehand-$version.tgz" --access public
+          # "./": npm reads a bare "release/x.tgz" as a GitHub repo named x.tgz owned by "release".
+          npm publish "./release/savdevarney-freehand-$version.tgz" --access public

@@ -123,6 +123,13 @@ test('a job that can publish runs no code from the repo or from a package', () =
   assert.deepEqual(npm.permissions, { 'id-token': 'write' }, 'the npm job can prove who it is, and nothing else')
 })
 
+test('npm publish is given a file, in a way npm can only read as a file', () => {
+  const publishes = steps().flatMap(([where, s]) => (s.run || '').split('\n').filter((l) => /^\s*npm publish\b/.test(l)).map((l): [string, string] => [where, l.trim()]))
+  assert.equal(publishes.length, 1)
+  // A bare "release/x.tgz" is npm's shorthand for a GitHub repo (owner/name), and it goes looking for one.
+  for (const [where, line] of publishes) assert.match(line, /^npm publish "(\.\/|\$RUNNER_TEMP\/)[^"]+\.tgz" --access public$/, `${where}: ${line}`)
+})
+
 test("the shared workflows run Freehand's scripts from the commit they came from, never from a branch", () => {
   for (const file of ['send-to-paper.yml', 'read-notebooks.yml']) {
     const w = parse(text(file)) as { on: { workflow_call: { inputs: Record<string, { default?: unknown }> } } }
