@@ -559,11 +559,17 @@ var Freehand = (() => {
     });
   }
   var PAPER_ARTIFACT = /^paper-[0-9a-f]{7,40}(-\d+)?-\d+$/;
+  function fromOwnRepo(a) {
+    const run2 = a.workflow_run;
+    return !!run2 && typeof run2.repository_id === "number" && run2.repository_id === run2.head_repository_id;
+  }
   function waiting(repo) {
     const res = github(repo, "/actions/artifacts?per_page=100");
     if (res.getResponseCode() !== 200) throw new Error(`listing artifacts: GitHub says ${res.getResponseCode()} (check the token can see ${repo}, with Actions read)`);
     const all = JSON.parse(res.getContentText()).artifacts || [];
-    return all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
+    const ours = all.filter((a) => PAPER_ARTIFACT.test(a.name) && !a.expired);
+    for (const a of ours.filter((x) => !fromOwnRepo(x))) console.log(`paper: left ${a.name} alone (${repo}): a pull request from a fork made it, not the repo itself`);
+    return ours.filter(fromOwnRepo).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name));
   }
   function download(repo, a) {
     const res = github(repo, `/actions/artifacts/${a.id}/zip`, "get", false);
