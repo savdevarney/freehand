@@ -11,7 +11,7 @@ const sessionSchema = z.object({
   id: z.string(),
   created_at: z.string().optional(),
   status: z.string().optional(),
-  metadata: z.record(z.unknown()).nullable().optional(),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 const sessionPage = z.object({ data: z.array(sessionSchema), next_page: z.string().nullable().optional() });
 
