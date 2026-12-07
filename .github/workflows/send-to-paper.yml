@@ -116,7 +116,12 @@ jobs:
 
       - name: Install Chromium
         if: steps.plan.outputs.live == 'true'
-        run: cd .freehand && npx --no-install playwright install chromium # the runner already has its libraries
+        run: |
+          cd .freehand && npx --no-install playwright install chromium # the runner already has its libraries
+          # Ubuntu stops a program from making the kind of sandbox Chromium uses unless this is set. Where it
+          # can't be set (no sudo, or an older Ubuntu that has no such switch), print without the sandbox:
+          # the runner is thrown away after the run, and what prints is this repo's own markdown, with scripts off.
+          sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "FREEHAND_CHROMIUM_SANDBOX=off" >> "$GITHUB_ENV"
 
       # Only for a repo whose paper.yml names its own renderer (renderers: in paper.yml) with a setup.
       - name: Prepare the repo's own renderer

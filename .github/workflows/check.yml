@@ -23,6 +23,8 @@ jobs:
       - name: A page prints
         run: |
           npx --no-install playwright install chromium --only-shell
+          # Ubuntu stops a program from making the kind of sandbox Chromium uses unless this is set.
+          sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
           node skills/send/render.ts README.md --mode copy --title "Freehand" --source ci --version "$GITHUB_SHA" \
             --source-ref '{"kind":"file","path":"README.md"}' --out "$RUNNER_TEMP/pdf"
           test -s "$RUNNER_TEMP/pdf/Freehand.pdf"
