@@ -151,6 +151,10 @@ It never works around a paywall or a bot check: it keeps what the page shows its
 that ends in a subscribe box is reported as `looks_truncated`, and a site that answers with an
 error or a captcha is reported as `blocked` (exit 3), so the agent asks for the page saved from
 the person's own browser.
+
+The page loads in Chromium with its sandbox on, and may not ask for anything on your own network
+(localhost, a private address) unless the address you gave is there yourself. If the sandbox
+can't start on this computer, FREEHAND_CHROMIUM_SANDBOX=off loads without it: only for pages you trust.
 ```
 
 ## paper

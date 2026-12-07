@@ -46,7 +46,7 @@ import { createHash } from 'node:crypto'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
-import { chromium, type Browser } from 'playwright'
+import type { Browser } from 'playwright'
 import { PDFDocument } from 'pdf-lib'
 import {
   DONE_PAGE, buildRecord, checkPage, cleanMarkdown, docId, footerLabel, nextRound, pageLayout, pdfName, readPage, recordName,
@@ -54,7 +54,7 @@ import {
 } from '../../src/core.ts'
 import { parse as parseYaml } from 'yaml'
 import { scriptArgs } from '../../src/command.ts'
-import { CHROMIUM_MISSING, chromiumIsMissing } from '../../cli/chromium.ts'
+import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
 import { expand, localFolders, placeRendered, settingsFile } from '../../cli/place.ts'
 
 const given = scriptArgs('render', import.meta.url, {
@@ -139,7 +139,9 @@ const label = footerLabel({ source: sourceLabel, mode: m, round, date, version }
 const md = cleanMarkdown(text)
 
 // Images: data URIs and web addresses pass through; relative paths resolve from the file's folder.
-const body = (marked.parse(md) as string).replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
+// Markdown may carry HTML. A <meta> could send the page somewhere else before it prints (a refresh
+// to a file on this computer, say) and a <base> could change where its pictures come from: both go.
+const body = (marked.parse(md) as string).replace(/<\/?(?:meta|base)\b[^>]*>/gi, '').replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
   (_, src: string) => `<img src="${pathToFileURL(resolve(dirname(resolve(file)), decodeURIComponent(src))).href}"`)
 
 const css = `
@@ -174,13 +176,13 @@ const donePage = m === 'proof'
   : ''
 // The page is words and pictures, and nothing else may load or run: no script, frame, font or
 // stylesheet from anywhere, whatever the markdown (a clipped web page, say) carries.
-const policy = "default-src 'none'; img-src file: data: https: http:; style-src 'unsafe-inline'"
+const policy = "default-src 'none'; img-src file: data: https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>${esc(title)}</title><style>${css}</style></head>
   <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
 const inch = (n: number): string => `${n}in`
 let browser: Browser
-try { browser = await chromium.launch() } catch (e) {
+try { browser = await launchChromium() } catch (e) {
   if (!chromiumIsMissing(e)) throw e
   console.error(CHROMIUM_MISSING)
   process.exit(1)
@@ -191,7 +193,10 @@ let pages = 0
 try {
   const tab = await browser.newPage({ javaScriptEnabled: false })
   writeFileSync(join(work, 'page.html'), html) // from a file, so file:// images load
-  await tab.goto(pathToFileURL(join(work, 'page.html')).href, { waitUntil: 'load' })
+  const page = pathToFileURL(join(work, 'page.html')).href
+  await tab.goto(page, { waitUntil: 'load' })
+  // The page that prints is the one written above, and no other.
+  if (tab.url() !== page) throw new Error(`the page tried to go to ${tab.url()} instead of printing`)
   const broken = await tab.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).length)
   if (broken) { console.error(`${broken} image(s) did not load`); process.exitCode = 1 }
   const raw = await tab.pdf({
