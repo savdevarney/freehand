@@ -35,21 +35,27 @@ on:
         description: "Only while Freehand (or your fork) is private: a token that can read it"
         required: false
 
+# The caller's token is used only to read Freehand. Your Google sign-in (CLASPRC_JSON) reaches one
+# step, the last, after the packages are installed without running any of their own scripts.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Get Freehand ${{ inputs.version }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.freehand-repo }}
           ref: ${{ inputs.version }}
           token: ${{ secrets.FREEHAND_TOKEN || github.token }}
-      - uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --silent
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --silent
       - name: Push the scripts
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}

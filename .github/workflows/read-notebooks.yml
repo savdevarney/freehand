@@ -44,13 +44,13 @@ on:
         type: string
         default: ""
       freehand-repo:
-        description: "Where to get Freehand's scripts: change it with the uses: line for a fork"
+        description: "Where to get Freehand's scripts, if not where this workflow came from"
         type: string
-        default: savdevarney/freehand
+        default: ""
       freehand-ref:
-        description: "Which version of Freehand's scripts: keep it the same as the uses: line's @ref"
+        description: "Which version of Freehand's scripts: the same as the uses: line's @ref. Left out, it is the commit this workflow came from"
         type: string
-        default: main
+        default: ""
     secrets:
       GOOGLE_SERVICE_ACCOUNT_JSON:
         required: false
@@ -69,33 +69,55 @@ jobs:
     timeout-minutes: 45
     outputs:
       changed: ${{ steps.fetch.outputs.changed }}
+    # No permissions: block here: keyless sign-in to Google needs `id-token: write` and a service
+    # account key does not, so the caller grants what its own setup needs (contents: write, and
+    # id-token: write only for keyless).
     env:
       STATE: ${{ inputs.state }}
       NOTES: ${{ inputs.notes }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - uses: actions/checkout@v7
+      # The token is not left in the checkout: the packages and Claude below run without it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Freehand's scripts come from the same repo and commit as this workflow file, unless the caller
+      # names another. Never from a branch by default: a branch moves, and this runs with your token.
+      - name: Which Freehand
+        id: freehand
+        env:
+          REPO: ${{ inputs.freehand-repo || job.workflow_repository }}
+          REF: ${{ inputs.freehand-ref || job.workflow_sha }}
+        run: |
+          if [ -z "$REPO" ] || [ -z "$REF" ]; then
+            echo "::error::Can't tell which Freehand to run. Set freehand-repo and freehand-ref under with:, to the same release as the uses: line."
+            exit 1
+          fi
+          echo "repo=$REPO" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Freehand: $REPO at $REF"
 
       - name: Get Freehand
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: ${{ inputs.freehand-repo }}
-          ref: ${{ inputs.freehand-ref }}
+          repository: ${{ steps.freehand.outputs.repo }}
+          ref: ${{ steps.freehand.outputs.ref }}
           token: ${{ secrets.FREEHAND_TOKEN || github.token }}
           path: .freehand
+          persist-credentials: false
 
       # This runs in the caller's repo, so never cache from whatever package.json it may have.
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           package-manager-cache: false
 
       - name: Install
-        run: (cd .freehand && npm ci --omit=dev --silent)
+        run: (cd .freehand && npm ci --omit=dev --ignore-scripts --silent)
 
       - name: Sign in to Google (keyless)
         if: inputs.gcp-workload-identity-provider != ''
-        uses: google-github-actions/auth@v3
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
           workload_identity_provider: ${{ inputs.gcp-workload-identity-provider }}
           service_account: ${{ inputs.gcp-service-account }}
@@ -107,10 +129,11 @@ jobs:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           FOLDER: ${{ inputs.notebooks-folder-id }}
           EXCLUDE: ${{ inputs.exclude }}
+          ALL: ${{ inputs.all && '--all' || '' }}
         run: |
           node .freehand/skills/read/fetch-notebooks.ts --folder "$FOLDER" --state "$STATE" \
             --out "$RUNNER_TEMP/notebooks" --exclude "$EXCLUDE" \
-            ${{ inputs.all && '--all' || '' }} > "$RUNNER_TEMP/downloaded.txt"
+            $ALL > "$RUNNER_TEMP/downloaded.txt"
           if [ -s "$RUNNER_TEMP/downloaded.txt" ]; then
             xargs -d '\n' node .freehand/skills/read/read-pages.ts --state "$STATE" scan --out "$RUNNER_TEMP/pages" \
               < "$RUNNER_TEMP/downloaded.txt" > "$RUNNER_TEMP/scan.json"
@@ -119,11 +142,30 @@ jobs:
 
       # Optional: Claude reads the waiting pages. A failure here never loses the scan: the state is
       # committed below either way, and the pages stay waiting for the next run or a session.
-      - name: Read the pages with Claude
-        if: steps.fetch.outputs.changed == 'true' && env.ANTHROPIC_API_KEY != ''
+      # The key reaches one step only. A secret can't be asked about in `if:`, so this step says
+      # whether there is one.
+      - name: Is there a key for Claude?
+        id: key
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: echo "set=${KEY:+true}" >> "$GITHUB_OUTPUT"
+
+      # An exact version, installed before the key is in reach. tools/workflows.test.ts keeps it exact.
+      - name: Install Claude Code
+        if: steps.key.outputs.set == 'true'
         continue-on-error: true
+        run: npm install -g @anthropic-ai/claude-code@2.1.337
+
+      # Claude may run one of Freehand's scripts and nothing else, so it may not change them first:
+      # .freehand is made read-only. It has no token for the repo and none for Google.
+      - name: Read the pages with Claude
+        if: steps.key.outputs.set == 'true'
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          npm install -g @anthropic-ai/claude-code
+          chmod -R a-w .freehand
           claude -p "Follow the freehand-read skill in .freehand/skills/read/SKILL.md. The scan already ran: \
           $RUNNER_TEMP/scan.json lists the waiting pages and their pictures. The state folder is $STATE \
           (run node .freehand/skills/read/read-pages.ts with --state $STATE to set statuses). Notes go in $NOTES: \
@@ -134,9 +176,13 @@ jobs:
 
       - name: Commit
         if: steps.fetch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "freehand-read"
           git config user.email "freehand-read@users.noreply.github.com"
+          # The token is given to git only now, for this push: nothing that ran before could read it.
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git add "$STATE"
           [ -d "$NOTES" ] && git add "$NOTES"
           if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi

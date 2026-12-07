@@ -21,9 +21,8 @@
 # Drive folders come from your freehand/settings.json, so paper.yml needs no Drive IDs: copies go to
 # its copies folder (or a `folder:` under its documents folder), proofs to its proofs folder.
 #
-# A fork of Freehand: change the uses: line below to your fork, and add `freehand-repo` (and
-# `freehand-ref`, if not main) under with:, so the workflow and the scripts it runs come from the
-# same place.
+# A fork of Freehand: change the uses: line below to your fork. The scripts come from the same place
+# and commit as the workflow, unless `freehand-repo` and `freehand-ref` under with: say otherwise.
 name: Send own docs to paper
 
 on:
@@ -44,10 +43,9 @@ concurrency:
 
 jobs:
   send:
-    # Freehand sends its own docs with its own workflow and scripts at this very commit, so it tests itself.
+    # Freehand sends its own docs with its own workflow at this very commit. It names no freehand-repo
+    # or freehand-ref, so the shared workflow gets its scripts from where it came from itself, the way
+    # it does for a repo that leaves those out: Freehand tests that on itself. No secrets are passed.
     uses: ./.github/workflows/send-to-paper.yml
-    secrets: inherit
     with:
       time-zone: America/Los_Angeles
-      freehand-repo: ${{ github.repository }}
-      freehand-ref: ${{ github.sha }}
