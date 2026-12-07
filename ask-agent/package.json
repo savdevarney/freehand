@@ -16,7 +16,7 @@
     "react": "19.0.0",
     "react-native": "0.79.2",
     "sn-plugin-lib": "^0.2.3",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
