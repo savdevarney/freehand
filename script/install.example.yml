@@ -26,7 +26,7 @@ on:
 
 jobs:
   install:
-    uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.8.2
+    uses: savdevarney/freehand/.github/workflows/deploy-script.yml@v0.8.3
     # Named one by one: `secrets: inherit` only reaches a workflow in the same account or
     # organization, and Freehand's lives in another.
     secrets:
@@ -35,5 +35,5 @@ jobs:
       GOOGLE_DOC_IMAGES_SCRIPT_ID: ${{ secrets.GOOGLE_DOC_IMAGES_SCRIPT_ID }}
       FREEHAND_TOKEN: ${{ secrets.FREEHAND_TOKEN }}
     with:
-      version: v0.8.2
+      version: v0.8.3
       time-zone: ${{ vars.SCRIPT_TIME_ZONE || 'UTC' }}

@@ -53,13 +53,13 @@ These are checked on every change by [tools/workflows.test.ts](tools/workflows.t
   commit behind it is what can't change. This prints the commit for a release:
 
   ```sh
-  git ls-remote https://github.com/savdevarney/freehand refs/tags/v0.8.2
+  git ls-remote https://github.com/savdevarney/freehand refs/tags/v0.8.3
   ```
 
   Then write it in place of the tag, in the `uses:` line and in `freehand-ref` or `version`:
 
   ```yaml
-  uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@<the 40 characters> # v0.8.2
+  uses: savdevarney/freehand/.github/workflows/send-to-paper.yml@<the 40 characters> # v0.8.3
   ```
 
 - **Keep the repo that installs the script private.** It holds a sign-in to your Google account.
