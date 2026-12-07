@@ -4,23 +4,30 @@
 #
 # Release by pushing a tag that matches versionName in ask-agent/PluginConfig.json:
 #   git tag ask-agent-v0.9.9 && git push origin ask-agent-v0.9.9
+#
+# Two jobs, so that no code from a package runs where the release is made: `build` installs,
+# tests and builds with no rights; `release` only takes the plugin file and publishes it.
 name: ask-agent release
 on:
   push:
     tags: ['ask-agent-v*']
-permissions:
-  contents: write
+permissions: {}
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: ask-agent
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          package-manager-cache: false
       - name: The tag matches the plugin's version
         run: |
           version="$(jq -r .versionName PluginConfig.json)"
@@ -28,13 +35,31 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME doesn't match versionName $version in PluginConfig.json"
             exit 1
           fi
-      - run: npm ci --no-audit --no-fund
-      - run: npx jest
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install jest
       - run: bash buildPlugin.sh
+      - run: sha256sum build/outputs/AskAgent.snplg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ask-agent
+          path: ask-agent/build/outputs/AskAgent.snplg
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ask-agent
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/outputs/AskAgent.snplg \
-            --title "Ask Agent $(jq -r .versionName PluginConfig.json)" \
+          sha256sum AskAgent.snplg
+          gh release create "$GITHUB_REF_NAME" AskAgent.snplg --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Ask Agent ${GITHUB_REF_NAME#ask-agent-v}" \
             --notes "Download AskAgent.snplg, put it in your Supernote's MyStyle folder, then Settings → Apps → Plugins → Add Plugin. Setup: ask-agent/docs/getting-started.md."

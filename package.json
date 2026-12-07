@@ -38,6 +38,7 @@
     "script/",
     "!**/*.test.ts",
     "!**/fixtures/",
+    "!**/.clasp*.json",
     "docs/",
     "settings.example.json"
   ],
@@ -58,7 +59,7 @@
     "docs:deps": "test -d docs-site/node_modules || npm --prefix docs-site ci --no-audit --no-fund",
     "docs": "npm run docs:deps && npm run docs:generate && npm --prefix docs-site run build",
     "site": "npm run site:fonts && npm run docs && python3 -m http.server 8788 --directory site",
-    "site:deploy": "npm run site:fonts && npm run docs && CLOUDFLARE_ACCOUNT_ID=094e74ce29f7246eb2cced2787f80294 npx wrangler pages deploy site --project-name freehand"
+    "site:deploy": "npm run site:fonts && npm run docs && CLOUDFLARE_ACCOUNT_ID=094e74ce29f7246eb2cced2787f80294 npx --yes wrangler@4.171.0 pages deploy site --project-name freehand"
   },
   "dependencies": {
     "@ghostery/adblocker-playwright": "2.20.3",

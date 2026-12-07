@@ -3,16 +3,21 @@ name: check
 on:
   push:
   pull_request:
+# Nothing here writes anywhere. A pull request from a fork runs this with no secrets.
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run check
 
   # Ask Agent, the Supernote plugin, is its own React Native project with its own packages.
@@ -22,32 +27,36 @@ jobs:
       run:
         working-directory: ask-agent
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: ask-agent/package-lock.json
-      - run: npm ci --no-audit --no-fund
-      - run: npx tsc --noEmit
-      - run: npx eslint src
-      - run: npx jest
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx --no-install tsc --noEmit
+      - run: npx --no-install eslint src
+      - run: npx --no-install jest
 
   # The docs (docs-site/, Starlight): they build, every link resolves, and what is generated from the
   # code (the reference, the TypeScript API, the Content-Security-Policy hashes) is what is committed.
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
             docs-site/package-lock.json
-      - run: npm ci
-      - run: npm --prefix docs-site ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts
+      - run: npm --prefix docs-site ci --ignore-scripts --no-audit --no-fund
       - run: npm run docs
       - name: Nothing the build generated is stale
         run: git diff --exit-code
