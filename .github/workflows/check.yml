@@ -19,6 +19,13 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run check
+      # One real PDF, printed by the Chromium a release prints with, with its sandbox on.
+      - name: A page prints
+        run: |
+          npx --no-install playwright install chromium --only-shell
+          node skills/send/render.ts README.md --mode copy --title "Freehand" --source ci --version "$GITHUB_SHA" \
+            --source-ref '{"kind":"file","path":"README.md"}' --out "$RUNNER_TEMP/pdf"
+          test -s "$RUNNER_TEMP/pdf/Freehand.pdf"
 
   # Ask Agent, the Supernote plugin, is its own React Native project with its own packages.
   ask-agent:

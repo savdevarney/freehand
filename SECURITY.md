@@ -39,6 +39,11 @@ These are checked on every change by [tools/workflows.test.ts](tools/workflows.t
   commit as the workflow file.
 - **The Apps Script takes PDFs only from your repo's own runs.** A pull request from a fork can
   upload a file with any name; the script leaves those alone.
+- **Chromium prints with its sandbox on,** so a hostile web page that breaks the browser still
+  can't reach your files. A clipped page can't ask for addresses on your own network, and a page
+  being printed runs no script and can't send the browser anywhere else.
+- **A repo can only send its own files, into your drive.** `paper.yml` can't name a file outside
+  the repo or a folder outside the drive.
 - **When Claude reads pages in a workflow,** it may write notes and run one of Freehand's scripts,
   which it cannot change first. It has no token for your repo or for Google.
 
@@ -64,4 +69,8 @@ These are checked on every change by [tools/workflows.test.ts](tools/workflows.t
 - **In a public repo,** set Settings, Actions, General to require approval for workflow runs from
   all outside contributors.
 - **A renderer of your own in `paper.yml` runs your repo's code.** The watcher runs one only for the
-  repos you list under `run_renderers:` in `~/.freehand/config.yml`.
+  repos you list under `run_renderers:` in `~/.freehand/config.yml`. Typing `freehand send` in a
+  repo runs it, as `npm test` runs a repo's tests: read the `paper.yml` of a repo you didn't write
+  first (`freehand send --plan` runs nothing).
+- **If Chromium's sandbox can't start** (some Linux setups), Freehand says so and stops.
+  `FREEHAND_CHROMIUM_SANDBOX=off` prints without it; then send only pages and files you trust.
