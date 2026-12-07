@@ -67,10 +67,10 @@
     "defuddle": "0.19.13",
     "google-auth-library": "11.3.4",
     "linkedom": "0.18.15",
-    "marked": "12.0.2",
+    "marked": "18.3.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
-    "playwright": "1.63.0",
+    "playwright": "1.65.1",
     "yaml": "2.9.1"
   },
   "devDependencies": {
@@ -79,6 +79,9 @@
     "@types/node": "22.20.7",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "gaxios@7.1.3": "7.1.6"
   },
   "publishConfig": {
     "access": "public"
