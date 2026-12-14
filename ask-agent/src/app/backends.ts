@@ -2,6 +2,7 @@ import { FileUtils } from 'sn-plugin-lib';
 import { runTurn, startSession } from '../claude/askAgent';
 import { type ChatMessage, chatClaude, pngBlock, textBlock, type Block } from '../claude/askClaude';
 import { conversationTurns, deleteConversation, getConversation, listConversations, updateConversation } from '../claude/conversationApi';
+import { lookedAtLine, notebookTools } from '../claude/notebookTools';
 import type { OnProgress } from '../claude/progress';
 import { newAskId } from '../domain/asks';
 import { type ConversationMeta, type ConversationSummary, newestFirst, summaryOf, type Turn } from '../domain/conversations';
@@ -79,6 +80,13 @@ const API_SYSTEM = [
   'They may follow up by typing in the Ask Agent panel, where your reply shows; continue the conversation naturally, and never ask them to write on the page or lasso something to reply.',
 ].join(' ');
 
+/** Added to the system prompt when the question came from a notebook, so the tools are there. */
+const TOOLS_NOTE = [
+  'You can look further into the notebook the question came from: notebook_outline says how many pages it has and where its headings and keywords are, read_page_text gives the tablet’s own reading of a page, and view_page gives a page’s picture.',
+  'Use them when the question reaches beyond the pictures you were given, and only as far as it needs.',
+  'The panel adds a line under your reply listing what you looked at; do not write one yourself.',
+].join(' ');
+
 const device = new SupernoteAskDevice();
 
 async function pictureBlocks(pictures: Picture[]): Promise<Block[]> {
@@ -130,13 +138,19 @@ function apiBackend(key: string, model: string): Backend {
       const pictures = JSON.parse(meta.pics ?? '[]') as Picture[];
       const first = [...(await pictureBlocks(pictures)), textBlock(meta.q ?? 'Please answer my question.')];
       const context = await personalContext();
+      // Tools only for notebooks: a PDF has no handwriting to read or outline to give.
+      const notePath = meta.file ?? '';
+      const tools = notePath.toLowerCase().endsWith('.note') ? notebookTools(device, notePath, Number(meta.page) || 0) : undefined;
+      const system = tools ? `${API_SYSTEM} ${TOOLS_NOTE}` : API_SYSTEM;
       const reply = await chatClaude(
         key,
-        { model, system: context ? `${API_SYSTEM}\n\nAbout the person asking:\n${context}` : API_SYSTEM, messages: toMessages(first, stored.slice(1)) },
-        { onProgress, openStream: openXhrStream },
+        { model, system: context ? `${system}\n\nAbout the person asking:\n${context}` : system, messages: toMessages(first, stored.slice(1)) },
+        { onProgress, openStream: openXhrStream, tools },
       );
-      await appendTurn(id, { who: 'agent', text: reply.text }, '✦ Claude');
-      return reply.text;
+      const lookedAt = tools ? lookedAtLine(tools.looked(), reply.usage) : '';
+      const replied = lookedAt ? `${reply.text}\n\n${lookedAt}` : reply.text;
+      await appendTurn(id, { who: 'agent', text: replied }, '✦ Claude');
+      return replied;
     },
     saveMeta: async (id, meta) => {
       const stored = (await storedConversations()).find(c => c.id === id);

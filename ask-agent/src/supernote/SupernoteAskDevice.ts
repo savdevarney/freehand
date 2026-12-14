@@ -1,7 +1,8 @@
-import { PluginCommAPI, PluginFileAPI, PluginManager, PluginNoteAPI } from 'sn-plugin-lib';
+import { FileUtils, PluginCommAPI, PluginFileAPI, PluginManager, PluginNoteAPI } from 'sn-plugin-lib';
 import { z } from 'zod';
 import type { PageKeyword } from '../domain/asks';
 import type { Rect, Size } from '../domain/layout';
+import { within } from '../net/stream';
 import type { AskDevice } from './AskDevice';
 
 export class SupernoteError extends Error {
@@ -11,10 +12,13 @@ export class SupernoteError extends Error {
 }
 
 // Element types from the SDK's Element model (ElementType isn't exported from the package root).
+const TYPE_STROKE = 0;
 const TYPE_PICTURE = 200;
 const TYPE_TEXT = 500;
 const TYPE_LINK = 600;
 const MAIN_LAYER = 0; // Text boxes and links must be on the main layer.
+/** How long the tablet may take to read one page of handwriting. */
+const RECOGNIZE_MS = 90_000;
 
 /**
  * Calls an SDK function and unwraps its {success, result, error} envelope. Takes a
@@ -46,6 +50,9 @@ const ok = z.boolean();
 const anything = z.unknown();
 const rectSchema = z.object({ left: z.number(), top: z.number(), right: z.number(), bottom: z.number() });
 const element = z.record(z.string(), z.unknown());
+/** An element as the SDK returns it; passed back to the SDK untouched, so not reshaped by parsing. */
+type RawElement = { type?: number; uuid?: unknown; stroke?: unknown; textBox?: { textContentFull?: unknown } } & Record<string, unknown>;
+const rawElement = z.custom<RawElement>(e => typeof e === 'object' && e !== null);
 
 async function newElement(type: number, page: number): Promise<Record<string, unknown>> {
   const created = await step('createElement', () => PluginCommAPI.createElement(type), element);
@@ -110,6 +117,57 @@ export class SupernoteAskDevice implements AskDevice {
     const pages = Array.from({ length: total }, (_, i) => i);
     const list = await step('getKeyWords', () => PluginFileAPI.getKeyWords(notePath, pages), z.array(z.object({ keyword: z.string(), page: z.number() })));
     return list.map(({ keyword, page }) => ({ keyword, page }));
+  }
+
+  /** Pages with a heading, once per heading. The tablet gives where headings are, not their words. */
+  async headingPages(notePath: string): Promise<number[]> {
+    const total = await this.totalPages(notePath);
+    const pages = Array.from({ length: total }, (_, i) => i);
+    const titles = await step('getTitles', () => PluginFileAPI.getTitles(notePath, pages), z.array(z.object({ page: z.number() }).passthrough()));
+    return titles.map(t => t.page);
+  }
+
+  /** The tablet's own reading of a page's handwriting, plus any typed text on it. */
+  async pageText(notePath: string, page: number): Promise<{ handwriting: string; typed: string[]; strokes: number }> {
+    const list = await step('getElements', () => PluginFileAPI.getElements(page, notePath), z.array(rawElement));
+    try {
+      const strokes = list.filter(e => e.type === TYPE_STROKE || (e.stroke !== null && e.stroke !== undefined));
+      const typed = list.map(e => e.textBox?.textContentFull).filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
+      if (strokes.length === 0) {
+        return { handwriting: '', typed, strokes: 0 };
+      }
+      const size = await this.pageSize(notePath, page);
+      let read: unknown;
+      try {
+        read = await within(step('recognizeElements', () => PluginCommAPI.recognizeElements(strokes, size), anything), RECOGNIZE_MS, 'reading the handwriting');
+      } catch (error) {
+        PluginCommAPI.cancelRecognize().catch(() => {});
+        throw error;
+      }
+      return { handwriting: typeof read === 'string' ? read : JSON.stringify(read), typed, strokes: strokes.length };
+    } finally {
+      // The SDK caches elements natively until they are released.
+      for (const el of list) {
+        if (typeof el.uuid === 'string') {
+          try {
+            PluginCommAPI.recycleElement(el.uuid);
+          } catch {
+            // Releasing is best effort.
+          }
+        }
+      }
+    }
+  }
+
+  /** A page's picture, as base64 PNG; the file is removed once read. */
+  async pagePicture(notePath: string, page: number): Promise<string> {
+    const pngPath = `${await this.workDir()}/look-${Date.now().toString(36)}-p${page + 1}.png`;
+    await this.savePagePicture(notePath, page, pngPath);
+    try {
+      return await this.readBase64(pngPath);
+    } finally {
+      await FileUtils.deleteFile(pngPath).catch(() => {});
+    }
   }
 
   async pageTemplate(notePath: string, page: number) {
