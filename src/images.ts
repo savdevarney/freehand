@@ -19,8 +19,13 @@ const unquote = (v: string): string => (/^["']/.test(v) ? v.slice(1, -1) : v)
  * `src` is ever loaded.
  */
 export function rewritePictures(html: string, change: (src: string) => string | null): string {
-  return html
-    .replace(TAG, (tag, name: string) => {
+  // Each picture kept is set aside behind a marker, and the rest is gone over again until nothing
+  // changes: taking out one element must not leave the pieces of another behind ("<ifr<iframe>ame>").
+  const kept: string[] = []
+  let out = html.replace(/\u0000/g, '')
+  for (let before = ''; out !== before;) {
+    before = out
+    out = out.replace(TAG, (tag, name: string) => {
       if (name.toLowerCase() !== 'img') return ''
       const attrs: Record<string, string> = {}
       for (const m of tag.matchAll(ATTR)) attrs[m[1].toLowerCase()] = unquote(m[2])
@@ -30,9 +35,12 @@ export function rewritePictures(html: string, change: (src: string) => string | 
       const to = change(src.replace(/&amp;/g, '&'))
       if (to === null) return ''
       const alt = attrs.alt === undefined ? '' : ` alt="${escapeAttr(attrs.alt)}"`
-      return `<img src="${escapeAttr(to)}"${alt}>`
+      kept.push(`<img src="${escapeAttr(to)}"${alt}>`)
+      return `\u0000${kept.length - 1}\u0000`
     })
-    .replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (all, v: string) => (/url\s*\(|image-set\s*\(|@import/i.test(v) ? '' : all))
+    out = out.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (all, v: string) => (/url\s*\(|image-set\s*\(|@import/i.test(v) ? '' : all))
+  }
+  return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)])
 }
 
 /** The addresses the `<img>` elements of `html` load. */
