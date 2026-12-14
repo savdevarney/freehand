@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { SseParser } from '../net/sse';
 import { type OpenStream, type StreamHandle, within } from '../net/stream';
 import { PANEL_NOTE } from '../domain/conversations';
+import type { Tool, ToolOutput, Tools } from './askClaude';
 import { describeMcpToolUse, describeToolUse, type OnProgress } from './progress';
 
 /**
@@ -48,6 +49,11 @@ export type AgentOptions = {
   /** How to read the live event stream; without it, the history is polled. */
   openStream?: OpenStream;
   pollMs?: number;
+  /**
+   * Tools the plugin runs on the tablet when the agent calls them (a session started with
+   * them); without it, the agent's calls to them are left unanswered.
+   */
+  tools?: Tools;
 };
 
 export class AgentError extends Error {}
@@ -56,6 +62,8 @@ export const API = 'https://api.anthropic.com/v1';
 export const UPLOADS = '/mnt/session/uploads';
 const POLL_MS = 1500;
 const TIMEOUT_MS = 3 * 60_000;
+/** Reading pages on the tablet takes a while, so an answer that uses the tools gets longer. */
+const TOOLS_TIMEOUT_MS = 8 * 60_000;
 const STREAM_OPEN_MS = 8_000;
 
 export const headers = (apiKey: string): Record<string, string> => ({
@@ -100,6 +108,7 @@ const eventSchema = z.object({
   input: z.unknown().optional(),
   content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional(),
   stop_reason: z.object({ type: z.string() }).optional(),
+  evaluated_permission: z.string().optional(),
   error: z.object({ message: z.string().optional() }).passthrough().optional(),
 });
 type AgentEvent = z.infer<typeof eventSchema>;
@@ -118,7 +127,9 @@ const textOf = (event: AgentEvent) =>
 
 // session.error is not an end: a tool's sign-in failing (an MCP server, say) is reported
 // that way while the agent carries on and answers without it.
-const isEnd = (event: AgentEvent) => event.type === 'session.status_idle' || event.type === 'session.status_terminated';
+// Idle waiting on a tool result is not an end either: the agent carries on once it has it.
+const isEnd = (event: AgentEvent) =>
+  (event.type === 'session.status_idle' && event.stop_reason?.type !== 'requires_action') || event.type === 'session.status_terminated';
 
 /**
  * Turns events (from the stream or the history, in any mix, each seen once) into
@@ -135,7 +146,11 @@ class Watcher {
 
   private lastText = '';
 
-  constructor(private readonly onProgress: OnProgress) {}
+  constructor(
+    private readonly onProgress: OnProgress,
+    private readonly onToolCall: (event: AgentEvent) => void = () => {},
+    private readonly describe?: Tools['describe'],
+  ) {}
 
   private showText(text: string) {
     // The history repeats a message the stream already showed; only new text redraws.
@@ -169,7 +184,12 @@ class Watcher {
     if (e.type === 'session.status_running' || e.type.startsWith('agent.')) {
       this.active = true;
     }
-    if (e.type === 'agent.tool_use') {
+    if (e.type === 'agent.custom_tool_use') {
+      if (this.describe) {
+        this.onProgress({ step: this.describe(e.name ?? '', e.input) });
+      }
+      this.onToolCall(e);
+    } else if (e.type === 'agent.tool_use') {
       this.onProgress({ step: describeToolUse(e.name ?? '', e.input) });
     } else if (e.type === 'agent.mcp_tool_use') {
       this.onProgress({ step: describeMcpToolUse(e.name ?? '', e.input) });
@@ -204,8 +224,9 @@ function answerFrom(all: AgentEvent[]): string | undefined {
   if (events.some(e => e.type === 'session.status_terminated')) {
     throw new AgentError(`the agent's session ended${because}`);
   }
-  const idle = events.find(e => e.type === 'session.status_idle');
-  if (!idle) {
+  // The latest idle: one waiting on a tool result comes before the answer.
+  const idle = events.filter(e => e.type === 'session.status_idle').pop();
+  if (!idle || idle.stop_reason?.type === 'requires_action') {
     return undefined;
   }
   if (idle.stop_reason && idle.stop_reason.type !== 'end_turn') {
@@ -238,27 +259,92 @@ export function questionText(question: AgentQuestion): string {
 
 export type SessionLabel = { title?: string; metadata?: Record<string, string> };
 
+/** A session's start: its id, and why the notebook tools couldn't come with it, if they couldn't. */
+export type StartedSession = { id: string; toolsMissing?: string };
+
+const storedAgent = z.object({ version: z.number(), tools: z.array(z.record(z.string(), z.unknown())).default([]) });
+
+/**
+ * The agent's own tools plus the plugin's, for one session. A session's tool list
+ * replaces the agent's in full, so the agent's are read and kept; the agent itself is
+ * not changed and gets no new version.
+ */
+async function agentWithTools(apiKey: string, agentId: string, tools: Tool[]): Promise<unknown> {
+  const agent = storedAgent.safeParse(await json(await fetch(`${API}/agents/${agentId}`, { headers: headers(apiKey) }), 'read agent'));
+  if (!agent.success) {
+    throw new AgentError('read agent: unexpected response');
+  }
+  const ours = new Set(tools.map(t => t.name));
+  const kept = agent.data.tools.filter(t => !(t.type === 'custom' && typeof t.name === 'string' && ours.has(t.name)));
+  return {
+    type: 'agent_with_overrides',
+    id: agentId,
+    version: agent.data.version,
+    // Read-only tools on the person's own notebook, so they run without asking.
+    tools: [...kept, ...tools.map(t => ({ type: 'custom', ...t, permission_policy: { type: 'always_allow' } }))],
+  };
+}
+
 /** Uploads the pictures and starts a session of the agent with them mounted; returns its id. */
-export async function startSession(apiKey: string, settings: AgentSettings, pictures: Array<{ pngPath: string; name: string }>, label: SessionLabel = {}): Promise<string> {
+export async function startSession(
+  apiKey: string,
+  settings: AgentSettings,
+  pictures: Array<{ pngPath: string; name: string }>,
+  label: SessionLabel = {},
+  tools: Tool[] = [],
+): Promise<StartedSession> {
   // In parallel: on the device each upload is mostly waiting on the network.
   const fileIds = await Promise.all(pictures.map(p => upload(apiKey, p.pngPath, p.name)));
   const resources: unknown[] = pictures.map((p, i) => ({ type: 'file', file_id: fileIds[i], mount_path: `/${p.name}` }));
   for (const id of settings.memoryStoreIds) {
     resources.push({ type: 'memory_store', memory_store_id: id, access: 'read_write' });
   }
-  const sessionResponse = await fetch(`${API}/sessions`, {
-    method: 'POST',
-    headers: { ...headers(apiKey), 'content-type': 'application/json' },
-    body: JSON.stringify({
-      agent: settings.agentId,
-      environment_id: settings.environmentId,
+  const create = async (agent: unknown) =>
+    idOf(
+      await json(
+        await fetch(`${API}/sessions`, {
+          method: 'POST',
+          headers: { ...headers(apiKey), 'content-type': 'application/json' },
+          body: JSON.stringify({
+            agent,
+            environment_id: settings.environmentId,
       ...(label.title ? { title: label.title } : {}),
       ...(label.metadata ? { metadata: label.metadata } : {}),
       resources,
-      ...(settings.vaultIds.length > 0 ? { vault_ids: settings.vaultIds } : {}),
-    }),
-  });
-  return idOf(await json(sessionResponse, 'start session'), 'start session');
+            ...(settings.vaultIds.length > 0 ? { vault_ids: settings.vaultIds } : {}),
+          }),
+        }),
+        'start session',
+      ),
+      'start session',
+    );
+  if (tools.length === 0) {
+    return { id: await create(settings.agentId) };
+  }
+  // Without the tools the agent still answers from the pictures, so a failure here only drops them.
+  try {
+    return { id: await create(await agentWithTools(apiKey, settings.agentId, tools)) };
+  } catch (error) {
+    return { id: await create(settings.agentId), toolsMissing: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** Sends a tool's result; a picture the session won't take goes again as words saying so. */
+async function sendToolResult(apiKey: string, sessionId: string, callId: string, output: ToolOutput): Promise<void> {
+  const post = (content: unknown, isError: boolean) =>
+    fetch(`${API}/sessions/${sessionId}/events`, {
+      method: 'POST',
+      headers: { ...headers(apiKey), 'content-type': 'application/json' },
+      body: JSON.stringify({ events: [{ type: 'user.custom_tool_result', custom_tool_use_id: callId, content, is_error: isError }] }),
+    });
+  const content = typeof output.content === 'string' ? [{ type: 'text', text: output.content || '(no output)' }] : output.content;
+  const response = await post(content, output.isError === true);
+  if (response.ok || typeof output.content === 'string') {
+    await json(response, 'send tool result');
+    return;
+  }
+  const refused = await json(response, 'send picture').then(() => '', (error: unknown) => (error instanceof Error ? error.message : String(error)));
+  await json(await post([{ type: 'text', text: `The picture could not be sent to you (${refused}).` }], true), 'send tool result');
 }
 
 /**
@@ -269,7 +355,31 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
   const progress = options.onProgress ?? (() => {});
   const pollMs = options.pollMs ?? POLL_MS;
 
-  const watcher = new Watcher(progress);
+  const tools = options.tools;
+  const timeoutMs = tools ? TOOLS_TIMEOUT_MS : TIMEOUT_MS;
+  // Each call is answered once, one at a time: the tablet reads one page at a time anyway.
+  const answered = new Set<string>();
+  let running: Promise<void> = Promise.resolve();
+  const onToolCall = (event: AgentEvent) => {
+    if (!tools || answered.has(event.id) || event.evaluated_permission === 'deny' || event.evaluated_permission === 'ask') {
+      return;
+    }
+    answered.add(event.id);
+    running = running.then(async () => {
+      let output: ToolOutput;
+      try {
+        output = await tools.run(event.name ?? '', event.input ?? {});
+      } catch (error) {
+        output = { content: `The tool failed: ${error instanceof Error ? error.message : String(error)}`, isError: true };
+      }
+      try {
+        await sendToolResult(apiKey, sessionId, event.id, output);
+      } catch {
+        // The next look at the history shows the call still waiting; nothing more to do here.
+      }
+    });
+  };
+  const watcher = new Watcher(progress, onToolCall, tools?.describe);
   // The stream has no replay, so it opens before the question goes in.
   let stream: StreamHandle | undefined;
   if (options.openStream) {
@@ -315,7 +425,7 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
     await Promise.race([
       watcher.endSeen,
       stream.done.catch(() => {}),
-      new Promise(resolve => { timer = setTimeout(resolve, TIMEOUT_MS); }),
+      new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); }),
     ]);
     clearTimeout(timer);
     stream.close();
@@ -323,7 +433,7 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
 
   // Straight to the history when the stream already saw the end; after that, a pause each time.
   let wait = !watcher.ended;
-  while (Date.now() - started < TIMEOUT_MS) {
+  while (Date.now() - started < timeoutMs) {
     if (wait) {
       await new Promise(resolve => setTimeout(resolve, pollMs));
     }
@@ -333,12 +443,13 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
       throw new AgentError('read events: unexpected response');
     }
     thisTurn(list.data.data).forEach(e => watcher.take(e));
+    await running;
     const reply = answerFrom(list.data.data);
     if (reply !== undefined) {
       return reply;
     }
   }
-  throw new AgentError('no reply after 3 minutes');
+  throw new AgentError(`no reply after ${timeoutMs / 60_000} minutes`);
 }
 
 export async function askAgent(apiKey: string, settings: AgentSettings, question: AgentQuestion, options: AgentOptions = {}): Promise<string> {
@@ -350,6 +461,6 @@ export async function askAgent(apiKey: string, settings: AgentSettings, question
     ...(question.nearby ?? []),
   ];
   progress({ step: 'Starting your agent' });
-  const sessionId = await startSession(apiKey, settings, pictures);
-  return runTurn(apiKey, sessionId, questionText(question), options);
+  const { id } = await startSession(apiKey, settings, pictures);
+  return runTurn(apiKey, id, questionText(question), options);
 }

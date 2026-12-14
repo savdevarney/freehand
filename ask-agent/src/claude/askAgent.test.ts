@@ -1,6 +1,7 @@
 import type { OpenStream } from '../net/stream';
 import type { AskProgress } from './progress';
 import { PANEL_NOTE } from '../domain/conversations';
+import type { Tools } from './askClaude';
 import { askAgent, questionText, runTurn, startSession } from './askAgent';
 
 type Call = { url: string; method: string; body?: unknown };
@@ -11,6 +12,11 @@ function fakeApi(responses: unknown[]) {
   global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined });
     const next = responses.shift();
+    // A response wrapped in { status } stands for an HTTP error.
+    if (next && typeof next === 'object' && 'status' in next && typeof (next as { status: unknown }).status === 'number') {
+      const failed = next as { status: number; message: string };
+      return { ok: false, status: failed.status, json: async () => ({ error: { message: failed.message } }) } as Response;
+    }
     return { ok: true, status: 200, json: async () => next } as Response;
   }) as unknown as typeof fetch;
   return calls;
@@ -192,7 +198,120 @@ describe('runTurn (a follow-up in the same conversation)', () => {
       title: 'Daily p. 3',
       metadata: { app: 'ask-agent', file: '/Note/Daily.note', page: '2', kind: 'note' },
     });
-    expect(id).toBe('sesn_9');
+    expect(id).toEqual({ id: 'sesn_9' });
     expect(calls[1].body).toMatchObject({ title: 'Daily p. 3', metadata: { app: 'ask-agent', page: '2' } });
+  });
+});
+
+const READ_TOOL = { name: 'read_page_text', description: 'Reads a page.', input_schema: { type: 'object' } };
+
+function fakeTools(output: Awaited<ReturnType<Tools['run']>> = { content: 'plant the beans' }): Tools & { runs: unknown[] } {
+  const runs: unknown[] = [];
+  return {
+    runs,
+    list: [READ_TOOL],
+    run: async (_, input) => {
+      runs.push(input);
+      return output;
+    },
+    describe: () => 'Reading p. 3',
+  };
+}
+
+describe('the notebook tools in an agent session', () => {
+  it("adds them for this session beside the agent's own tools, without changing the agent", async () => {
+    const own = { type: 'agent_toolset_20260401', default_config: { enabled: true } };
+    const stale = { type: 'custom', name: 'read_page_text', description: 'old', input_schema: {} };
+    const calls = fakeApi([{ id: 'file_q' }, { version: 7, tools: [own, stale] }, { id: 'sesn_1' }]);
+
+    const started = await startSession('sk-test', SETTINGS, [{ pngPath: '/p/q.png', name: 'question.png' }], {}, [READ_TOOL]);
+
+    expect(started).toEqual({ id: 'sesn_1' });
+    expect(calls[1]).toMatchObject({ method: 'GET', url: 'https://api.anthropic.com/v1/agents/agent_1' });
+    expect((calls[2].body as { agent: unknown }).agent).toEqual({
+      type: 'agent_with_overrides',
+      id: 'agent_1',
+      version: 7,
+      tools: [own, { type: 'custom', ...READ_TOOL, permission_policy: { type: 'always_allow' } }],
+    });
+    expect(calls.some(c => c.url.includes('/agents/') && c.method === 'POST')).toBe(false);
+  });
+
+  it('starts without them, and says why, when the agent cannot be read', async () => {
+    const calls = fakeApi([{ id: 'file_q' }, { status: 404, message: 'agent not found' }, { id: 'sesn_2' }]);
+    const started = await startSession('sk-test', SETTINGS, [{ pngPath: '/p/q.png', name: 'question.png' }], {}, [READ_TOOL]);
+    expect(started).toEqual({ id: 'sesn_2', toolsMissing: 'read agent: HTTP 404: agent not found' });
+    expect((calls[2].body as { agent: unknown }).agent).toBe('agent_1');
+  });
+
+  it("runs the agent's call on the tablet, sends the result, and waits past the pause for it", async () => {
+    const call = { id: 'sevt_call', type: 'agent.custom_tool_use', name: 'read_page_text', input: { page: 3 }, evaluated_permission: 'allow' };
+    const paused = { id: 'e_pause', type: 'session.status_idle', stop_reason: { type: 'requires_action' } };
+    const calls = fakeApi([
+      {},
+      { data: [{ id: 'u1', type: 'user.message' }, call, paused] },
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          call,
+          paused,
+          { id: 'e_msg', type: 'agent.message', content: [{ type: 'text', text: 'You wrote about beans.' }] },
+          { id: 'e_idle', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    const tools = fakeTools();
+
+    const reply = await runTurn('sk-test', 'sesn_1', 'What did I plant?', { pollMs: 1, tools });
+
+    expect(reply).toBe('You wrote about beans.');
+    expect(tools.runs).toEqual([{ page: 3 }]);
+    expect(calls[2].body).toEqual({
+      events: [{ type: 'user.custom_tool_result', custom_tool_use_id: 'sevt_call', content: [{ type: 'text', text: 'plant the beans' }], is_error: false }],
+    });
+  });
+
+  it('does not run a call the server denied, or one waiting for approval', async () => {
+    fakeApi([
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          { id: 'c1', type: 'agent.custom_tool_use', name: 'read_page_text', input: { page: 1 }, evaluated_permission: 'deny' },
+          { id: 'c2', type: 'agent.custom_tool_use', name: 'read_page_text', input: { page: 2 }, evaluated_permission: 'ask' },
+          { id: 'm', type: 'agent.message', content: [{ type: 'text', text: 'Done.' }] },
+          { id: 'i', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    const tools = fakeTools();
+    expect(await runTurn('sk-test', 'sesn_1', 'Hi', { pollMs: 1, tools })).toBe('Done.');
+    expect(tools.runs).toEqual([]);
+  });
+
+  it('sends words instead when the session will not take a picture', async () => {
+    const call = { id: 'sevt_pic', type: 'agent.custom_tool_use', name: 'view_page', input: { page: 3 }, evaluated_permission: 'allow' };
+    const calls = fakeApi([
+      {},
+      { data: [{ id: 'u1', type: 'user.message' }, call, { id: 'p', type: 'session.status_idle', stop_reason: { type: 'requires_action' } }] },
+      { status: 400, message: 'image not supported' },
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          call,
+          { id: 'm', type: 'agent.message', content: [{ type: 'text', text: 'I could not see it.' }] },
+          { id: 'i', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    const picture = fakeTools({ content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } }] });
+
+    expect(await runTurn('sk-test', 'sesn_1', 'Look', { pollMs: 1, tools: picture })).toBe('I could not see it.');
+    expect((calls[3].body as { events: { content: { text: string }[]; is_error: boolean }[] }).events[0]).toMatchObject({
+      is_error: true,
+      content: [{ text: 'The picture could not be sent to you (send picture: HTTP 400: image not supported).' }],
+    });
   });
 });

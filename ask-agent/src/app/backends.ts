@@ -2,7 +2,7 @@ import { FileUtils } from 'sn-plugin-lib';
 import { runTurn, startSession } from '../claude/askAgent';
 import { type ChatMessage, chatClaude, pngBlock, textBlock, type Block } from '../claude/askClaude';
 import { conversationTurns, deleteConversation, getConversation, listConversations, updateConversation } from '../claude/conversationApi';
-import { lookedAtLine, notebookTools } from '../claude/notebookTools';
+import { lookedAtLine, NOTEBOOK_TOOLS, notebookTools } from '../claude/notebookTools';
 import type { OnProgress } from '../claude/progress';
 import { newAskId } from '../domain/asks';
 import { type ConversationMeta, type ConversationSummary, newestFirst, summaryOf, type Turn } from '../domain/conversations';
@@ -56,15 +56,33 @@ export const isApiConversation = (id: string) => id.startsWith('api-');
 export const metaStrings = (m: ConversationMeta | Record<string, unknown>): Record<string, string> =>
   Object.fromEntries(Object.entries(m).filter(([k, v]) => typeof v === 'string' && k !== 'kind')) as Record<string, string>;
 
+/** The notebook tools, for a question from a notebook (a PDF has no handwriting to read). */
+const notebookToolsFor = (file: string | undefined, page: string | number | undefined) =>
+  file && file.toLowerCase().endsWith('.note') ? notebookTools(device, file, Number(page) || 0) : undefined;
+
 function agentBackend(key: string, agent: Parameters<typeof startSession>[1]): Backend {
   const firstQuestions = new Map<string, string>();
+  const toolsMissing = new Map<string, string>();
   return {
     async start(input) {
-      const id = await startSession(key, agent, input.pictures, { title: input.title, metadata: metaStrings(input.meta) });
-      firstQuestions.set(id, input.agentText);
-      return id;
+      const withTools = notebookToolsFor(input.meta.file, input.meta.page) !== undefined;
+      const started = await startSession(key, agent, input.pictures, { title: input.title, metadata: metaStrings(input.meta) }, withTools ? NOTEBOOK_TOOLS : []);
+      firstQuestions.set(started.id, withTools && !started.toolsMissing ? `${input.agentText}\n\n${TOOLS_NOTE}` : input.agentText);
+      if (started.toolsMissing) {
+        toolsMissing.set(started.id, started.toolsMissing);
+      }
+      return started.id;
     },
-    answer: (id, text, onProgress) => runTurn(key, id, text ?? firstQuestions.get(id) ?? '', { onProgress, openStream: openXhrStream }),
+    async answer(id, text, onProgress) {
+      // The session keeps the tools for every turn; each turn needs the tablet to run them.
+      const conversation = await getConversation(key, id).catch(() => undefined);
+      const tools = notebookToolsFor(conversation?.file, conversation?.page);
+      const reply = await runTurn(key, id, text ?? firstQuestions.get(id) ?? '', { onProgress, openStream: openXhrStream, tools });
+      const missing = toolsMissing.get(id);
+      toolsMissing.delete(id);
+      const lookedAt = missing ? `Notebook tools weren't available: ${missing}` : tools ? lookedAtLine(tools.looked()) : '';
+      return lookedAt ? `${reply}\n\n${lookedAt}` : reply;
+    },
     saveMeta: (id, meta) => updateConversation(key, id, meta),
     list: () => listConversations(key, agent),
     get: id => getConversation(key, id),
