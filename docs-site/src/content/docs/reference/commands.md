@@ -502,7 +502,7 @@ a new file, and never changes a notebook the device wrote or writes over a file 
   --as      where the image goes. `element` (default): the way the device keeps a picture it
             was given, on the main layer and in the page's list of what is on it, so the device
             draws it again when something rewrites the page (a plugin, or the device itself).
-            Experimental, and only for a Nomad or a Manta; on another device the default is
+            Shown on a Nomad; only for a Nomad or a Manta; on another device the default is
             `layer`. `layer`: on a layer of its own, over the page's template, to hide when you
             like. `ink`: on the main layer, with your ink. `template`: as the page's template,
             in place of the one it would have had. `layer`, `ink` and `template` are only
