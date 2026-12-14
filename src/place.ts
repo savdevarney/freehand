@@ -114,8 +114,15 @@ function keepMarked<F, Fi, P>(store: Store<F, Fi, P>, folder: F, pdf: Fi, name: 
   const mark = store.file(folder, `${name}.mark`)
   if (!mark) return false
   const base = name.replace(/\.pdf$/i, '')
-  const dest = store.child(store.child(store.folder(roots.kept), base), stamp) // roots.kept only now: it may be made on first use
-  store.copy(pdf, dest, name)
-  store.copy(mark, dest, `${name}.mark`)
-  return `kept/${base}/${stamp}`
+  const home = store.child(store.folder(roots.kept), base) // roots.kept only now: it may be made on first use
+  // A kept copy is never written over: a second one in the same second goes in a folder of its own.
+  for (let n = 1; n <= 100; n++) {
+    const at = n > 1 ? `${stamp} (${n})` : stamp
+    const dest = store.child(home, at)
+    if (store.file(dest, name)) continue
+    store.copy(pdf, dest, name)
+    store.copy(mark, dest, `${name}.mark`)
+    return `kept/${base}/${at}`
+  }
+  throw new Error(`too many copies of ${name} kept in the same second`)
 }

@@ -514,10 +514,16 @@ var Freehand = (() => {
     const mark = store.file(folder, `${name}.mark`);
     if (!mark) return false;
     const base = name.replace(/\.pdf$/i, "");
-    const dest = store.child(store.child(store.folder(roots.kept), base), stamp);
-    store.copy(pdf, dest, name);
-    store.copy(mark, dest, `${name}.mark`);
-    return `kept/${base}/${stamp}`;
+    const home = store.child(store.folder(roots.kept), base);
+    for (let n = 1; n <= 100; n++) {
+      const at = n > 1 ? `${stamp} (${n})` : stamp;
+      const dest = store.child(home, at);
+      if (store.file(dest, name)) continue;
+      store.copy(pdf, dest, name);
+      store.copy(mark, dest, `${name}.mark`);
+      return `kept/${base}/${at}`;
+    }
+    throw new Error(`too many copies of ${name} kept in the same second`);
   }
 
   // script/paper.ts
@@ -669,7 +675,7 @@ var Freehand = (() => {
     const kept = { get id() {
       return store.child(DriveApp.getFolderById(props2().getProperty("FREEHAND_FOLDER_ID") || ""), "kept").getId();
     } };
-    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm");
+    const stamp = Utilities.formatDate(/* @__PURE__ */ new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmmss");
     const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept() {
       return kept.id;
     } };
