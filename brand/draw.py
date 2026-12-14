@@ -566,8 +566,10 @@ def og(w: int = 1200, h: int = 630) -> str:
     baseline = 92 + (TIPS[2][1] + 3) * 0.92 - ink_below('freehand', size, 900)
     b += hand('freehand', 684, round(baseline, 1), size, 900)
     # the tagline, two big lines, so it still reads at feed size
-    for i, words in enumerate(('keep your pen', 'in the loop.')):
-        b += hand(words, 566, 318 + i * 82, 74, 700)
+    lines = ('keep your pen', 'in the loop.')
+    size = min(fit(w, 74, 700, 1200 - 566 - 56) for w in lines)
+    for i, words in enumerate(lines):
+        b += hand(words, 566, round(318 + i * 82 * size / 74, 1), size, 700)
     b += mono('freehand.sh', 568, 500, 32, INK, weight=600)
     b += mono('Supernote · Google Docs · Claude', 568, 540, 22)
     b += '</g>'
