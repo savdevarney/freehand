@@ -26,6 +26,17 @@ device before building on it.
   maps its pages to the ink pages (pages can be added between a PDF's pages).
 - **Ink is the v6 `.rm` format.** Open readers: rmscene (Python), with Go and Rust ports that
   also read the Paper Pro's colours.
+- **Each page says its own size.** A `.rm` page carries its paper grid: 1404 × 1872 on a
+  reMarkable 2, 1620 × 2160 on a Paper Pro. Both are 3 : 4, the same shape as Freehand's 6 × 8 in
+  page, so a proof laid out today fits a reMarkable's screen as it is. Ink's x is measured from
+  the middle of the page; over a PDF, one unit is 0.3177 pt (reMarkable 2) or 0.3144 pt (Paper Pro).
+  The Paper Pro Move isn't in that table yet.
+- **Which ink page is which PDF page** is in `.content`: `cPages.pages[i].redir.value` (newer
+  documents), or a flat `redirectionPageMap` (older ones, and many imported PDFs). A page with no
+  PDF page under it is one the writer added.
+- **A new document is four small files:** `.content`, `.metadata`, `.pagedata` (a line per page)
+  and the PDF. remarkable-mcp's cloud upload builds exactly these, then adds the document to the
+  account's index, which the server accepts only if nobody else changed it since (it retries).
 - **Ways to the files:**
   - **The desktop app's own copy.** reMarkable's desktop app keeps what it has synced in a folder
     on the computer (a Mac: `~/Library/Containers/com.remarkable.desktop/Data/Library/Application
@@ -42,8 +53,8 @@ device before building on it.
 
 ### Holds
 
-- **A page** (`src/core.ts`): a renderer and presets per page size. A Paper Pro is about
-  7.1 × 9.4 in (to check), not 6 × 8, so it needs its own page, but the seam is right.
+- **A page** (`src/core.ts`): both reMarkables are 3 : 4 like Freehand's page, so a proof needs
+  no new layout to fit; only its type size might want a preset for the bigger screen.
 - **A way in** and **a way back**: nothing here knows the device. They see markdown, a PDF, and
   pictures of pages.
 - **What every piece keeps**: proofs as new files, the footer naming source and round, the Done
@@ -100,7 +111,7 @@ None of the four is reMarkable-only: a Boox or a Kindle Scribe breaks the same o
 
 To check, in this order (each is a few minutes):
 
-1. Which model: Paper Pro, Paper Pro Move, or a reMarkable 2? Which software version
+1. Which model: Paper Pro, Paper Pro Move (the one we know least about), or a reMarkable 2? Which software version
    (Settings → About)?
 2. Does she have Connect, and does she want it?
 3. Install the desktop app on her computer and sign in. Does it show her documents?
@@ -112,7 +123,9 @@ To check, in this order (each is a few minutes):
 ## Not known yet
 
 - Whether the desktop app keeps every document on disk, or fetches some only when opened.
+  remarkable-mcp says the folder mirrors the tablet's store while the app runs; check it on Kate's.
 - How a PDF opened from Google Drive syncs back, and where its ink lives.
-- The Paper Pro's page size and the Move's.
+- The Paper Pro Move's paper grid and scale.
+- Whether the cloud needs Connect for an upload. remarkable-mcp's README says its cloud mode does.
 - Whether rewriting a reading copy in place keeps its marks on a reMarkable, as it does on a
   Supernote.
