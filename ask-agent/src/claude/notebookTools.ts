@@ -27,6 +27,13 @@ export interface NotebookReader {
 
 /** A page with this keyword is never read or shown through the tools. */
 export const HELD_BACK_KEYWORD = 'private';
+
+const isHeldBack = (keyword: string) => keyword.trim().toLowerCase() === HELD_BACK_KEYWORD;
+
+/** The pages, from 0, that carry the held-back keyword. */
+export function heldBackPages(keywords: PageKeyword[]): number[] {
+  return [...new Set(keywords.filter(k => isHeldBack(k.keyword)).map(k => k.page))].sort((a, b) => a - b);
+}
 /** The most page pictures and page readings one answer may fetch. */
 export const MAX_PICTURES = 12;
 export const MAX_READINGS = 40;
@@ -78,7 +85,7 @@ export function outlineText(o: { total: number; questionPage: number; headings: 
   }
   const byWord = new Map<string, number[]>();
   for (const { keyword, page } of o.keywords) {
-    if (keyword.toLowerCase() !== HELD_BACK_KEYWORD && !o.heldBack.includes(page)) {
+    if (!isHeldBack(keyword) && !o.heldBack.includes(page)) {
       byWord.set(keyword, [...(byWord.get(keyword) ?? []), page].sort((a, b) => a - b));
     }
   }
@@ -117,9 +124,11 @@ export function notebookTools(reader: NotebookReader, notePath: string, question
   // Read once per answer. If keywords can't be read, nothing is shown: which pages are held back is unknown.
   const notebook = () =>
     (known ??= (async () => {
+      // A keyword just added may read as page 0 until the notebook is saved: save first.
+      await saveFirst();
       const total = await reader.totalPages(notePath);
       const keywords = await reader.keywords(notePath);
-      const heldBack = [...new Set(keywords.filter(k => k.keyword.toLowerCase() === HELD_BACK_KEYWORD).map(k => k.page))].sort((a, b) => a - b);
+      const heldBack = heldBackPages(keywords);
       return { total, keywords, heldBack };
     })());
 

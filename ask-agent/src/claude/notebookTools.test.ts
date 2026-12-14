@@ -1,5 +1,5 @@
 import type { PageKeyword } from '../domain/asks';
-import { lookedAtLine, MAX_PICTURES, type NotebookReader, notebookTools, outlineText } from './notebookTools';
+import { heldBackPages, lookedAtLine, MAX_PICTURES, type NotebookReader, notebookTools, outlineText } from './notebookTools';
 
 const NOTE = '/storage/emulated/0/Note/Test.note';
 
@@ -182,5 +182,25 @@ describe('lookedAtLine', () => {
     });
     const tools = notebookTools(reader, NOTE, 8, steppingClock());
     expect((await tools.run('view_page', { page: 9 })).isError).toBeFalsy();
+  });
+
+  it('saves the notebook before reading keywords, so a just-added one is on its page', async () => {
+    const reader = fakeReader({
+      saveOpenNote: async () => {
+        reader.calls.push('save');
+      },
+      keywords: async () => {
+        reader.calls.push('keywords');
+        return [];
+      },
+    });
+    await notebookTools(reader, NOTE, 8, steppingClock()).run('notebook_outline', {});
+    expect(reader.calls.slice(0, 2)).toEqual(['save', 'keywords']);
+  });
+});
+
+describe('heldBackPages', () => {
+  it('finds the keyword whatever its case or spaces', () => {
+    expect(heldBackPages([{ keyword: ' Private ', page: 6 }, { keyword: 'garden', page: 2 }, { keyword: 'PRIVATE', page: 1 }, { keyword: 'private', page: 6 }])).toEqual([1, 6]);
   });
 });

@@ -1,6 +1,7 @@
 import { FileUtils, PluginDocAPI } from 'sn-plugin-lib';
 import { z } from 'zod';
 import { questionText, UPLOADS } from '../claude/askAgent';
+import { heldBackPages } from '../claude/notebookTools';
 import type { AskProgress } from '../claude/progress';
 import { newAskId, nearbyLabel, nearbyPages } from '../domain/asks';
 import { type ConversationMeta, fileName, PANEL_NOTE, pdfQuestionText, previewOf } from '../domain/conversations';
@@ -153,7 +154,10 @@ export async function prepareLasso(onStep: (step: string) => void): Promise<Prep
   const pagePng = `${dir}/ask-${ask}-page.png`;
   await device.savePagePicture(notePath, page, pagePng);
   const nearby: PreparedLasso['nearby'] = [];
-  for (const p of nearbyPages(page, await device.totalPages(notePath))) {
+  // A page tagged with the held-back keyword never goes as context. If keywords can't be read,
+  // no nearby page goes: which are held back is unknown.
+  const heldBack = await device.keywords(notePath).then(heldBackPages, () => undefined);
+  for (const p of heldBack ? nearbyPages(page, await device.totalPages(notePath)).filter(n => !heldBack.includes(n)) : []) {
     const pngPath = `${dir}/ask-${ask}-p${p + 1}.png`;
     try {
       await device.savePagePicture(notePath, p, pngPath);
