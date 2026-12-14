@@ -21,6 +21,8 @@ export interface NotebookReader {
   pageText(notePath: string, page: number): Promise<{ handwriting: string; typed: string[]; strokes: number }>;
   /** The page as a PNG, base64. */
   pagePicture(notePath: string, page: number): Promise<string>;
+  /** Saves the open notebook. Pages are read from the saved file, which may not yet hold what was just written. */
+  saveOpenNote?(): Promise<void>;
 }
 
 /** A page with this keyword is never read or shown through the tools. */
@@ -107,6 +109,9 @@ export function notebookTools(reader: NotebookReader, notePath: string, question
   const looked: Looked[] = [];
   let pictures = 0;
   let readings = 0;
+  let saved: Promise<void> | undefined;
+  // Once per answer, before the first page is read; if saving fails, read what is saved.
+  const saveFirst = () => (saved ??= Promise.resolve(reader.saveOpenNote?.()).catch(() => {}));
   let known: Promise<{ total: number; keywords: PageKeyword[]; heldBack: number[] }> | undefined;
 
   // Read once per answer. If keywords can't be read, nothing is shown: which pages are held back is unknown.
@@ -175,6 +180,7 @@ export function notebookTools(reader: NotebookReader, notePath: string, question
         return refused(`That is as many pages as one question can read (${MAX_READINGS}). Answer with what you have.`);
       }
       return timed({ what: 'text', page: p }, async () => {
+        await saveFirst();
         const { handwriting, typed, strokes } = await reader.pageText(notePath, p);
         const words = handwriting.trim().split(/\s+/).filter(Boolean).length;
         const lines: string[] = [];
@@ -195,6 +201,7 @@ export function notebookTools(reader: NotebookReader, notePath: string, question
       return refused(`That is as many page pictures as one question can fetch (${MAX_PICTURES}). Answer with what you have, and say which pages you would still want.`);
     }
     return timed({ what: 'picture', page: p }, async () => {
+      await saveFirst();
       const data = await reader.pagePicture(notePath, p);
       return { output: { content: [textBlock(`p. ${p + 1}:`), pngBlock(data)] }, detail: `${Math.round((data.length * 3) / 4 / 1024)} KB` };
     });

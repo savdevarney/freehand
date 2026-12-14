@@ -163,4 +163,24 @@ describe('lookedAtLine', () => {
   it('is empty when nothing was looked at', () => {
     expect(lookedAtLine([], { requests: 1, input: 10, cached: 0, output: 5 })).toBe('');
   });
+
+  it('saves the open notebook once, before the first page is read, so just-written strokes are in it', async () => {
+    const reader = fakeReader({ saveOpenNote: async () => {
+        reader.calls.push('save');
+      },
+    });
+    const tools = notebookTools(reader, NOTE, 8, steppingClock());
+    await tools.run('view_page', { page: 9 });
+    await tools.run('read_page_text', { page: 3 });
+    expect(reader.calls).toEqual(['save', 'picture 8', 'text 2']);
+  });
+
+  it('still reads the page when saving fails', async () => {
+    const reader = fakeReader({ saveOpenNote: async () => {
+        throw new Error('busy');
+      },
+    });
+    const tools = notebookTools(reader, NOTE, 8, steppingClock());
+    expect((await tools.run('view_page', { page: 9 })).isError).toBeFalsy();
+  });
 });
