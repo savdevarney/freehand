@@ -7,7 +7,7 @@ sidebar:
 
 In this tutorial you will send a short document to your e-ink device as a **proof**, mark it up with your pen, and bring those marks back to your computer. Everything runs on your own computer and your sync app. You don't need an Apps Script, a Google Cloud project or a GitHub token.
 
-When you're done, you will have seen the whole loop once: words go out to paper, and your pen comes back.
+When you're done, you will have seen the whole loop once: words go out to paper, and your handwriting comes back.
 
 ## Before you start
 

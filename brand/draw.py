@@ -283,7 +283,7 @@ def wordmark() -> str:
 
 def loop() -> str:
     b = hand('the loop', 64, 96, 60, 900)
-    b += mono('out to paper, the pen comes back, your AI hands it back as edits and notes', 64, 132, 15)
+    b += mono('out to paper, your handwriting comes back, your AI hands it back as edits and notes', 64, 132, 15)
     # what you send: everything is a Google Doc or markdown by then (freehand clip makes an article markdown)
     b += card(64, 296, 240, 120, [('your writing', 26, 700), ('a Google Doc', 21, 400), ('or markdown', 21, 400)], 10)
     b += line([(304, 356), (430, 356)], 31, head=True)
@@ -314,7 +314,7 @@ def loop_mobile() -> str:
     W, cx, cw = 760, 380, 460          # the sheet, and the column of cards: centre and width
     left = cx - cw / 2
     b = hand('the loop', 48, 92, 64, 900)
-    b += mono('out to paper, the pen comes back,', 48, 136, 22)
+    b += mono('out to paper, your handwriting comes back,', 48, 136, 22)
     b += mono('your AI hands it back', 48, 166, 22)
     b += card(left, 210, cw, 140, [('your writing', 38, 700), ('a Google Doc or markdown', 28, 400)], 10)
     b += line([(cx, 350), (cx, 418)], 31, head=True)

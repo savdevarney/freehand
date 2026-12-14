@@ -2,7 +2,7 @@
 
 # Extending Freehand: more devices, formats and places
 
-Freehand is one loop: **words go out to paper, the pen comes back, and an AI hands it back as edits
+Freehand is one loop: **words go out to paper, your handwriting comes back, and an AI hands it back as edits
 and notes.** Everything that differs between one person's setup and another's sits at a few seams.
 To support something new, you add a piece at one seam and leave the loop alone.
 
