@@ -41,6 +41,8 @@ export function rewritePictures(html: string, change: (src: string) => string | 
     })
     out = out.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (all, v: string) => (/url\s*\(|image-set\s*\(|@import/i.test(v) ? '' : all))
   } while (out !== before)
+  // Nothing that can load is left, but should one ever be, it reads as text: its "<" is escaped.
+  out = out.replace(/<(?=\s*\/?\s*(?:img|source|video|audio|track|embed|object|iframe|input|image|use)\b)/gi, '&lt;')
   return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)])
 }
 
