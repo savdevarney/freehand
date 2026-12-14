@@ -114,7 +114,9 @@ Writes three files to --out with the record's base name, and prints the record a
   <pdf>          a proof: "<title> - proof <n>.pdf"; a copy: "<title>.pdf"
   <name>.json    the record (src/core.ts, SentRecord)
   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
-Same input and date, same PDF bytes. Exits 1 if an image didn't load.
+Same input and date, same PDF bytes. Exits 1 if an image didn't load. A page never loads a picture
+from this computer's own network (localhost, a private address); and a clipped page (its frontmatter
+says when it was clipped) only shows the pictures saved beside it, or carried in the page itself.
 
 --place puts the PDF straight on the device, through the folders a sync app keeps on disk (where
 the top of the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account>/My Drive): a proof
@@ -143,7 +145,8 @@ freehand-clip: a web article in, clean markdown out, ready for render.ts.
 2. Pulls out the article with Defuddle (the engine of the Obsidian Web Clipper): the body as
    markdown, plus title, author, site, date and lead image.
 3. Saves the images beside the markdown (assets/), so the PDF never depends on the web, and
-   drops tracking pixels and icons. Links stay as links: render.ts keeps them tappable.
+   drops tracking pixels and icons. That holds for pictures in the page's raw HTML (a table, say)
+   as for markdown ones: an address left in what it writes would load when the PDF is made. Links stay as links: render.ts keeps them tappable.
 4. Writes <out>/<slug>.md with a citation header, <out>/page.png (the page as a reader saw it,
    for an agent to check the extraction against), and prints a JSON summary.
 

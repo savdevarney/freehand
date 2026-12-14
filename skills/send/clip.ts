@@ -12,7 +12,8 @@
  * 2. Pulls out the article with Defuddle (the engine of the Obsidian Web Clipper): the body as
  *    markdown, plus title, author, site, date and lead image.
  * 3. Saves the images beside the markdown (assets/), so the PDF never depends on the web, and
- *    drops tracking pixels and icons. Links stay as links: render.ts keeps them tappable.
+ *    drops tracking pixels and icons. That holds for pictures in the page's raw HTML (a table, say)
+ *    as for markdown ones: an address left in what it writes would load when the PDF is made. Links stay as links: render.ts keeps them tappable.
  * 4. Writes <out>/<slug>.md with a citation header, <out>/page.png (the page as a reader saw it,
  *    for an agent to check the extraction against), and prints a JSON summary.
  *
@@ -36,6 +37,7 @@ import type { Browser } from 'playwright'
 import { scriptArgs } from '../../src/command.ts'
 import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
 import { privateHost } from '../../src/hosts.ts'
+import { isData, pictureSources, rewritePictures } from '../../src/images.ts'
 
 const given = scriptArgs('clip', import.meta.url, { valued: ['--out', '--html', '--date'] })
 const opt = given.opt
@@ -86,7 +88,7 @@ try {
   else if (!savedHtml) notes.push('ad blocker unavailable (filter lists not reachable): relied on Defuddle alone')
 
   if (savedHtml) {
-    await tab.route('**/*', (route) => (route.request().resourceType() === 'image' ? route.continue() : route.abort()))
+    await tab.route('**/*', (route) => (route.request().resourceType() === 'image' && !privateHost(hostOf(route.request().url())) ? route.continue() : route.abort()))
     await tab.setContent(readFileSync(savedHtml, 'utf8'), { waitUntil: 'load', timeout: 60000 })
   } else {
     // After the ad blocker, so this is asked first: a page on the web gets nothing from this computer's own network.
@@ -120,14 +122,18 @@ try {
   const article = await Defuddle(document as unknown as Document, finalUrl, { markdown: true })
   let md = article.content || ''
 
-  // Images: save each one beside the markdown; drop pixels and icons.
+  // Images: save each one beside the markdown; drop pixels and icons. The markdown's pictures and the
+  // ones in raw HTML (Defuddle keeps a complex table as HTML) are saved alike, and no address the page
+  // names is left in what is written: nothing in the PDF may load from the web or from this network.
   const seen = new Map<string, string | null>() // null: a pixel or icon, dropped
   const failed = new Set<string>() // couldn't download: kept as a visible placeholder
-  const images = [...md.matchAll(/!\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g)]
-  for (const m of images) {
-    const src = new URL(m[2], finalUrl).href
-    if (seen.has(src) || src.startsWith('data:')) continue
-    if (!ownNetwork && privateHost(hostOf(src))) { failed.add(src); continue }
+  const resolved = (s: string): string | null => { try { return new URL(s, finalUrl).href } catch { return null } }
+  const mdImage = /!\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g
+  const wanted = [...[...md.matchAll(mdImage)].map((m) => m[2]), ...pictureSources(md)]
+  for (const address of wanted) {
+    const src = resolved(address)
+    if (!src || seen.has(src) || failed.has(src) || isData(src)) continue
+    if (!/^https?:/.test(src) || (!ownNetwork && privateHost(hostOf(src)))) { failed.add(src); continue }
     try {
       const res = await tab.request.get(src, { timeout: 30000 })
       if (!res.ok()) { failed.add(src); continue }
@@ -142,11 +148,18 @@ try {
       failed.add(src)
     }
   }
-  md = md.replace(/!\[([^\]]*)\]\((\S+?)(?:\s+"[^"]*")?\)/g, (all, alt: string, s: string) => {
-    const src = new URL(s, finalUrl).href
-    if (failed.has(src)) return `*[A picture that couldn't be downloaded${alt ? `: ${alt}` : ''}. ${src}]*`
+  md = md.replace(mdImage, (all, alt: string, s: string) => {
+    if (isData(s)) return all
+    const src = resolved(s)
+    if (!src || failed.has(src)) return `*[A picture that couldn't be downloaded${alt ? `: ${alt}` : ''}. ${src ?? s}]*`
     const local = seen.get(src)
     return local === undefined ? all : local === null ? '' : `![${alt}](${local})`
+  })
+  // Raw HTML: a picture is the saved copy, or left out. Nothing else in it loads.
+  md = rewritePictures(md, (s) => {
+    if (isData(s)) return s
+    const src = resolved(s)
+    return src ? seen.get(src) ?? null : null
   })
   const dropped = [...seen.values()].filter((v) => v === null).length
   if (dropped) notes.push(`${dropped} tiny image(s) dropped (pixels, icons)`)
