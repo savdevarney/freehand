@@ -31,6 +31,8 @@ These are checked on every change by [tools/workflows.test.ts](tools/workflows.t
 - **Nothing that can publish runs anyone's code.** The release workflow builds and tests in a job
   with no rights. The jobs that make the GitHub release and publish to npm only take the finished
   files; they install nothing.
+- **Publishing waits for the maintainer.** The job that publishes to npm runs in an environment
+  that needs the maintainer's approval, and npm accepts a version only from that environment.
 - **npm has no token to steal.** Publishing uses npm's trusted publishing, and each version carries
   a signed statement of the commit and workflow that built it (its provenance). Each GitHub release
   lists the SHA-256 of its files in `SHA256SUMS`.

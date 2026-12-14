@@ -14,7 +14,7 @@ const ROOT = join(import.meta.dirname, '..')
 const DIR = join(ROOT, '.github/workflows')
 
 interface Step { name?: string; uses?: string; run?: string; with?: Record<string, unknown>; env?: Record<string, unknown> }
-interface Job { uses?: string; secrets?: unknown; permissions?: Record<string, string>; steps?: Step[] }
+interface Job { uses?: string; secrets?: unknown; permissions?: Record<string, string>; environment?: string; steps?: Step[] }
 interface Workflow { on: Record<string, unknown> | string | string[]; permissions?: Record<string, string>; jobs: Record<string, Job> }
 
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.yml')).sort()
@@ -121,6 +121,7 @@ test('a job that can publish runs no code from the repo or from a package', () =
   }
   const npm = workflows.find(([f]) => f === 'release.yml')![1].jobs.npm
   assert.deepEqual(npm.permissions, { 'id-token': 'write' }, 'the npm job can prove who it is, and nothing else')
+  assert.equal(npm.environment, 'npm', 'publishing waits for approval in the npm environment')
 })
 
 test('npm publish is given a file, in a way npm can only read as a file', () => {
