@@ -82,7 +82,7 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 
 ## Start local (about 10 minutes)
 
-The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, and your e-ink device syncing to a folder on this computer (Google Drive for desktop, for example). Freehand is used every day on a Mac; on Linux or Windows nobody has reported trying it.
+The quickest way in: everything runs on your computer, and your sync app carries the PDFs to the device and the pages back. No Apps Script, Google Cloud or GitHub token. You need Node 22.18 or later, and your e-ink device syncing to a folder on your computer (Google Drive for desktop, for example). Freehand is used every day on a Mac; on Linux or Windows nobody has reported trying it.
 
 1. **Install the command:** `npm install -g @savdevarney/freehand`
 2. **Set it up:** `freehand init`. It finds your drive and the device's folders, asks which repos should send to paper, writes `~/.freehand/config.yml`, downloads the Chromium it prints with (about 100 MB, once), and sends a test page. Sync the device and the page is in your reading copies.
