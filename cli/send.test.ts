@@ -9,6 +9,7 @@ import { readDrive } from './config.ts'
 import { COMMANDS, GROUPS, help, usage } from './freehand.ts'
 import { UsageError } from '../src/args.ts'
 import { wantsJson } from '../src/output.ts'
+import { chromiumReady } from './chromium.ts'
 
 const CLI = join(import.meta.dirname, 'freehand.ts')
 const scratch = (): string => realpathSync(mkdtempSync(join(tmpdir(), 'freehand-send-')))
@@ -135,4 +136,13 @@ test('a command run through a symlink still runs', () => {
     assert.equal(r.status, 0, `${script}: ${r.stderr}`)
     assert.ok(r.stdout.split('\n').length > 5, `${script} printed its notes`)
   }
+})
+
+test('a title that starts with a dash is still a title', { skip: !(await chromiumReady()) && 'Chromium is not installed' }, async () => {
+  const dir = scratch()
+  writeFileSync(join(dir, 'a.md'), '# -5 ways to fail\n\nWords.\n')
+  const said: string[] = []
+  const code = await main([join(dir, 'a.md'), '--out', join(dir, 'x'), '--date', '2026-12-14'], (l) => said.push(l), () => {})
+  assert.equal(code, 0, said.join('\n'))
+  assert.match(said.join('\n'), /Made "-5 ways to fail"/)
 })

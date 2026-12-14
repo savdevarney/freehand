@@ -127,8 +127,9 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
     try { found = readDrive(opt('--config') ? expand(opt('--config')!) : DEFAULT_CONFIG) } catch (e) { throw new SendProblem(`${(e as Error).message}, or leave the files in a folder with --out <dir>`) }
     return opt('--settings') ? { ...found, settings: expand(opt('--settings')!) } : found
   }
-  const placing = (at: { drive: string; settings: string | null }): string[] => ['--place', at.drive, ...(at.settings ? ['--settings', at.settings] : [])]
-  const passed = (...names: string[]): string[] => names.flatMap((n) => (opt(n) !== undefined ? [n, opt(n)!] : []))
+  const placing = (at: { drive: string; settings: string | null }): string[] => [`--place=${at.drive}`, ...(at.settings ? [`--settings=${at.settings}`] : [])]
+  // `--name=value`, never `--name value`: a value that starts with a dash (a title like "-5 ways to fail") is a value, not an option.
+  const passed = (...names: string[]): string[] => names.flatMap((n) => (opt(n) !== undefined ? [`${n}=${opt(n)!}`] : []))
 
   // Nothing named: this repo's paper.yml.
   if (!what) {
@@ -144,14 +145,14 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
     throw new SendProblem(`${to.drive} has no freehand/settings.json, which says where the device's folders are. Run \`freehand init --drive "${to.drive}"\` to write one, or leave the files in a folder with --out <dir>`)
   }
   const date = opt('--date') ?? new Intl.DateTimeFormat('en-CA', { timeZone: to ? timeZoneOf(to) : undefined }).format(new Date())
-  const where = out ? ['--out', resolve(out)] : placing(to!)
+  const where = out ? [`--out=${resolve(out)}`] : placing(to!)
   let args: string[]
   let extra = ''
   let work: string | null = null
 
   if (/^https?:\/\//.test(what)) {
     work = mkdtempSync(join(tmpdir(), 'freehand-send-'))
-    const clipped = await run('clip', [what, '--out', work, '--date', date, ...passed('--html')])
+    const clipped = await run('clip', [what, `--out=${work}`, `--date=${date}`, ...passed('--html')])
     const clip = lastJson<Clip>(clipped.stdout)
     const saved = `Save the page from your own browser (in Chrome: Save Page As, Webpage, HTML Only) and run: freehand send ${what} --html <that file>`
     if (clip?.blocked) { rmSync(work, { recursive: true, force: true }); throw new SendProblem(`${clip.reason}, so nothing was sent. ${saved}`, 3) }
@@ -159,23 +160,23 @@ export async function main(argv: string[], say: (line: string) => void = (l) => 
     if (clip.looks_truncated && !opt('--html')) { rmSync(work, { recursive: true, force: true }); throw new SendProblem(`the page looks cut short, by a paywall or a sign-in box, so nothing was sent. ${saved}`, 3) }
     for (const n of clip.notes ?? []) say(`clip: ${n}`)
     extra = ` ${clip.words.toLocaleString('en-US')} words, ${clip.images} image${clip.images === 1 ? '' : 's'}.`
-    args = [clip.markdown, '--mode', 'copy', '--title', opt('--title') ?? clip.title, '--source', `${clip.site}: ${clip.title}`, '--version', `clipped ${date}`,
-      '--source-ref', JSON.stringify({ kind: 'web', url: clip.url, retrieved: date }), '--page', opt('--page') ?? 'article', '--date', date,
-      ...where, ...(out ? [] : ['--folder', opt('--folder') ?? 'articles'])]
+    args = [clip.markdown, '--mode=copy', `--title=${opt('--title') ?? clip.title}`, `--source=${clip.site}: ${clip.title}`, `--version=clipped ${date}`,
+      `--source-ref=${JSON.stringify({ kind: 'web', url: clip.url, retrieved: date })}`, `--page=${opt('--page') ?? 'article'}`, `--date=${date}`,
+      ...where, ...(out ? [] : [`--folder=${opt('--folder') ?? 'articles'}`])]
   } else {
     if (!existsSync(what)) throw new SendProblem(`no file at ${what}`)
     if (!/\.(md|markdown)$/i.test(what)) throw new SendProblem(`${basename(what)} isn't markdown. freehand send takes a markdown file or a web address.`)
     if (given.has('--plan')) throw new UsageError('--plan lists what a repo has due: run it in the repo, with no file')
     const mode = given.has('--copy') || opt('--mode') === 'copy' ? 'copy' : 'proof'
-    const common = ['--mode', mode, '--date', date, ...passed('--page', '--round', '--images'), ...where, ...(out ? [] : passed('--folder'))]
+    const common = [`--mode=${mode}`, `--date=${date}`, ...passed('--page', '--round', '--images'), ...where, ...(out ? [] : passed('--folder'))]
     const doc = opt('--doc')
     if (doc !== undefined) {
       if (!docId(doc)) throw new SendProblem(`--doc takes a Google Doc's link or ID, not "${doc}"`)
-      args = [what, '--doc', doc, ...passed('--title', '--revision'), ...common]
+      args = [what, `--doc=${doc}`, ...passed('--title', '--revision'), ...common]
     } else {
       const as = recordedAs(what, mode, date)
       if (as.note) say(as.note)
-      args = [what, '--title', opt('--title') ?? titleOf(what, readFileSync(what, 'utf8')), '--source', as.label, '--version', as.version, '--source-ref', JSON.stringify(as.ref), ...common]
+      args = [what, `--title=${opt('--title') ?? titleOf(what, readFileSync(what, 'utf8'))}`, `--source=${as.label}`, `--version=${as.version}`, `--source-ref=${JSON.stringify(as.ref)}`, ...common]
     }
   }
 
