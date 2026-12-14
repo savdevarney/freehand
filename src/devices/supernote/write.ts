@@ -13,7 +13,8 @@
  * footer, the word `tail`, and the footer's address.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import type { Gray } from '../../ink/raster.ts'
+import { encodePng, type Gray } from '../../ink/raster.ts'
+import { DIGITIZERS, elementList, pictureElement, type Rect } from './element.ts'
 import { one, parse } from './format.ts'
 
 /** What a device writes at the top of its own notebooks, and so what a notebook for it starts with. */
@@ -33,6 +34,8 @@ export interface Pattern {
   cover: boolean
   /** Where this came from, and whether a device has opened a notebook made from it. */
   from: string
+  /** The pen's digitizer, which a picture element is measured in. Unknown: no picture elements. */
+  digitizer?: { width: number; height: number }
 }
 
 const HEADER_TAIL: [string, string][] = [
@@ -42,7 +45,7 @@ const HEADER_TAIL: [string, string][] = [
 /** The devices this can write for. Add one from a notebook the device wrote: `patternFrom`. */
 export const PATTERNS: Record<string, Pattern> = {
   nomad: {
-    name: 'nomad', version: '20260016', width: 1404, height: 1872, white: 'style_white', cover: false,
+    name: 'nomad', version: '20260016', width: 1404, height: 1872, white: 'style_white', cover: false, digitizer: DIGITIZERS.N6,
     header: [
       ['FILE_TYPE', 'NOTE'], ['APPLY_EQUIPMENT', 'N6'], ['FINALOPERATION_PAGE', '1'], ['FINALOPERATION_LAYER', '1'],
       ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['FILE_ID', ''],
@@ -51,7 +54,7 @@ export const PATTERNS: Record<string, Pattern> = {
     from: 'a notebook written by a Nomad (A6 X2) in December 2026; a Nomad opened a notebook made from it on 2026-12-05 (README: what a device has shown)',
   },
   manta: {
-    name: 'manta', version: '20260016', width: 1920, height: 2560, white: 'style_white_a5x2', cover: true,
+    name: 'manta', version: '20260016', width: 1920, height: 2560, white: 'style_white_a5x2', cover: true, digitizer: DIGITIZERS.N5,
     header: [
       ['MODULE_LABEL', 'none'], ['FILE_TYPE', 'NOTE'], ['APPLY_EQUIPMENT', 'N5'], ['FINALOPERATION_PAGE', '1'], ['FINALOPERATION_LAYER', '1'],
       ['DEVICE_DPI', '0'], ['SOFT_DPI', '0'], ['FILE_PARSE_TYPE', '0'], ['RATTA_ETMD', '0'], ['APP_VERSION', '0'], ['FILE_ID', ''],
@@ -86,12 +89,29 @@ export function patternFrom(notebook: Uint8Array, name = 'like'): Pattern {
   const header = Object.entries(file.header).map(([k, v]): [string, string] => [k, [v].flat().at(-1) ?? ''])
   if (!header.some(([k]) => k === 'FILE_ID')) header.push(['FILE_ID', ''])
   const whites = file.pages.map((p) => one(p.params.PAGESTYLE)).filter((s) => s?.startsWith('style_white'))
+  const equipment = one(file.header.APPLY_EQUIPMENT) ?? ''
+  const digitizer = digitizerOf(notebook, file) ?? (Object.hasOwn(DIGITIZERS, equipment) ? DIGITIZERS[equipment] : undefined)
   return {
     name, version, width: file.width, height: file.height, header,
-    white: whites[0] ?? (one(file.header.APPLY_EQUIPMENT) === 'N5' ? 'style_white_a5x2' : 'style_white'),
+    white: whites[0] ?? (equipment === 'N5' ? 'style_white_a5x2' : 'style_white'),
     cover: Object.keys(file.footer).some((k) => k.startsWith('COVER_')),
     from: 'a notebook from the device',
+    ...(digitizer ? { digitizer } : {}),
   }
+}
+
+/** The digitizer a notebook's own pen strokes are measured in: every element says it, after its rectangle. */
+function digitizerOf(notebook: Uint8Array, file: ReturnType<typeof parse>): { width: number; height: number } | undefined {
+  const view = new DataView(notebook.buffer, notebook.byteOffset, notebook.byteLength)
+  for (const page of file.pages) {
+    const at = Number(one(page.params.TOTALPATH))
+    if (!Number.isInteger(at) || at <= 0 || at + 8 > notebook.length || view.getUint32(at + 4, true) === 0) continue
+    const element = at + 12 // past the list's length, its count and the first element's length
+    if (element + 149 > notebook.length || Buffer.from(notebook.subarray(element + 136, element + 149)).toString('latin1') !== 'superNoteNote') continue
+    const [height, width] = [view.getInt32(element + 128, true), view.getInt32(element + 132, true)]
+    if (width > 0 && height > 0) return { width, height }
+  }
+  return undefined
 }
 
 const BLACK = 0x61, CLEAR = 0x62
@@ -145,9 +165,17 @@ export type Where =
   | 'ink'
   /** As the page's template, in place of the one it would have had. */
   | 'template'
+  /**
+   * As a picture element, the way the device keeps a picture it was given: on the main layer, and
+   * in the page's list of elements, from which the device draws the page again whenever it
+   * rewrites it. A picture only painted into a layer is wiped then (element.ts).
+   */
+  | 'element'
 
-/** Where a picture goes when nothing says: its own layer, which keeps the page's template under it. */
-export const PLACED: Where = 'layer'
+/** Where a picture goes when nothing says, for this device: a picture element if this can write one, else its own layer. */
+export function placedFor(pattern: Pattern): Where {
+  return pattern.digitizer ? 'element' : 'layer'
+}
 
 /** A page's template, as a notebook already has it: what a new page beside it takes for its own. */
 export interface Background {
@@ -162,6 +190,11 @@ export interface NewPage {
   /** The picture, the size of the device's screen: dark on white. Leave out for a blank page. */
   picture?: Gray
   where?: Where
+  /**
+   * For a picture element: where the image is on the page, and the image as it was given. Left
+   * out, the element is the part of the picture that isn't white.
+   */
+  element?: { rect: Rect; original: Gray }
   /** The template the page has, when not plain white. A picture placed as the template replaces it. */
   background?: Background
 }
@@ -257,6 +290,9 @@ export function ending(word: string, footer: number): Uint8Array {
 /** The pictures' sizes against the screen's: a page that doesn't fit is a mistake in what was asked. */
 export function fits(pages: NewPage[], pattern: Pattern): void {
   for (const [i, page] of pages.entries()) {
+    if (page.picture && (page.where ?? placedFor(pattern)) === 'element' && !pattern.digitizer) {
+      throw new Error(`page ${i + 1}: a picture element needs the pen's digitizer, which isn't known for the ${pattern.name}. Put the picture on a layer instead`)
+    }
     if (page.picture && (page.picture.width !== pattern.width || page.picture.height !== pattern.height)) {
       throw new Error(`page ${i + 1}'s picture is ${page.picture.width} x ${page.picture.height}, and the ${pattern.name}'s screen is ${pattern.width} x ${pattern.height}`)
     }
@@ -269,7 +305,7 @@ export function fits(pages: NewPage[], pattern: Pattern): void {
  * plain white, and one for each picture that is a page's template, each stored once. A page given
  * a `background` uses that template where it already is in the file, and nothing is written for it.
  */
-export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, styles: Map<string, number>, now: Date, random: () => string): number[] {
+export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, styles: Map<string, number>, now: Date, random: () => string, first = 1): number[] {
   const blank = encodeRle({ width: pattern.width, height: pattern.height, data: new Uint8Array(pattern.width * pattern.height).fill(0xff) })
   const style = (name: string, content: Uint8Array): number => {
     const had = styles.get(name)
@@ -283,7 +319,7 @@ export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, sty
 
   // Templates come first, before the pages that use them, as the device has them.
   const templates = pages.map((page): Background => {
-    if (page.picture && (page.where ?? PLACED) === 'template') {
+    if (page.picture && (page.where ?? placedFor(pattern)) === 'template') {
       const content = encodeRle(page.picture)
       // Not `user_`: that prefix says the template is stored as a PNG. The name only has to be this picture's own.
       const name = `style_freehand_${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
@@ -293,18 +329,48 @@ export function putPages(blocks: Blocks, pages: NewPage[], pattern: Pattern, sty
   })
 
   return pages.map((page, i) => {
-    const where = page.where ?? PLACED
+    const where = page.where ?? placedFor(pattern)
     const picture = page.picture && where !== 'template' ? encodeRle(page.picture) : undefined
-    const main = blocks.add(layerRecord('MAINLAYER', blocks.add(picture && where === 'ink' ? picture : blank)))
+    const main = blocks.add(layerRecord('MAINLAYER', blocks.add(picture && (where === 'ink' || where === 'element') ? picture : blank)))
     const layer1 = picture && where === 'layer' ? blocks.add(layerRecord('LAYER1', blocks.add(picture))) : 0
     const background = blocks.add(templates[i].record)
+    const elements = page.picture && where === 'element' ? blocks.add(elementList([elementOf(page.picture, page.element, first + i, pattern)])) : 0
     return blocks.add(block([
       ['PAGESTYLE', templates[i].style], ['PAGESTYLEMD5', templates[i].md5], ['LAYERINFO', layerInfo(layer1 !== 0)],
       ['LAYERSEQ', layer1 ? 'MAINLAYER,LAYER1,BGLAYER' : 'MAINLAYER,BGLAYER'],
       ['MAINLAYER', main], ['LAYER1', layer1], ['LAYER2', 0], ['LAYER3', 0], ['BGLAYER', background],
-      ['TOTALPATH', 0], ['THUMBNAILTYPE', 0], ['RECOGNSTATUS', 0], ['RECOGNTEXT', 0], ['RECOGNFILE', 0],
+      ['TOTALPATH', elements], ['THUMBNAILTYPE', 0], ['RECOGNSTATUS', 0], ['RECOGNTEXT', 0], ['RECOGNFILE', 0],
       ['PAGEID', id('P', now, i + 1, random)], ['RECOGNTYPE', 0], ['RECOGNFILESTATUS', 0], ['RECOGNLANGUAGE', 'none'],
       ['EXTERNALLINKINFO', 0], ['IDTABLE', 0], ['ORIENTATION', 1000], ['PAGETEXTBOX', 0], ['DISABLE', 'none'],
     ]))
   })
+}
+
+/** A page's picture as a picture element: the image's rectangle, and the image as given and as drawn, as grey PNGs. */
+function elementOf(picture: Gray, given: NewPage['element'], page: number, pattern: Pattern): Uint8Array {
+  const rect = given?.rect ?? inked(picture)
+  const [x, y, w, h] = rect
+  const fitted: Gray = { width: w, height: h, data: new Uint8Array(w * h) }
+  for (let row = 0; row < h; row++) fitted.data.set(picture.data.subarray((y + row) * picture.width + x, (y + row) * picture.width + x + w), row * w)
+  const digitizer = pattern.digitizer
+  if (!digitizer) throw new Error(`a picture element needs the pen's digitizer, which isn't known for the ${pattern.name}`)
+  return pictureElement({
+    page, rect, digitizer, screen: { width: pattern.width, height: pattern.height },
+    original: encodePng(given?.original ?? fitted), fitted: encodePng(fitted),
+  })
+}
+
+/** The smallest rectangle holding everything in a picture that isn't white; the whole picture when it is all white. */
+function inked(picture: Gray): Rect {
+  let [x0, y0, x1, y1] = [picture.width, picture.height, -1, -1]
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      if (greyCode(picture.data[y * picture.width + x]) === CLEAR) continue
+      if (x < x0) x0 = x
+      if (x > x1) x1 = x
+      if (y < y0) y0 = y
+      if (y > y1) y1 = y
+    }
+  }
+  return x1 < 0 ? [0, 0, picture.width, picture.height] : [x0, y0, x1 - x0 + 1, y1 - y0 + 1]
 }

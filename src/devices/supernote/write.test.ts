@@ -43,14 +43,16 @@ test('runs of every length, and every grey, unpack to what was packed', () => {
   for (let v = 0; v < 256; v++) assert.ok(!(greyCode(v) > 0x62 && greyCode(v) <= 0x68), `grey ${v} is never one of the pen codes`)
 })
 
-test('a picture can be the page\'s template, ink on the main layer, or a layer of its own, and reads back', () => {
+test('a picture can be the page\'s template, ink on the main layer, a layer of its own or a picture element, and reads back', () => {
   const picture = page('nomad', [100, 200, 500, 600], 100)
   const file = writeNotebook([{ picture, where: 'template' }, { picture, where: 'ink' }, { picture, where: 'layer' }, { picture }, {}], options('nomad'))
   const pages = supernote.notebook(file).pages
   const at = (g: Gray, x: number, y: number): number => g.data[y * g.width + x]
   for (const [i, p] of pages.slice(0, 4).entries()) assert.deepEqual([at(p.picture(), 300, 400), at(p.picture(), 50, 50)], [storedGrey(100), 255], `page ${i + 1}`)
   assert.equal(at(pages[0].ink(), 300, 400), 255, 'a template is not ink')
-  assert.deepEqual(pages[3].layers().map((l) => l.name), ['Main Layer', 'Layer 1'], 'a layer of its own unless told otherwise')
+  assert.deepEqual(pages[3].layers().map((l) => l.name), ['Main Layer'], 'a picture element on the main layer unless told otherwise')
+  assert.notEqual(parse(file).pages[3].params.TOTALPATH, '0', 'and in the page\'s list of elements')
+  assert.deepEqual(parse(file).pages.map((p) => p.params.TOTALPATH === '0'), [true, true, true, false, true], 'only a picture element is listed')
   assert.equal(at(pages[1].ink(), 300, 400), storedGrey(100))
   assert.deepEqual(pages[2].layers().map((l) => [l.name, l.showing]), [['Main Layer', true], ['Layer 1', true]], 'the main layer is on top, to write on')
   assert.equal(at(pages[2].layers()[1].picture(), 300, 400), storedGrey(100))
@@ -151,7 +153,7 @@ test('freehand supernote note: images in, a notebook out, and a mistake in what 
   await assert.rejects(note(['--out', out]), /give at least one image/)
   await assert.rejects(note([one]), /--out <name.note>/)
   await assert.rejects(note([one, '--out', join(folder, 'x.pdf')]), /must end in .note/)
-  await assert.rejects(note([one, '--out', out, '--as', 'sticker']), /--as: no "sticker". Use layer, ink, template/)
+  await assert.rejects(note([one, '--out', out, '--as', 'sticker']), /--as: no "sticker". Use element, layer, ink, template/)
   await assert.rejects(note([one, '--out', out, '--device', 'kindle']), /--device: no "kindle". Use nomad, manta, a6x, or --like/)
   await assert.rejects(note([join(folder, 'missing.png'), '--out', out]), /ENOENT/)
   writeFileSync(join(folder, 'notes.txt'), 'not an image')

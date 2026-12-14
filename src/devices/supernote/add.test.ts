@@ -46,7 +46,7 @@ test('a page added at the end leaves every byte the device wrote where it was', 
   assert.deepEqual(now.pages.slice(0, 3).map((p) => pixels(p.picture())), before)
   const added = now.pages[3]
   assert.equal(added.picture().data[800 * 1920 + 600], storedGrey(100))
-  assert.deepEqual(added.layers().map((l) => l.name), ['Main Layer', 'Layer 1'], 'the picture is on a layer of its own')
+  assert.deepEqual(added.layers().map((l) => l.name), ['Main Layer'], 'the picture is a picture element, on the main layer')
   assert.match(added.id ?? '', /^P20261205093015042001abcdefABCDEF$/)
 
   // The new page has the template of the page it follows: the same name, the same picture where

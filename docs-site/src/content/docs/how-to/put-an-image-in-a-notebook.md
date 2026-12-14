@@ -49,9 +49,12 @@ freehand supernote note diagram.png --out "Sketches.note" --like "<your drive>/S
 
 **In the page's layers**, with `--as`:
 
-- `layer` (the default): on a layer of its own, over the page's template. Your ink shows over it, and you can hide it from the layers panel.
+- `element` (the default, on a Nomad or a Manta): the way the device keeps a picture it was given, on the main layer and in the page's list of what is on it. The device draws the page again from that list whenever something rewrites it (a plugin, or the device itself), so the picture stays. New, and not yet tried on a device. Other models get `layer`.
+- `layer`: on a layer of its own, over the page's template. Your ink shows over it, and you can hide it from the layers panel.
 - `ink`: on the main layer, with your ink. On a Nomad the eraser leaves the picture alone here too.
 - `template`: as the page's template, in place of the one the page would have had.
+
+`layer`, `ink` and `template` only paint the picture on. A Nomad keeps it through its own saves, but a plugin that writes to the page can wipe it.
 
 A template's dots or lines show through the white parts of an image, as they would through anything you drew.
 
@@ -81,7 +84,7 @@ freehand supernote add screenshot.png --to "<your drive>/Supernote/Note/Meetings
 
 The pages behind it move up by one, and their headings, keywords and links move with them. Several images make several pages, in the order you give them. `--as` and `--place` work as above.
 
-**The new page keeps the notebook's template.** It has the template of the page it follows: dots, lines, or one of your own. The image sits over it on its layer, and the template shows through the image's white. With `--as template` the image takes the template's place on that page instead.
+**The new page keeps the notebook's template.** It has the template of the page it follows: dots, lines, or one of your own. The image sits over it, and the template shows through the image's white. With `--as template` the image takes the template's place on that page instead.
 
 :::caution[Sync before, and sync after]
 Sync your Supernote **before** you add, so the notebook on your drive has everything you wrote. Sync it again **after**, before you write in that notebook, so the device has the new page. If the device and the drive both change a notebook between syncs, one of the two can lose.
