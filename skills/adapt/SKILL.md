@@ -53,7 +53,7 @@ The seams are the six in `docs/extending.md` (and [the six seams](https://freeha
 
 Every part relies on these, so a change that breaks one breaks the loop:
 
-- **A proof is never replaced.** Each round is a new file named `<title> - proof <n>.pdf`. E-ink devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is rewritten in place, and a marked copy is kept before it's rewritten.
+- **A proof is never replaced.** Each round is a new file named `<title> - proof <n>.pdf`. E-ink devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is rewritten in place, and a marked copy is kept before it's rewritten. Only a file the sent record names (`pdf_path` on disk, `pdf_id` in Drive) is rewritten; a same-named PDF that isn't Freehand's is left alone and the copy is placed as `<title> (2).pdf`.
 - **Every page names its source, round and version** in the footer, so every mark maps back.
 - **The record and snapshot are written once** (`SentRecord` in `src/core.ts`, and `<record>.md`) and never changed. Marks are read against the snapshot.
 - **Nothing is applied until the Done box is ticked.** Applying writes `<record>.applied.json`.

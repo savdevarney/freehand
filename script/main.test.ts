@@ -638,10 +638,14 @@ test('paper: artifacts are placed oldest first, copies in place, proofs as new f
   g.nodes.set('old45', { id: 'old45', name: '07 Reading.pdf', parent: 'dives', folder: false, trashed: false, description: '', content: '%PDF v1', created: 0, updated: 0, mime: 'application/pdf' })
   g.nodes.set('mark45', { id: 'mark45', name: '07 Reading.pdf.mark', parent: 'dives', folder: false, trashed: false, description: '', content: 'ink', created: 0, updated: 0, mime: '' })
 
+  // the record of that earlier send names the file it placed
+  g.nodes.set('rec45', { id: 'rec45', name: '07 Reading (copy 1, 2026-11-20).json', parent: g.folders.sent.id, folder: false, trashed: false, description: '', content: JSON.stringify({ pdf_id: 'old45' }), created: 0, updated: 0, mime: 'application/json' })
+  const reading = { ...entry('001.pdf', 'copy', 'dives', [], '07 Reading.pdf'), record_name: '07 Reading (copy 2, 2026-12-01)' }
+
   artifacts.push(
-    { id: 2, name: 'paper-bbbbbbb-1', created_at: '2026-12-01T21:00:00Z', files: batchOf('paper-bbbbbbb-1', [entry('001.pdf', 'copy', 'dives', [], '07 Reading.pdf')], { '001.pdf': '%PDF v3' }) },
+    { id: 2, name: 'paper-bbbbbbb-1', created_at: '2026-12-01T21:00:00Z', files: batchOf('paper-bbbbbbb-1', [reading], { '001.pdf': '%PDF v3' }) },
     { id: 1, name: 'paper-aaaaaaa-1', created_at: '2026-12-01T20:00:00Z', files: batchOf('paper-aaaaaaa-1', [
-      entry('001.pdf', 'copy', 'dives', [], '07 Reading.pdf'),
+      reading,
       entry('002.pdf', 'copy', docs, ['courses', 'New Course'], '01 Intro.pdf'),
       entry('003.pdf', 'proof', g.folders.proofs.id, [], 'piece (proof 2026-12-01).pdf'),
     ], { '001.pdf': '%PDF v2', '002.pdf': '%PDF intro', '003.pdf': '%PDF proof' }) },
@@ -801,6 +805,20 @@ test('paper: the same words sent again leave the copy and its marks alone, and m
   assert.equal(g.live((x) => x.folder && x.name === 'kept').length, 1)
   assert.deepEqual(proofs(), ['notes plan - proof 1.pdf'])
   assert.deepEqual(records(), ['Sav\'s Reading (copy 1, 2026-12-03).json', 'Sav\'s Reading (copy 2, 2026-12-05).json', 'notes plan (proof 1, 2026-12-03).json'])
+})
+
+test("paper: a PDF in the folder that Freehand didn't place is never replaced", () => {
+  const artifacts: FakeArtifact[] = []
+  const g = google({ artifacts })
+  g.props.set('GITHUB_TOKEN', 't'); g.props.set('GITHUB_REPO', 'me/notes')
+  const study = g.folders.study.id
+  g.nodes.set('theirs', { id: 'theirs', name: 'Reading.pdf', parent: study, folder: false, trashed: false, description: '', content: '%PDF theirs', created: 0, updated: 0, mime: 'application/pdf' })
+  const e = { ...entry('001.pdf', 'copy', study, [], 'Reading.pdf'), record_name: 'Reading (copy 1, 2026-12-01)' }
+  artifacts.push({ id: 1, name: 'paper-aaaaaaa-1', created_at: '2026-12-01T20:00:00Z', files: batchOf('paper-aaaaaaa-1', [e], { '001.pdf': '%PDF ours' }) })
+  g.call('run')
+  assert.equal(g.nodes.get('theirs')!.content, '%PDF theirs', 'their file is untouched')
+  assert.deepEqual(g.log.filter((l) => l.startsWith('update')), [])
+  assert.deepEqual(g.live((x) => x.parent === study && !x.folder).map((x) => [x.name, x.content]).sort(), [['Reading (2).pdf', '%PDF ours'], ['Reading.pdf', '%PDF theirs']])
 })
 
 test('paper: every repo in repos.json, each with its owner\'s token; one failing never holds back the rest', () => {

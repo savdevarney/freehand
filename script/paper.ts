@@ -209,7 +209,7 @@ function driveStore(): Store<DriveFolder, DriveFile, Blob> {
     child: (folder, name) => firstLive(folder.getFoldersByName(name)) || folder.createFolder(name),
     file: (folder, name) => firstLive(folder.getFilesByName(name)),
     idOf: (file) => file.getId(),
-    create: (folder, _name, pdf) => folder.createFile(pdf).getId(),
+    create: (folder, name, pdf) => folder.createFile(pdf.setName(name)).getId(),
     replace: (file, pdf) => {
       if (!Drive) throw new Error('Turn on the Drive advanced service (Services, +, Drive API).')
       Drive.Files.update({}, file.getId(), pdf) // new pages, same file: the e-ink device keeps the .mark beside it
@@ -227,7 +227,8 @@ export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Pla
   const kept = { get id(): string { return store.child(DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || ''), 'kept').getId() } }
   const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
   const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
-  const placed = place(store, e, pdf, roots, stamp, () => (e.record_name ? lastFingerprint(folders.sent, e.record_name) : null))
+  const placed = place(store, e, pdf, roots, stamp, () => (e.record_name ? lastFingerprint(folders.sent, e.record_name) : null),
+    (id) => (e.record_name ? placedByUs(folders.sent, e.record_name, id) : false))
   return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed
 }
 
@@ -246,6 +247,24 @@ function fileRecord(e: PaperEntry, files: Record<string, GoogleAppsScript.Base.B
   const record = { ...(JSON.parse(rec.getDataAsString()) as Record<string, unknown>), pdf_id: pdfId, ...(e.fingerprint ? { fingerprint: e.fingerprint } : {}) }
   sent.createFile(`${e.record_name}.json`, JSON.stringify(record, null, 2) + '\n', 'application/json')
   sent.createFile(`${e.record_name}.md`, snap.getDataAsString(), 'text/markdown')
+}
+
+/**
+ * Whether a record of this title says Freehand placed the Drive file with this ID: only such a file
+ * is ever replaced. A PDF of the same name that no record names is the person's own.
+ */
+function placedByUs(sentId: string, recordName: string, fileId: string): boolean {
+  const want = parseRecordName(recordName)
+  if (!want) return false
+  const found = DriveApp.getFolderById(sentId).searchFiles(`title contains '${want.title.replace(/[\\']/g, '\\$&')}' and trashed = false`)
+  while (found.hasNext()) {
+    const f = found.next()
+    if (!f.getName().endsWith('.json')) continue
+    try {
+      if ((JSON.parse(f.getBlob().getDataAsString()) as { pdf_id?: unknown }).pdf_id === fileId) return true
+    } catch { /* a record that can't be read says nothing */ }
+  }
+  return false
 }
 
 /**

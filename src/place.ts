@@ -8,7 +8,8 @@
  *   by its name (`<title> - proof <n>.pdf`) was sent already, by a run that stopped before it could
  *   record it: it's kept as it is, marks and all, and not made twice.
  * - A reading copy goes over its old file (so the device keeps its marks beside it, by name), or is
- *   created. Before a copy with marks is rewritten, the old PDF and its .mark are kept in
+ *   created. Only a file Freehand's own record says it placed is ever replaced: a PDF of that name
+ *   that is the person's own is left alone, and the copy goes beside it as `<title> (2).pdf`. Before a copy with marks is rewritten, the old PDF and its .mark are kept in
  *   kept/<name>/<time>/.
  * - Sending the same thing twice changes nothing. An entry carries a fingerprint of what it was
  *   made from (the words, the pictures, the page and the renderer), and each record is filed with
@@ -68,15 +69,17 @@ export interface Roots { documents: string; copies: string; proofs: string; kept
  * What became of one PDF. `already`: a proof of that name was there, from a run that stopped before
  * recording it. `unchanged`: nothing was written, because the newest record of this title was made
  * from the same words, pictures and page; a proof's `fileId` is then empty, since no round was made.
+ * `renamed`: the copy's name was taken by a PDF Freehand didn't place, so it went by this name.
  */
-export interface Placed { fileId: string; created?: true; kept?: string | false; already?: true; unchanged?: true }
+export interface Placed { fileId: string; created?: true; kept?: string | false; already?: true; unchanged?: true; renamed?: string }
 
 /**
  * Put one PDF where its entry says. `stamp` names the kept folder, if a marked copy is rewritten.
  * `last` gives the fingerprint the newest record of this entry's title and mode was filed with, or
  * null: it is asked only when the answer could matter, since a placer may have to search for it.
+ * `ours` says whether Freehand's own records show it placed the file with this ID or path.
  */
-export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string, last: () => string | null = () => null): Placed {
+export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string, last: () => string | null, ours: (fileId: string) => boolean): Placed {
   const same = (): boolean => !!e.fingerprint && last() === e.fingerprint
   if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
   if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
@@ -91,11 +94,19 @@ export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf:
     return { fileId: store.create(folder, e.name, pdf), created: true }
   }
   if (e.mode !== 'copy') throw new Error(`unknown mode: ${String(e.mode)}`)
-  const old = store.file(folder, e.name)
-  if (!old) return { fileId: store.create(folder, e.name, pdf), created: true } // gone from the device: put it back, even unchanged
-  if (same()) return { fileId: store.idOf(old), unchanged: true }
-  const kept = keepMarked(store, folder, old, e.name, roots, stamp)
-  return { fileId: store.replace(old, pdf), kept }
+  // The first name that is free or is Freehand's own earlier copy. A PDF of that name Freehand didn't place is the person's.
+  const base = e.name.replace(/\.pdf$/i, '')
+  let [name, old] = [e.name, store.file(folder, e.name)]
+  for (let n = 2; old && !ours(store.idOf(old)); n++) {
+    if (n > 100) throw new Error(`${e.name} and ${base} (2..100).pdf are all taken by files Freehand didn't place`)
+    name = `${base} (${n}).pdf`
+    old = store.file(folder, name)
+  }
+  const renamed = name === e.name ? {} : { renamed: name }
+  if (!old) return { fileId: store.create(folder, name, pdf), created: true, ...renamed } // gone from the device: put it back, even unchanged
+  if (same()) return { fileId: store.idOf(old), unchanged: true, ...renamed }
+  const kept = keepMarked(store, folder, old, name, roots, stamp)
+  return { fileId: store.replace(old, pdf), kept, ...renamed }
 }
 
 /** Before a marked copy is rewritten: its PDF and .mark, copied to kept/<name>/<stamp>/. */
