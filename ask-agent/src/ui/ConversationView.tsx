@@ -6,6 +6,7 @@ import { apiKey } from '../app/setup';
 import { backendFor } from '../app/backends';
 import { type ConversationSummary, type Turn, whereLabel } from '../domain/conversations';
 import { Button, ComposeSheet, Marked, styles } from './eink';
+import { newestWins } from './newestWins';
 import { useLive } from './useLive';
 
 /**
@@ -63,16 +64,24 @@ export function ConversationView(props: { conversation: ConversationSummary; onD
     }
   };
 
-  const load = useCallback(async () => {
-    try {
-      const key = await apiKey();
-      if (key) {
-        setTurns(await (await backendFor(key, c.id)).turns(c.id, firstQuestionLabel(c)));
-      }
-    } catch (error) {
-      setNote(`Couldn't load this conversation: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }, [c]);
+  // Reads overlap (on opening, when the reply lands, when its details are saved); the newest wins.
+  const read = useRef(newestWins()).current;
+  const load = useCallback(
+    () =>
+      read(
+        async () => {
+          const key = await apiKey();
+          return key ? (await backendFor(key, c.id)).turns(c.id, firstQuestionLabel(c)) : undefined;
+        },
+        loaded => {
+          if (loaded) {
+            setTurns(loaded);
+          }
+        },
+        error => setNote(`Couldn't load this conversation: ${error instanceof Error ? error.message : String(error)}`),
+      ),
+    [c, read],
+  );
 
   useEffect(() => {
     load();
