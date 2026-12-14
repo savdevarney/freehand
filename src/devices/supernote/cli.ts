@@ -5,9 +5,9 @@
  *
  *   node src/devices/supernote/cli.ts inspect <file.note | file.pdf.mark>
  *   node src/devices/supernote/cli.ts note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
- *                                          [--as layer|ink|template] [--at top|middle|fill]
+ *                                          [--as element|layer|ink|template] [--at top|middle|fill]
  *   node src/devices/supernote/cli.ts add <image>... --to <notebook.note> [--after <page>]
- *                                         [--as layer|ink|template] [--at top|middle|fill]
+ *                                         [--as element|layer|ink|template] [--at top|middle|fill]
  *                                         [--out <copy.note>] [--backups <folder>]
  *
  * `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -25,9 +25,14 @@
  *
  *   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
  *             pattern from a notebook your own device wrote instead: the surest match.
- *   --as      where the image goes. `layer` (default): on a layer of its own, over the page's
- *             template, to hide when you like. `ink`: on the main layer, with your ink.
- *             `template`: as the page's template, in place of the one it would have had.
+ *   --as      where the image goes. `element` (default): the way the device keeps a picture it
+ *             was given, on the main layer and in the page's list of what is on it, so the device
+ *             draws it again when something rewrites the page (a plugin, or the device itself).
+ *             Experimental, and only for a Nomad or a Manta; on another device the default is
+ *             `layer`. `layer`: on a layer of its own, over the page's template, to hide when you
+ *             like. `ink`: on the main layer, with your ink. `template`: as the page's template,
+ *             in place of the one it would have had. `layer`, `ink` and `template` are only
+ *             painted on, and a page rewritten on the device can lose them.
  *   --at      `top` (default): at the top of the page, with room to write under it. `middle`, or
  *             `fill`: over the whole page. (It was called --place, which still works.)
  *
@@ -56,11 +61,27 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Wrong, addPages } from './add.ts'
 import { parse } from './format.ts'
-import { PLACINGS, imagePage, type Placing } from './image.ts'
+import { PLACINGS, imagePicture, type Placing } from './image.ts'
 import { inspect } from './notebook.ts'
-import { PATTERNS, PLACED, patternFrom, writeNotebook, type NewPage, type Where } from './write.ts'
+import { PATTERNS, patternFrom, placedFor, writeNotebook, type NewPage, type Pattern, type Where } from './write.ts'
 
-const WHERES: readonly Where[] = ['layer', 'ink', 'template']
+const WHERES: readonly Where[] = ['element', 'layer', 'ink', 'template']
+
+/** An image as a new page: the picture, where it goes, and for a picture element where it is and the image itself. */
+async function pageOf(image: string, screen: { width: number; height: number }, placing: Placing, where: Where): Promise<NewPage> {
+  try {
+    const picture = await imagePicture(readFileSync(image), screen, placing)
+    return { picture: picture.page, where, ...(where === 'element' ? { element: { rect: picture.rect, original: picture.original } } : {}) }
+  } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
+}
+
+/** `--as` as asked, or the device's default. A picture element needs the device's digitizer. */
+function whereFor(asked: string | undefined, pattern: Pattern): Where {
+  if (asked === undefined) return placedFor(pattern)
+  if (!(WHERES as readonly string[]).includes(asked)) throw new Asked(`--as: no "${asked}". Use ${WHERES.join(', ')}`)
+  if (asked === 'element' && !pattern.digitizer) throw new Asked(`--as element: not known for the ${pattern.name} yet. Use --as layer`)
+  return asked as Where
+}
 
 /** Thrown for a mistake in what was asked: printed, and the command exits 2. */
 class Asked extends Error {}
@@ -83,24 +104,22 @@ function writeNew(path: string, data: Uint8Array): void {
 export async function note(argv: string[]): Promise<{ notebook: string; device: string; pages: { image: string; as: Where; place: Placing }[] }> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string', default: PLACED as string }, at: { type: 'string' }, place: { type: 'string' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { out: { type: 'string' }, device: { type: 'string' }, like: { type: 'string' }, as: { type: 'string' }, at: { type: 'string' }, place: { type: 'string' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
   if (!values.out) throw new Asked('--out <name.note> says where the notebook goes')
   if (!values.out.endsWith('.note')) throw new Asked('--out must end in .note: the device only opens notebooks with that ending')
-  if (!(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
+  if (values.as !== undefined && !(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
   const at = values.at ?? values.place ?? 'top' // --place is --at's old name
   if (!(PLACINGS as readonly string[]).includes(at)) throw new Asked(`--at: no "${at}". Use ${PLACINGS.join(', ')}`)
   if (values.like && values.device) throw new Asked('--device or --like, not both')
   const name = values.device ?? 'nomad'
   if (!values.like && !Object.hasOwn(PATTERNS, name)) throw new Asked(`--device: no "${name}". Use ${Object.keys(PATTERNS).join(', ')}, or --like <a notebook from your device>`)
   const pattern = values.like ? patternFrom(readFileSync(values.like), basename(values.like)) : PATTERNS[name]
-  const [where, placing] = [values.as as Where, at as Placing]
+  const [where, placing] = [whereFor(values.as, pattern), at as Placing]
   const pages: NewPage[] = []
-  for (const image of images) {
-    try { pages.push({ picture: await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
-  }
+  for (const image of images) pages.push(await pageOf(image, pattern, placing, where))
   writeNew(values.out, writeNotebook(pages, { pattern }))
   return { notebook: values.out, device: pattern.name, pages: images.map((image) => ({ image, as: where, place: placing })) }
 }
@@ -119,26 +138,26 @@ export interface AddReport {
 export async function add(argv: string[], now = new Date()): Promise<AddReport> {
   let parsed
   try {
-    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string', default: PLACED as string }, at: { type: 'string' }, place: { type: 'string' } } })
+    parsed = parseArgs({ args: argv, allowPositionals: true, options: { to: { type: 'string' }, after: { type: 'string' }, out: { type: 'string' }, backups: { type: 'string' }, as: { type: 'string' }, at: { type: 'string' }, place: { type: 'string' } } })
   } catch (e) { throw new Asked((e as Error).message) }
   const { values, positionals: images } = parsed
   if (!images.length) throw new Asked('give at least one image')
   if (!values.to) throw new Asked('--to <notebook.note> says which notebook to add to')
   if (values.out && !values.out.endsWith('.note')) throw new Asked('--out must end in .note: the device only opens notebooks with that ending')
   if (values.after !== undefined && !/^\d+$/.test(values.after)) throw new Asked(`--after: "${values.after}" is not a page number`)
-  if (!(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
+  if (values.as !== undefined && !(WHERES as readonly string[]).includes(values.as)) throw new Asked(`--as: no "${values.as}". Use ${WHERES.join(', ')}`)
   const at = values.at ?? values.place ?? 'top' // --place is --at's old name
   if (!(PLACINGS as readonly string[]).includes(at)) throw new Asked(`--at: no "${at}". Use ${PLACINGS.join(', ')}`)
-  const [where, placing] = [values.as as Where, at as Placing]
+  const placing = at as Placing
+  let where: Where = 'layer'
   if (values.out && resolve(values.out) === resolve(values.to)) throw new Asked('--out is the notebook itself. To change it where it is, leave --out out: that keeps a copy of it as it was')
   const [before, was] = [readFileSync(values.to), statSync(values.to)]
   let result
   try {
     const screen = parse(before)
+    where = whereFor(values.as, patternFrom(before, basename(values.to)))
     const pages: NewPage[] = []
-    for (const image of images) {
-      try { pages.push({ picture: await imagePage(readFileSync(image), screen, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
-    }
+    for (const image of images) pages.push(await pageOf(image, screen, placing, where))
     result = addPages(before, pages, { after: values.after === undefined ? undefined : Number(values.after), now })
   } catch (e) {
     if (e instanceof Asked || e instanceof Wrong) throw e

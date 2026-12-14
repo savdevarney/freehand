@@ -10,6 +10,7 @@ one day.
 | `notebook.ts` | Draws pages and reads what the device records beside the ink. This is the `Reader` the rest of Freehand uses (`../device.ts`), and `inspect`. |
 | `write.ts` | Writes a new `.note`. Experimental. |
 | `add.ts` | Adds pages to a `.note` the device wrote, at the end or after a page. Experimental. |
+| `element.ts` | A picture as the device keeps one: an element in the page's list (`TOTALPATH`). Experimental. |
 | `image.ts` | Puts an image on a page the size of a device's screen. |
 | `cli.ts` | `freehand supernote`: `inspect` a file, make a `note` from images, or `add` images to a notebook. |
 | `fixtures/` | Notebooks real devices wrote, for the tests, and `sample.ts`, which makes small ones. |
@@ -18,8 +19,8 @@ one day.
 
 ```sh
 freehand supernote inspect <file.note | file.pdf.mark>
-freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as layer|ink|template] [--at top|middle|fill]
-freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as layer|ink|template] [--at top|middle|fill] [--out <copy.note>] [--backups <folder>]
+freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>] [--as element|layer|ink|template] [--at top|middle|fill]
+freehand supernote add <image>... --to <notebook.note> [--after <page>] [--as element|layer|ink|template] [--at top|middle|fill] [--out <copy.note>] [--backups <folder>]
 ```
 
 The notes at the top of `cli.ts` are its usage, and say what each part does.
@@ -65,6 +66,15 @@ is newer, and a written file only counts as right once a device has opened it:
 - **White is see-through, whatever its code.** Those two pictures stored their own white as the
   device's white ink (`0x65`) to cover the dots. The Nomad showed the dots through it all the same,
   so that was taken out: white is the see-through code, and what is read here matches the device.
+- **Pictures the device keeps, and pictures it doesn't** (a Nomad, 2026-12-14): when a plugin
+  writes to a page, the device draws every layer of it again, the template too, from the page's
+  list of elements (`TOTALPATH`). A picture Freehand only painted into a layer (`--as layer`,
+  `ink` or `template`) has no element, so it was wiped; the device's own saves, writing with the
+  pen, kept it. A picture the device was given is an element of kind `bitmap` with the picture in
+  it as PNG, and is drawn on the main layer. `element.ts` writes one laid out byte for byte like
+  the six such elements in a Nomad's notebook, and is the default on a Nomad and a Manta. **No
+  device has opened one yet.** The Manta's digitizer comes from its pen strokes in `fixtures/`;
+  no picture element from a Manta has been seen. Nothing is known of an A6 X's, so it gets a layer.
 - **Not known yet:** what the lasso does to a picture on the main layer, what the device does when
   a notebook changed on the drive and on the device between syncs, and anything at all on a Manta
   or an A6 X.

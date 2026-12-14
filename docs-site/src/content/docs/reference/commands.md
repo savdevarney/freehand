@@ -479,9 +479,9 @@ to a notebook you already have.
 
   freehand supernote inspect <file.note | file.pdf.mark>
   freehand supernote note <image>... --out <name.note> [--device nomad|manta|a6x] [--like <file.note>]
-                                         [--as layer|ink|template] [--at top|middle|fill]
+                                         [--as element|layer|ink|template] [--at top|middle|fill]
   freehand supernote add <image>... --to <notebook.note> [--after <page>]
-                                        [--as layer|ink|template] [--at top|middle|fill]
+                                        [--as element|layer|ink|template] [--at top|middle|fill]
                                         [--out <copy.note>] [--backups <folder>]
 
 `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
@@ -499,9 +499,14 @@ a new file, and never changes a notebook the device wrote or writes over a file 
 
   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
             pattern from a notebook your own device wrote instead: the surest match.
-  --as      where the image goes. `layer` (default): on a layer of its own, over the page's
-            template, to hide when you like. `ink`: on the main layer, with your ink.
-            `template`: as the page's template, in place of the one it would have had.
+  --as      where the image goes. `element` (default): the way the device keeps a picture it
+            was given, on the main layer and in the page's list of what is on it, so the device
+            draws it again when something rewrites the page (a plugin, or the device itself).
+            Experimental, and only for a Nomad or a Manta; on another device the default is
+            `layer`. `layer`: on a layer of its own, over the page's template, to hide when you
+            like. `ink`: on the main layer, with your ink. `template`: as the page's template,
+            in place of the one it would have had. `layer`, `ink` and `template` are only
+            painted on, and a page rewritten on the device can lose them.
   --at      `top` (default): at the top of the page, with room to write under it. `middle`, or
             `fill`: over the whole page. (It was called --place, which still works.)
 

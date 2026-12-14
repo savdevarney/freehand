@@ -92,7 +92,7 @@ export function addPages(notebook: Uint8Array, pages: NewPage[], options: AddOpt
   const styles = new Map(footer.filter(([k]) => k.startsWith('STYLE_')).map(([k, v]): [string, number] => [k.slice(6), Number(v)]))
   const had = new Set(styles.keys())
   const beside = backgroundOf(notebook, before.pages[Math.max(after, 1) - 1])
-  const added = putPages(blocks, pages.map((page) => ({ background: beside, ...page })), pattern, styles, options.now ?? new Date(), options.random ?? letters)
+  const added = putPages(blocks, pages.map((page) => ({ background: beside, ...page })), pattern, styles, options.now ?? new Date(), options.random ?? letters, after + 1)
 
   /** A numbered key for the page it is on now, and whether its page moved. */
   const moved = (key: string): { key: string; number: number } | undefined => {
