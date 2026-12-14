@@ -10,7 +10,7 @@ one day.
 | `notebook.ts` | Draws pages and reads what the device records beside the ink. This is the `Reader` the rest of Freehand uses (`../device.ts`), and `inspect`. |
 | `write.ts` | Writes a new `.note`. Experimental. |
 | `add.ts` | Adds pages to a `.note` the device wrote, at the end or after a page. Experimental. |
-| `element.ts` | A picture as the device keeps one: an element in the page's list (`TOTALPATH`). Experimental. |
+| `element.ts` | A picture as the device keeps one: an element in the page's list (`TOTALPATH`). Shown on a Nomad. |
 | `image.ts` | Puts an image on a page the size of a device's screen. |
 | `cli.ts` | `freehand supernote`: `inspect` a file, make a `note` from images, or `add` images to a notebook. |
 | `fixtures/` | Notebooks real devices wrote, for the tests, and `sample.ts`, which makes small ones. |
@@ -72,11 +72,14 @@ is newer, and a written file only counts as right once a device has opened it:
   `ink` or `template`) has no element, so it was wiped; the device's own saves, writing with the
   pen, kept it. A picture the device was given is an element of kind `bitmap` with the picture in
   it as PNG, and is drawn on the main layer. `element.ts` writes one laid out byte for byte like
-  the six such elements in a Nomad's notebook, and is the default on a Nomad and a Manta. **No
-  device has opened one yet.** The Manta's digitizer comes from its pen strokes in `fixtures/`;
+  the six such elements in a Nomad's notebook, and is the default on a Nomad and a Manta. A
+  Nomad opened a notebook of two such pages on 2026-12-14 and showed both pictures. After Ask
+  Agent was asked a question from a page, the picture stayed and the agent could see it, and the
+  device's save kept each element byte for byte, with the new ink after it. The Manta's digitizer comes from its pen strokes in `fixtures/`;
   no picture element from a Manta has been seen. Nothing is known of an A6 X's, so it gets a layer.
 - **Not known yet:** what the lasso does to a picture on the main layer, what the device does when
-  a notebook changed on the drive and on the device between syncs, and anything at all on a Manta
+  a notebook changed on the drive and on the device between syncs (a Nomad reports a sync
+  conflict and offers to merge; what the merge keeps is unchecked), and anything at all on a Manta
   or an A6 X.
 
 Each pattern in `write.ts` says which real file it was taken from and whether a device has opened
