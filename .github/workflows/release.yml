@@ -90,6 +90,9 @@ jobs:
   npm:
     needs: [build, release]
     runs-on: ubuntu-latest
+    # The npm environment waits for the maintainer's approval, and npm's trusted publisher names it:
+    # a tag pushed by anyone else, or with a stolen sign-in, publishes nothing on its own.
+    environment: npm
     permissions:
       id-token: write   # lets npm check this run is this repo's release workflow
     steps:

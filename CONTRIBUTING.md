@@ -22,6 +22,8 @@ npm run check                     # types, the built Apps Script is current, eve
 node cli/freehand.ts              # the command, run from source
 ```
 
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Make a change
 
 1. **Open an issue first** for anything bigger than a fix, so two people don't build the same thing.
@@ -42,6 +44,12 @@ node cli/freehand.ts              # the command, run from source
 - **Docs and messages in plain words:** short sentences, active voice, no jargon a reader would have
   to look up. Say what something does for the person using it.
 - **Commits:** one change each, in the imperative (`feat: …`, `fix: …`, `docs: …`).
+
+## Your pull request
+
+The checks on a pull request from a fork wait until the maintainer starts them, so a first run can
+take a little while. The pull request form asks why, what changed and how you checked it; a change
+that touches paper says what you saw on a device.
 
 ## Requests
 
