@@ -23,7 +23,8 @@ export function rewritePictures(html: string, change: (src: string) => string | 
   // changes: taking out one element must not leave the pieces of another behind ("<ifr<iframe>ame>").
   const kept: string[] = []
   let out = html.replace(/\u0000/g, '')
-  for (let before = ''; out !== before;) {
+  let before: string
+  do {
     before = out
     out = out.replace(TAG, (tag, name: string) => {
       if (name.toLowerCase() !== 'img') return ''
@@ -39,7 +40,7 @@ export function rewritePictures(html: string, change: (src: string) => string | 
       return `\u0000${kept.length - 1}\u0000`
     })
     out = out.replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, (all, v: string) => (/url\s*\(|image-set\s*\(|@import/i.test(v) ? '' : all))
-  }
+  } while (out !== before)
   return out.replace(/\u0000(\d+)\u0000/g, (_, i: string) => kept[Number(i)])
 }
 
