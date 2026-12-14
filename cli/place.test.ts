@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { entryOnDisk, lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
 import type { PaperEntry } from '../src/place.ts'
 
@@ -16,6 +16,11 @@ function drive(): string {
     copies: { folder: 'Supernote/Document/study', folderId: 'C' }, sent: { folder: 'freehand/sent', folderId: 'S' },
   }))
   return top
+}
+
+/** A record in sent saying Freehand placed the PDF at `path` on an earlier send. */
+function placedEarlier(top: string, path: string): void {
+  writeFileSync(join(top, 'freehand/sent', `${basename(path, '.pdf')} (copy 1, 2026-11-01).json`), JSON.stringify({ freehand: 1, pdf_path: path }))
 }
 
 const entry = (file: string, mode: 'copy' | 'proof', setting: 'documents' | 'copies' | 'proofs', under: string[], name: string): PaperEntry => ({
@@ -74,6 +79,7 @@ test('a copy with marks is kept before it is rewritten; the .mark stays beside t
   const study = join(top, 'Supernote/Document/study')
   writeFileSync(join(study, 'Reading.pdf'), '%PDF old')
   writeFileSync(join(study, 'Reading.pdf.mark'), 'ink')
+  placedEarlier(top, join(study, 'Reading.pdf'))
   const out = batch([entry('001.pdf', 'copy', 'copies', [], 'Reading.pdf')], { '001.pdf': '%PDF new', '001.json': '{}', '001.md': '' })
   const [{ placed }] = placeBatches(out, localFolders(top), () => {})
   assert.equal(readFileSync(join(study, 'Reading.pdf'), 'utf8'), '%PDF new')
@@ -87,9 +93,37 @@ test('a copy with marks is kept before it is rewritten; the .mark stays beside t
 test('a copy without marks is simply rewritten, and nothing is kept', () => {
   const top = drive()
   writeFileSync(join(top, 'Supernote/Document/study/Plain.pdf'), '%PDF old')
+  placedEarlier(top, join(top, 'Supernote/Document/study/Plain.pdf'))
   const out = batch([entry('001.pdf', 'copy', 'copies', [], 'Plain.pdf')], { '001.pdf': '%PDF new', '001.json': '{}', '001.md': '' })
   assert.equal(placeBatches(out, localFolders(top), () => {})[0].placed.kept, false)
   assert.ok(!existsSync(join(top, 'freehand/kept')))
+})
+
+test("a PDF Freehand didn't place is never replaced: the copy goes beside it under a name of its own", () => {
+  const top = drive()
+  const f = localFolders(top)
+  const mine = join(f.copies, 'Reading.pdf')
+  writeFileSync(mine, '%PDF the person\'s own')
+  writeFileSync(`${mine}.mark`, 'their ink')
+  const said: string[] = []
+  const send = (pdf: string, fingerprint: string, round: number): ReturnType<typeof placeBatches> =>
+    placeBatches(batch([{ ...entry('001.pdf', 'copy', 'copies', [], 'Reading.pdf'), record_name: `Reading (copy ${round}, 2026-12-0${round})`, fingerprint }],
+      { '001.pdf': pdf, '001.json': '{}', '001.md': `words ${round}` }), f, (s) => said.push(s))
+
+  const first = send('%PDF one', 'aaaa', 1)
+  assert.equal(first[0].placed.renamed, 'Reading (2).pdf')
+  assert.equal(readFileSync(mine, 'utf8'), "%PDF the person's own", 'their file is untouched')
+  assert.equal(readFileSync(`${mine}.mark`, 'utf8'), 'their ink')
+  assert.equal(readFileSync(join(f.copies, 'Reading (2).pdf'), 'utf8'), '%PDF one')
+  assert.match(said.at(-1) ?? '', /as "Reading \(2\)\.pdf", because a PDF of that name is already there/)
+  assert.equal(JSON.parse(readFileSync(join(f.sent, 'Reading (copy 1, 2026-12-01).json'), 'utf8')).pdf_path, join(f.copies, 'Reading (2).pdf'))
+
+  // The next send finds its own copy again: it is rewritten there, and theirs is still not touched.
+  const second = send('%PDF two', 'bbbb', 2)
+  assert.equal(second[0].placed.renamed, 'Reading (2).pdf')
+  assert.equal(readFileSync(join(f.copies, 'Reading (2).pdf'), 'utf8'), '%PDF two')
+  assert.equal(readFileSync(mine, 'utf8'), "%PDF the person's own")
+  assert.deepEqual(readdirSync(f.copies).sort(), ['Reading (2).pdf', 'Reading.pdf', 'Reading.pdf.mark'])
 })
 
 test('unsafe names and folders are refused, as in the script', () => {
@@ -210,7 +244,7 @@ test('a record filed before records kept a fingerprint says nothing, so the copy
   const top = drive()
   const f = localFolders(top)
   writeFileSync(join(f.copies, 'A.pdf'), '%PDF old')
-  writeFileSync(join(f.sent, 'A (copy 1, 2026-11-01).json'), '{"name": "A (copy 1, 2026-11-01)"}')
+  writeFileSync(join(f.sent, 'A (copy 1, 2026-11-01).json'), JSON.stringify({ name: 'A (copy 1, 2026-11-01)', pdf_path: join(f.copies, 'A.pdf') }))
   assert.equal(lastFingerprint(f.sent, 'A (copy 2, 2026-12-06)'), null)
   const e: PaperEntry = { ...entry('001.pdf', 'copy', 'copies', [], 'A.pdf'), record_name: 'A (copy 2, 2026-12-06)', fingerprint: 'aaaa' }
   const r = placeBatches(batch([e], { '001.pdf': '%PDF new', '001.json': '{}', '001.md': 'words' }), f, () => {})

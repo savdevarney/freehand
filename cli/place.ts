@@ -101,7 +101,7 @@ function placeAndFile(dir: string, entry: PaperEntry, folders: LocalFolders, roo
       throw new Error(`"${files.name}" was already sent with different words, and a record is written once. Send this as the next round (leave --round out, and Freehand counts it).`)
     }
   }
-  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone), () => (files ? lastFingerprint(folders.sent, files.name) : null))
+  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone), () => (files ? lastFingerprint(folders.sent, files.name) : null), (path) => placedByUs(folders.sent, path))
   if (placed.unchanged) {
     log(e.mode === 'proof' ? `not sent again: ${e.source} is word for word what the last proof of it was` : `already current: ${e.path}`)
     return placed
@@ -118,8 +118,23 @@ function placeAndFile(dir: string, entry: PaperEntry, folders: LocalFolders, roo
     }
   }
   log(placed.already ? `already there: ${e.path} (sent by a run that stopped before recording it)`
-    : `placed ${e.path}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
+    : `placed ${e.path}${placed.renamed ? ` as "${placed.renamed}", because a PDF of that name is already there that Freehand didn't place` : ''}${placed.kept ? ` (the marked copy kept in ${placed.kept})` : ''}`)
   return placed
+}
+
+/** Whether a record in `sent` says Freehand placed the PDF at this path: only such a file is ever replaced. */
+export function placedByUs(sent: string, path: string): boolean {
+  if (!existsSync(sent)) return false
+  const at = resolve(path)
+  return readdirSync(sent).some((f) => {
+    if (!f.endsWith('.json')) return false
+    try {
+      const where = (JSON.parse(readFileSync(join(sent, f), 'utf8')) as { pdf_path?: unknown }).pdf_path
+      return typeof where === 'string' && resolve(where) === at
+    } catch {
+      return false // a record that can't be read says nothing
+    }
+  })
 }
 
 /**
