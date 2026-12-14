@@ -2,5 +2,5 @@
 # Short links for the Supernote plugin that never go stale on the page: they point at the newest
 # Ask Agent release. /ask-agent is the release page (the page's button: a visitor sees what
 # they're getting before anything downloads); /ask-agent.snplg is the file itself.
-/ask-agent https://github.com/savdevarney/freehand/releases/tag/ask-agent-v0.9.10 302
-/ask-agent.snplg https://github.com/savdevarney/freehand/releases/download/ask-agent-v0.9.10/AskAgent.snplg 302
+/ask-agent https://github.com/savdevarney/freehand/releases/tag/ask-agent-v0.10.0 302
+/ask-agent.snplg https://github.com/savdevarney/freehand/releases/download/ask-agent-v0.10.0/AskAgent.snplg 302
