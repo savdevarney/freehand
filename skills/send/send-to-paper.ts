@@ -406,9 +406,9 @@ export const renderWithRenderTs: Renderer = (d, o) => {
   const work = mkdtempSync(join(tmpdir(), 'paper-'))
   const source = `${o.repoSlug.split('/').pop()}: ${d.path}`
   const ref = { kind: 'git', repo: o.repoSlug, path: d.path, commit: o.commit, ...(d.mode === 'proof' ? { edits: o.edits } : {}) }
-  const out = execFileSync(process.execPath, [RENDERER, join(o.repo, d.path), '--mode', d.mode, '--title', d.title, '--source', source,
-    '--version', `commit ${o.commit.slice(0, 7)}`, '--source-ref', JSON.stringify(ref), '--round', String(d.round), '--date', o.date, '--out', work,
-    ...(d.page ? ['--page-default', d.page] : []), ...(d.presets ? ['--presets', JSON.stringify(d.presets)] : [])],
+  const out = execFileSync(process.execPath, [RENDERER, join(o.repo, d.path), `--mode=${d.mode}`, `--title=${d.title}`, `--source=${source}`, // --name=value: a title may start with a dash
+    `--version=commit ${o.commit.slice(0, 7)}`, `--source-ref=${JSON.stringify(ref)}`, `--round=${d.round}`, `--date=${o.date}`, `--out=${work}`,
+    ...(d.page ? [`--page-default=${d.page}`] : []), ...(d.presets ? [`--presets=${JSON.stringify(d.presets)}`] : [])],
   { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
   const parsed = JSON.parse(out.trim().split('\n').pop()!) as SentRecord
   return { pdf: join(work, parsed.pdf), record: join(work, `${parsed.name}.json`), snapshot: join(work, parsed.snapshot), parsed, work }
