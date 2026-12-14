@@ -49,7 +49,7 @@ freehand supernote note diagram.png --out "Sketches.note" --like "<your drive>/S
 
 **In the page's layers**, with `--as`:
 
-- `element` (the default, on a Nomad or a Manta): the way the device keeps a picture it was given, on the main layer and in the page's list of what is on it. The device draws the page again from that list whenever something rewrites it (a plugin, or the device itself), so the picture stays. New, and not yet tried on a device. Other models get `layer`.
+- `element` (the default, on a Nomad or a Manta): the way the device keeps a picture it was given, on the main layer and in the page's list of what is on it. The device draws the page again from that list whenever something rewrites it (a plugin, or the device itself), so the picture stays, and Ask Agent can see it. Shown on a Nomad; a Manta hasn't opened one yet. Other models get `layer`.
 - `layer`: on a layer of its own, over the page's template. Your ink shows over it, and you can hide it from the layers panel.
 - `ink`: on the main layer, with your ink. On a Nomad the eraser leaves the picture alone here too.
 - `template`: as the page's template, in place of the one the page would have had.
