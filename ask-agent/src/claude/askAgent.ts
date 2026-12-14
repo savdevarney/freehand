@@ -54,6 +54,8 @@ export type AgentOptions = {
    * them); without it, the agent's calls to them are left unanswered.
    */
   tools?: Tools;
+  /** How long to wait for the reply; the default depends on whether tools came with it. */
+  timeoutMs?: number;
 };
 
 export class AgentError extends Error {}
@@ -160,6 +162,11 @@ class Watcher {
     }
   }
 
+  /** Lets an event through again, so a call whose answer didn't arrive is answered again. */
+  forget(id: string) {
+    this.seen.delete(id);
+  }
+
   take(raw: unknown) {
     const start = previewStart.safeParse(raw);
     if (start.success) {
@@ -191,8 +198,10 @@ class Watcher {
       this.onToolCall(e);
     } else if (e.type === 'agent.tool_use') {
       this.onProgress({ step: describeToolUse(e.name ?? '', e.input) });
+      this.onToolCall(e);
     } else if (e.type === 'agent.mcp_tool_use') {
       this.onProgress({ step: describeMcpToolUse(e.name ?? '', e.input) });
+      this.onToolCall(e);
     } else if (e.type === 'agent.thinking') {
       this.onProgress({ step: 'Thinking' });
     } else if (e.type === 'agent.message') {
@@ -329,14 +338,20 @@ export async function startSession(
   }
 }
 
+const postEvents = (apiKey: string, sessionId: string, events: unknown[]) =>
+  fetch(`${API}/sessions/${sessionId}/events`, {
+    method: 'POST',
+    headers: { ...headers(apiKey), 'content-type': 'application/json' },
+    body: JSON.stringify({ events }),
+  });
+
+/** What the agent is told when one of its tools wants approval: nobody can give it from the tablet. */
+export const CANT_APPROVE = 'This tool needs approval, and approval cannot be given from the tablet. Carry on without it, and say what you would have used it for.';
+
 /** Sends a tool's result; a picture the session won't take goes again as words saying so. */
 async function sendToolResult(apiKey: string, sessionId: string, callId: string, output: ToolOutput): Promise<void> {
   const post = (content: unknown, isError: boolean) =>
-    fetch(`${API}/sessions/${sessionId}/events`, {
-      method: 'POST',
-      headers: { ...headers(apiKey), 'content-type': 'application/json' },
-      body: JSON.stringify({ events: [{ type: 'user.custom_tool_result', custom_tool_use_id: callId, content, is_error: isError }] }),
-    });
+    postEvents(apiKey, sessionId, [{ type: 'user.custom_tool_result', custom_tool_use_id: callId, content, is_error: isError }]);
   const content = typeof output.content === 'string' ? [{ type: 'text', text: output.content || '(no output)' }] : output.content;
   const response = await post(content, output.isError === true);
   if (response.ok || typeof output.content === 'string') {
@@ -356,27 +371,58 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
   const pollMs = options.pollMs ?? POLL_MS;
 
   const tools = options.tools;
-  const timeoutMs = tools ? TOOLS_TIMEOUT_MS : TIMEOUT_MS;
+  const timeoutMs = options.timeoutMs ?? (tools ? TOOLS_TIMEOUT_MS : TIMEOUT_MS);
   // Each call is answered once, one at a time: the tablet reads one page at a time anyway.
   const answered = new Set<string>();
   let running: Promise<void> = Promise.resolve();
-  const onToolCall = (event: AgentEvent) => {
-    if (!tools || answered.has(event.id) || event.evaluated_permission === 'deny' || event.evaluated_permission === 'ask') {
-      return;
+  // A send that fails stops waiting on the stream, so the history is read and the call answered again.
+  let lookAgain: () => void = () => {};
+  const sendFailed = new Promise<void>(resolve => { lookAgain = resolve; });
+  const tries = async (send: () => Promise<unknown>) => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await send();
+        return true;
+      } catch {
+        if (attempt === 3) {
+          return false;
+        }
+        await new Promise(resolve => setTimeout(resolve, pollMs * attempt));
+      }
     }
+  };
+  const answer = (event: AgentEvent, work: () => Promise<boolean>) => {
     answered.add(event.id);
     running = running.then(async () => {
+      if (!(await work())) {
+        answered.delete(event.id);
+        watcher.forget(event.id);
+        lookAgain();
+      }
+    });
+  };
+  const onToolCall = (event: AgentEvent) => {
+    if (answered.has(event.id)) {
+      return;
+    }
+    if (event.evaluated_permission === 'ask') {
+      // Left unanswered, the session would wait for approval and take no more questions.
+      const deny = { type: 'user.tool_confirmation', tool_use_id: event.id, result: 'deny', deny_message: CANT_APPROVE };
+      answer(event, () => tries(async () => json(await postEvents(apiKey, sessionId, [deny]), 'answer approval')));
+      return;
+    }
+    // Only the plugin's own tools run here, and only when the server allowed it (custom tools may say nothing).
+    if (event.type !== 'agent.custom_tool_use' || !tools || (event.evaluated_permission !== undefined && event.evaluated_permission !== 'allow')) {
+      return;
+    }
+    answer(event, async () => {
       let output: ToolOutput;
       try {
         output = await tools.run(event.name ?? '', event.input ?? {});
       } catch (error) {
         output = { content: `The tool failed: ${error instanceof Error ? error.message : String(error)}`, isError: true };
       }
-      try {
-        await sendToolResult(apiKey, sessionId, event.id, output);
-      } catch {
-        // The next look at the history shows the call still waiting; nothing more to do here.
-      }
+      return tries(() => sendToolResult(apiKey, sessionId, event.id, output));
     });
   };
   const watcher = new Watcher(progress, onToolCall, tools?.describe);
@@ -408,14 +454,7 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
     }
   }
 
-  await json(
-    await fetch(`${API}/sessions/${sessionId}/events`, {
-      method: 'POST',
-      headers: { ...headers(apiKey), 'content-type': 'application/json' },
-      body: JSON.stringify({ events: [{ type: 'user.message', content: [{ type: 'text', text }] }] }),
-    }),
-    'send question',
-  );
+  await json(await postEvents(apiKey, sessionId, [{ type: 'user.message', content: [{ type: 'text', text }] }]), 'send question');
   progress({ step: 'Your agent is reading' });
 
   const started = Date.now();
@@ -424,6 +463,7 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       watcher.endSeen,
+      sendFailed,
       stream.done.catch(() => {}),
       new Promise(resolve => { timer = setTimeout(resolve, timeoutMs); }),
     ]);
@@ -449,6 +489,9 @@ export async function runTurn(apiKey: string, sessionId: string, text: string, o
       return reply;
     }
   }
+  // Stop the agent, so the session doesn't keep running (and billing) with nobody waiting,
+  // and is ready for a follow-up. Best effort: the question has failed either way.
+  await postEvents(apiKey, sessionId, [{ type: 'user.interrupt' }]).catch(() => {});
   throw new AgentError(`no reply after ${timeoutMs / 60_000} minutes`);
 }
 
