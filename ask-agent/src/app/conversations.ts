@@ -147,6 +147,9 @@ export async function prepareLasso(onStep: (step: string) => void): Promise<Prep
   const size = await device.pageSize(notePath, page);
   const lasso = await device.lassoRect();
   const picture = await device.saveLassoPicture(`${dir}/ask-${ask}-lasso.png`);
+  // Page pictures come from the saved notebook, which may not yet hold what was just written.
+  // Saved after the lasso picture, so the lasso is captured first. If saving fails, the pictures show what is saved.
+  await device.saveOpenNote().catch(() => {});
   const pagePng = `${dir}/ask-${ask}-page.png`;
   await device.savePagePicture(notePath, page, pagePng);
   const nearby: PreparedLasso['nearby'] = [];
