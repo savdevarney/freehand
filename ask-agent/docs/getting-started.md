@@ -153,4 +153,4 @@ of conversations is read from your agent's sessions. Good to know:
 
 - Managed Agents is in **beta**.
 - A session bills **runtime on top of tokens**: expect a few cents per ask.
-- A session **keeps its history until you delete it** in the Console.
+- A session **keeps its history until you delete it**. Deleting a conversation in the plugin also deletes the page pictures it was sent; a session deleted in the Console leaves its pictures under Files.

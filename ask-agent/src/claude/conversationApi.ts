@@ -67,8 +67,27 @@ export async function conversationTurns(apiKey: string, id: string, firstQuestio
   return turnsOf(body.data.data, firstQuestion);
 }
 
-/** Deletes the session, and with it the conversation's history at Anthropic. */
+const resourcesSchema = z.object({ data: z.array(z.object({ type: z.string(), file_id: z.string().optional() }).passthrough()) });
+
+/**
+ * Deletes the conversation at Anthropic: the page pictures it was sent, then the session and
+ * its history. Pictures go first, because once the session is gone nothing says which they were.
+ */
 export async function deleteConversation(apiKey: string, id: string): Promise<void> {
+  const listed = await fetch(`${API}/sessions/${id}/resources`, { headers: headers(apiKey) });
+  if (listed.status !== 404) {
+    const resources = resourcesSchema.safeParse(await json(listed, 'list pictures'));
+    if (!resources.success) {
+      throw new AgentError('list pictures: unexpected response');
+    }
+    for (const fileId of resources.data.data.filter(r => r.type === 'file' && r.file_id).map(r => r.file_id as string)) {
+      const gone = await fetch(`${API}/files/${encodeURIComponent(fileId)}`, { method: 'DELETE', headers: headers(apiKey) });
+      // Already gone counts as deleted.
+      if (gone.status !== 404) {
+        await json(gone, 'delete picture');
+      }
+    }
+  }
   const response = await fetch(`${API}/sessions/${id}`, { method: 'DELETE', headers: headers(apiKey) });
   // Already gone counts as deleted.
   if (response.status !== 404) {
