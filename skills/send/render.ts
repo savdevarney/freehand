@@ -33,7 +33,9 @@
  *   <pdf>          a proof: "<title> - proof <n>.pdf"; a copy: "<title>.pdf"
  *   <name>.json    the record (src/core.ts, SentRecord)
  *   <name>.md      the snapshot: the words as the pages show them, images as {{image:<tag>}}
- * Same input and date, same PDF bytes. Exits 1 if an image didn't load.
+ * Same input and date, same PDF bytes. Exits 1 if an image didn't load. A page never loads a picture
+ * from this computer's own network (localhost, a private address); and a clipped page (its frontmatter
+ * says when it was clipped) only shows the pictures saved beside it, or carried in the page itself.
  *
  * --place puts the PDF straight on the device, through the folders a sync app keeps on disk (where
  * the top of the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account>/My Drive): a proof
@@ -43,7 +45,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
 import type { Browser } from 'playwright'
@@ -55,6 +57,8 @@ import {
 import { parse as parseYaml } from 'yaml'
 import { scriptArgs } from '../../src/command.ts'
 import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
+import { privateHost } from '../../src/hosts.ts'
+import { isData, rewritePictures } from '../../src/images.ts'
 import { expand, localFolders, placeRendered, settingsFile } from '../../cli/place.ts'
 
 const given = scriptArgs('render', import.meta.url, {
@@ -141,8 +145,19 @@ const md = cleanMarkdown(text)
 // Images: data URIs and web addresses pass through; relative paths resolve from the file's folder.
 // Markdown may carry HTML. A <meta> could send the page somewhere else before it prints (a refresh
 // to a file on this computer, say) and a <base> could change where its pictures come from: both go.
-const body = (marked.parse(md) as string).replace(/<\/?(?:meta|base)\b[^>]*>/gi, '').replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
-  (_, src: string) => `<img src="${pathToFileURL(resolve(dirname(resolve(file)), decodeURIComponent(src))).href}"`)
+// A clipped web page (freehand clip: its frontmatter says when it was clipped) is someone else's
+// HTML, so its pictures must be the copies clip saved beside it, or data: pictures it carries:
+// whatever else it names (a web address, a file anywhere on this computer) is left out.
+const clipped = /^---\n(?:[\s\S]*?\n)?clipped: [^\n]*\n(?:[\s\S]*?\n)?---\n/.test(text)
+const folder = dirname(resolve(file))
+const inFolder = (src: string): boolean => {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')) return false
+  try { return resolve(folder, decodeURIComponent(src)).startsWith(folder + sep) } catch { return false }
+}
+const rendered = (marked.parse(md) as string).replace(/<\/?(?:meta|base)\b[^>]*>/gi, '')
+const body = (clipped ? rewritePictures(rendered, (src) => (isData(src) || inFolder(src) ? src : null)) : rendered)
+  .replace(/<img src="(?!https?:|file:|data:)([^"]+)"/g,
+    (_, src: string) => `<img src="${pathToFileURL(resolve(folder, decodeURIComponent(src))).href}"`)
 
 const css = `
   body { font-family: Charter, 'Bitstream Charter', 'Liberation Serif', 'DejaVu Serif', serif;
@@ -176,7 +191,7 @@ const donePage = m === 'proof'
   : ''
 // The page is words and pictures, and nothing else may load or run: no script, frame, font or
 // stylesheet from anywhere, whatever the markdown (a clipped web page, say) carries.
-const policy = "default-src 'none'; img-src file: data: https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+const policy = `default-src 'none'; img-src ${clipped ? 'file: data:' : 'file: data: https: http:'}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`
 const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>${esc(title)}</title><style>${css}</style></head>
   <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
@@ -192,6 +207,8 @@ let bytes: Uint8Array
 let pages = 0
 try {
   const tab = await browser.newPage({ javaScriptEnabled: false })
+  // A page asks for nothing on this computer's own network (a router, a machine's settings address), whatever the markdown says.
+  await tab.route(/^https?:/i, (route) => (privateHost(new URL(route.request().url()).hostname) ? route.abort() : route.continue()))
   writeFileSync(join(work, 'page.html'), html) // from a file, so file:// images load
   const page = pathToFileURL(join(work, 'page.html')).href
   await tab.goto(page, { waitUntil: 'load' })
