@@ -225,7 +225,7 @@ export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Pla
   // The freehand folder is looked up only when a marked copy is kept (made on first use), not for
   // every placement.
   const kept = { get id(): string { return store.child(DriveApp.getFolderById(props().getProperty('FREEHAND_FOLDER_ID') || ''), 'kept').getId() } }
-  const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmm")
+  const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmmss")
   const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
   const placed = place(store, e, pdf, roots, stamp, () => (e.record_name ? lastFingerprint(folders.sent, e.record_name) : null),
     (id) => (e.record_name ? placedByUs(folders.sent, e.record_name, id) : false))

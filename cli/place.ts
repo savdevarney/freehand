@@ -25,7 +25,7 @@ export const diskStore: Store<string, string, Buffer> = {
   // 'wx': never over an existing file. A proof is always new, so one already there (marked, maybe) stays.
   create: (folder, name, pdf) => { writeFileSync(join(folder, name), pdf, { flag: 'wx' }); return join(folder, name) },
   replace: (file, pdf) => { writeFileSync(file, pdf); return file }, // same name, so the device keeps the .mark beside it
-  copy: (file, to, name) => { copyFileSync(file, join(to, name)) },
+  copy: (file, to, name) => { copyFileSync(file, join(to, name), constants.COPYFILE_EXCL) }, // a kept copy is never written over
 }
 
 /** The person's folders on disk, where records go, and where the top of the drive is. */
@@ -74,11 +74,11 @@ export function localFolders(drive: string, file = settingsFile(drive)): LocalFo
   return { drive, documents: at('documents', false) || at('copies'), copies: at('copies'), proofs: at('proofs'), sent, kept: join(dirname(sent), 'kept'), timeZone: s.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
 }
 
-/** The time a kept copy is filed under: yyyy-MM-ddTHHmm in the person's zone. */
+/** The time a kept copy is filed under: yyyy-MM-ddTHHmmss in the person's zone. */
 export function stamp(timeZone = 'UTC', d = new Date()): string {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
     .formatToParts(d).map((x) => [x.type, x.value]))
-  return `${p.year}-${p.month}-${p.day}T${p.hour}${p.minute}`
+  return `${p.year}-${p.month}-${p.day}T${p.hour}${p.minute}${p.second}`
 }
 
 /** The kept folder is made only when a marked copy needs it, as in the script. */

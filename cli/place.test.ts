@@ -84,10 +84,26 @@ test('a copy with marks is kept before it is rewritten; the .mark stays beside t
   const [{ placed }] = placeBatches(out, localFolders(top), () => {})
   assert.equal(readFileSync(join(study, 'Reading.pdf'), 'utf8'), '%PDF new')
   assert.equal(readFileSync(join(study, 'Reading.pdf.mark'), 'utf8'), 'ink')
-  assert.match(String(placed.kept), /^kept\/Reading\/\d{4}-\d\d-\d\dT\d{4}$/)
+  assert.match(String(placed.kept), /^kept\/Reading\/\d{4}-\d\d-\d\dT\d{6}( \(\d\))?$/)
   const kept = join(top, 'freehand', String(placed.kept))
   assert.deepEqual(readdirSync(kept).sort(), ['Reading.pdf', 'Reading.pdf.mark'])
   assert.equal(readFileSync(join(kept, 'Reading.pdf'), 'utf8'), '%PDF old')
+})
+
+test('marked copies kept within the same second never overwrite each other', () => {
+  const top = drive()
+  const f = localFolders(top)
+  const study = f.copies
+  writeFileSync(join(study, 'Reading.pdf'), '%PDF v0')
+  writeFileSync(join(study, 'Reading.pdf.mark'), 'ink')
+  placedEarlier(top, join(study, 'Reading.pdf'))
+  const keptAt: string[] = []
+  for (const v of [1, 2, 3]) {
+    const out = batch([entry('001.pdf', 'copy', 'copies', [], 'Reading.pdf')], { '001.pdf': `%PDF v${v}`, '001.json': '{}', '001.md': '' })
+    keptAt.push(String(placeBatches(out, f, () => {})[0].placed.kept))
+  }
+  assert.equal(new Set(keptAt).size, 3, 'each kept copy has a place of its own')
+  assert.deepEqual(keptAt.map((k) => readFileSync(join(top, 'freehand', k, 'Reading.pdf'), 'utf8')), ['%PDF v0', '%PDF v1', '%PDF v2'])
 })
 
 test('a copy without marks is simply rewritten, and nothing is kept', () => {
@@ -133,8 +149,8 @@ test('unsafe names and folders are refused, as in the script', () => {
 })
 
 test('the kept folder is stamped in the person\'s time zone', () => {
-  assert.equal(stamp('America/Los_Angeles', new Date('2026-12-04T20:05:00Z')), '2026-12-04T1205')
-  assert.equal(stamp('UTC', new Date('2026-12-04T20:05:00Z')), '2026-12-04T2005')
+  assert.equal(stamp('America/Los_Angeles', new Date('2026-12-04T20:05:00Z')), '2026-12-04T120500')
+  assert.equal(stamp('UTC', new Date('2026-12-04T20:05:00Z')), '2026-12-04T200500')
 })
 
 test('render --place: a proof goes to proofs and is never written over; a copy goes under the documents folder', async () => {
