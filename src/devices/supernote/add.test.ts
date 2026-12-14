@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { encodePng, gray, type Gray } from '../../ink/raster.ts'
 import { addPages } from './add.ts'
-import { add } from './cli.ts'
+import { add, note } from './cli.ts'
 import { encodeRle as sampleRle, sampleFile } from './fixtures/sample.ts'
 import { parse } from './format.ts'
 import { supernote } from './notebook.ts'
@@ -182,4 +182,17 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   assert.ok(readFileSync(backup).equals(Buffer.from(real)), 'the first copy is still the notebook as it was')
   assert.equal(supernote.notebook(readFileSync(again.backup as string)).pages.length, 4)
   assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 5)
+})
+
+test('freehand supernote add and note: --out never replaces a file that is already there', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'freehand-out-test-'))
+  const [image, notebook, taken] = [join(folder, 'shot.png'), join(folder, 'My notes.note'), join(folder, 'taken.note')]
+  writeFileSync(image, encodePng(gray(300, 300, 0)))
+  writeFileSync(notebook, fixture('blank-a6x-3.26.40-two-pages.note'))
+  writeFileSync(taken, 'mine')
+  await assert.rejects(add([image, '--to', notebook, '--out', taken]), /taken\.note is already there/)
+  await assert.rejects(note([image, '--out', taken]), /taken\.note is already there/)
+  assert.equal(readFileSync(taken, 'utf8'), 'mine')
+  await assert.rejects(add([image, '--to', notebook, '--out', join(folder, '.', 'My notes.note')]), /--out is the notebook itself/)
+  assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 2)
 })

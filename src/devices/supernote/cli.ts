@@ -21,7 +21,7 @@
  * `note` makes a new notebook with one page for each image (PNG, JPEG, WebP, GIF or SVG), to write
  * on with the pen. Put the file in the Supernote's Note folder and sync. Experimental: Ratta doesn't
  * publish the format, so a new device or a device update can need a new pattern. It only ever makes
- * a new file, and never changes a notebook the device wrote.
+ * a new file, and never changes a notebook the device wrote or writes over a file that is there.
  *
  *   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
  *             pattern from a notebook your own device wrote instead: the surest match.
@@ -42,7 +42,8 @@
  *
  *   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
  *              kept in --backups (default ~/.freehand/backups).
- *   --out      write the result here instead, and leave the notebook alone.
+ *   --out      write the result here instead, and leave the notebook alone. It must be a new file:
+ *              one that is already there is never written over (not even the notebook itself).
  *   --as, --at  as for `note`.
  *
  * It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
@@ -50,7 +51,7 @@
  */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { Wrong, addPages } from './add.ts'
@@ -68,6 +69,14 @@ class Asked extends Error {}
 function usage(): string {
   const source = readFileSync(fileURLToPath(import.meta.url), 'utf8')
   return (/\/\*\*\n([\s\S]*?)\n \*\//.exec(source)?.[1] ?? '').replace(/^ \* ?/gm, '')
+}
+
+/** Writes `data` to a file that isn't there yet: a file that is, is never written over. */
+function writeNew(path: string, data: Uint8Array): void {
+  try { writeFileSync(path, data, { flag: 'wx' }) } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') throw new Asked(`${path} is already there, so nothing was written. Pick a name that is free, or move that file first`)
+    throw e
+  }
 }
 
 /** Makes the notebook `note` was asked for, and returns what it wrote. */
@@ -92,7 +101,7 @@ export async function note(argv: string[]): Promise<{ notebook: string; device: 
   for (const image of images) {
     try { pages.push({ picture: await imagePage(readFileSync(image), pattern, placing), where }) } catch (e) { throw new Asked(`${basename(image)}: ${(e as Error).message}`) }
   }
-  writeFileSync(values.out, writeNotebook(pages, { pattern }))
+  writeNew(values.out, writeNotebook(pages, { pattern }))
   return { notebook: values.out, device: pattern.name, pages: images.map((image) => ({ image, as: where, place: placing })) }
 }
 
@@ -121,6 +130,7 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
   const at = values.at ?? values.place ?? 'top' // --place is --at's old name
   if (!(PLACINGS as readonly string[]).includes(at)) throw new Asked(`--at: no "${at}". Use ${PLACINGS.join(', ')}`)
   const [where, placing] = [values.as as Where, at as Placing]
+  if (values.out && resolve(values.out) === resolve(values.to)) throw new Asked('--out is the notebook itself. To change it where it is, leave --out out: that keeps a copy of it as it was')
   const [before, was] = [readFileSync(values.to), statSync(values.to)]
   let result
   try {
@@ -139,7 +149,7 @@ export async function add(argv: string[], now = new Date()): Promise<AddReport> 
     added: images.map((image, i) => ({ image, page: result.pages[i], as: where, place: placing })),
     pages: parse(result.file).pages.length,
   }
-  if (values.out) writeFileSync(values.out, result.file)
+  if (values.out) writeNew(values.out, result.file)
   else {
     // Keep the notebook as it was, somewhere the device doesn't sync, before changing it where it is.
     const folder = values.backups ?? join(homedir(), '.freehand', 'backups')
