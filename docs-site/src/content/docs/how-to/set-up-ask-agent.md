@@ -85,6 +85,6 @@ Each follow-up sends the whole conversation again, because the Messages API keep
 { "agentId": "agent_…", "environmentId": "env_…", "memoryStoreIds": ["memstore_…"], "vaultIds": ["vlt_…"] }
 ```
 
-`memoryStoreIds` and `vaultIds` are optional. Managed Agents is in beta, a session bills runtime on top of tokens (expect a few cents an ask), and a session keeps its history until you delete it in the Console.
+`memoryStoreIds` and `vaultIds` are optional. Managed Agents is in beta, a session bills runtime on top of tokens (expect a few cents an ask), and a session keeps its history until you delete it. Deleting a conversation in the plugin also deletes the page pictures it was sent; a session deleted in the Console leaves its pictures under Files.
 
 More on how it works, and what the Supernote SDK does on a real device, is in the [Ask Agent README](https://github.com/savdevarney/freehand/blob/main/ask-agent/README.md).
