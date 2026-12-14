@@ -492,7 +492,7 @@ device version than this Freehand knows has `read_as`: the version it was read a
 `note` makes a new notebook with one page for each image (PNG, JPEG, WebP, GIF or SVG), to write
 on with the pen. Put the file in the Supernote's Note folder and sync. Experimental: Ratta doesn't
 publish the format, so a new device or a device update can need a new pattern. It only ever makes
-a new file, and never changes a notebook the device wrote.
+a new file, and never changes a notebook the device wrote or writes over a file that is there.
 
   --device  which Supernote the notebook is for (default nomad). --like <file.note> takes the
             pattern from a notebook your own device wrote instead: the surest match.
@@ -513,7 +513,8 @@ the file here is the latest, and after, before writing in that notebook again.
 
   --to       the notebook to add to. It is changed where it is, after a copy of it as it was is
              kept in --backups (default ~/.freehand/backups).
-  --out      write the result here instead, and leave the notebook alone.
+  --out      write the result here instead, and leave the notebook alone. It must be a new file:
+             one that is already there is never written over (not even the notebook itself).
   --as, --at  as for `note`.
 
 It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
