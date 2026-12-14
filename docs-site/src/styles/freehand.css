@@ -9,8 +9,8 @@
  * same place, load it from there. Without it, titles fall back to a system handwriting font.
  */
 
-@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Black.woff2') format('woff2'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Bold.woff2?v=2') format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url('/fonts/SavHand-Black.woff2?v=2') format('woff2'); font-weight: 900; font-display: swap; }
 
 :root,
 :root[data-theme] {

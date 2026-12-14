@@ -1,9 +1,9 @@
 /* freehand.sh: black ink on white paper, drawn by hand (brand/README.md), or light ink on dark
    paper when the reader's system is dark. */
 
-@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
-@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Black.woff2) format('woff2'); font-weight: 900; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Regular.woff2?v=2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Bold.woff2?v=2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Sav Hand'; src: url(fonts/SavHand-Black.woff2?v=2) format('woff2'); font-weight: 900; font-display: swap; }
 
 :root {
   color-scheme: light dark;
