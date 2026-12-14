@@ -185,7 +185,10 @@ function id(letter: string, now: Date, sequence: number, random: () => string): 
 
 export function letters(): string {
   const set = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
-  return [...randomBytes(12)].map((b) => set[b % set.length]).join('')
+  // Bytes from 248 up would favour the first letters, so they are skipped: each letter is as likely.
+  const out: string[] = []
+  while (out.length < 12) for (const b of randomBytes(16)) if (b < 248 && out.length < 12) out.push(set[b % set.length])
+  return out.join('')
 }
 
 /** A page's layers as the device lists them for its layers panel. `own` says the page has a Layer 1. */

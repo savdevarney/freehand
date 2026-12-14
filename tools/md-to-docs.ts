@@ -50,7 +50,8 @@ function inline(tokens: Token[] | undefined, base: { bold?: boolean; italic?: bo
 }
 
 function unescape(s: string): string {
-  return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  // &amp; last, so "&amp;lt;" reads as the text "&lt;", not as "<".
+  return s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
 }
 
 export function paragraphs(md: string): Para[] {

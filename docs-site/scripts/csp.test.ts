@@ -30,8 +30,9 @@ test('both policies let Cloudflare Web Analytics load and report, and nothing el
   const allowed = [ANALYTICS.report, ANALYTICS.script].sort()
   const docs = docsRules(["'sha256-abc='"]).split('\n').find((l) => l.includes('Content-Security-Policy:'))!
   assert.deepEqual(outside(docs), allowed)
-  assert.match(docs, new RegExp(`script-src [^;]*${ANALYTICS.script}(;|$)`))
-  assert.match(docs, new RegExp(`connect-src 'self' ${ANALYTICS.report}(;|$)`))
+  const literal = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  assert.match(docs, new RegExp(`script-src [^;]*${literal(ANALYTICS.script)}(;|$)`))
+  assert.match(docs, new RegExp(`connect-src 'self' ${literal(ANALYTICS.report)}(;|$)`))
   const headers = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'site', '_headers'), 'utf8')
   const landing = headers.slice(headers.indexOf('/*\n')).split('\n').find((l) => l.includes('Content-Security-Policy:'))!
   assert.deepEqual(outside(landing), allowed)
