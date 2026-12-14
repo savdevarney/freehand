@@ -2,7 +2,7 @@ import type { OpenStream } from '../net/stream';
 import type { AskProgress } from './progress';
 import { PANEL_NOTE } from '../domain/conversations';
 import type { Tools } from './askClaude';
-import { askAgent, questionText, runTurn, startSession } from './askAgent';
+import { askAgent, CANT_APPROVE, questionText, runTurn, startSession } from './askAgent';
 
 type Call = { url: string; method: string; body?: unknown };
 
@@ -272,8 +272,8 @@ describe('the notebook tools in an agent session', () => {
     });
   });
 
-  it('does not run a call the server denied, or one waiting for approval', async () => {
-    fakeApi([
+  it('does not run a call the server denied, and answers one waiting for approval with no', async () => {
+    const calls = fakeApi([
       {},
       {
         data: [
@@ -288,6 +288,71 @@ describe('the notebook tools in an agent session', () => {
     const tools = fakeTools();
     expect(await runTurn('sk-test', 'sesn_1', 'Hi', { pollMs: 1, tools })).toBe('Done.');
     expect(tools.runs).toEqual([]);
+    expect(calls[2].body).toEqual({ events: [{ type: 'user.tool_confirmation', tool_use_id: 'c2', result: 'deny', deny_message: CANT_APPROVE }] });
+    expect(calls).toHaveLength(3);
+  });
+
+  it("answers no for the agent's own tools that wait for approval, so the session isn't stuck", async () => {
+    const ask = { id: 'sevt_mcp', type: 'agent.mcp_tool_use', name: 'create_issue', evaluated_permission: 'ask' };
+    const calls = fakeApi([
+      {},
+      { data: [{ id: 'u1', type: 'user.message' }, ask, { id: 'p', type: 'session.status_idle', stop_reason: { type: 'requires_action' } }] },
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          ask,
+          { id: 'm', type: 'agent.message', content: [{ type: 'text', text: 'I could not file it.' }] },
+          { id: 'i', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    expect(await runTurn('sk-test', 'sesn_1', 'File it', { pollMs: 1 })).toBe('I could not file it.');
+    expect((calls[2].body as { events: unknown[] }).events[0]).toMatchObject({ type: 'user.tool_confirmation', tool_use_id: 'sevt_mcp', result: 'deny' });
+  });
+
+  it('sends a result again when sending it failed', async () => {
+    const call = { id: 'sevt_call', type: 'agent.custom_tool_use', name: 'read_page_text', input: { page: 3 }, evaluated_permission: 'allow' };
+    const calls = fakeApi([
+      {},
+      { data: [{ id: 'u1', type: 'user.message' }, call, { id: 'p', type: 'session.status_idle', stop_reason: { type: 'requires_action' } }] },
+      { status: 503, message: 'overloaded' },
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          call,
+          { id: 'm', type: 'agent.message', content: [{ type: 'text', text: 'Beans.' }] },
+          { id: 'i', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    expect(await runTurn('sk-test', 'sesn_1', 'What did I plant?', { pollMs: 1, tools: fakeTools() })).toBe('Beans.');
+    expect(calls[2].body).toEqual(calls[3].body);
+  });
+
+  it('does not run a call with a permission it does not know', async () => {
+    fakeApi([
+      {},
+      {
+        data: [
+          { id: 'u1', type: 'user.message' },
+          { id: 'c1', type: 'agent.custom_tool_use', name: 'read_page_text', input: { page: 1 }, evaluated_permission: 'maybe' },
+          { id: 'm', type: 'agent.message', content: [{ type: 'text', text: 'Done.' }] },
+          { id: 'i', type: 'session.status_idle', stop_reason: { type: 'end_turn' } },
+        ],
+      },
+    ]);
+    const tools = fakeTools();
+    expect(await runTurn('sk-test', 'sesn_1', 'Hi', { pollMs: 1, tools })).toBe('Done.');
+    expect(tools.runs).toEqual([]);
+  });
+
+  it('stops the agent when no reply comes in time', async () => {
+    const working = { data: [{ id: 'u1', type: 'user.message' }, { id: 'r', type: 'session.status_running' }] };
+    const calls = fakeApi([{}, ...Array.from({ length: 50 }, () => working)]);
+    await expect(runTurn('sk-test', 'sesn_1', 'Hi', { pollMs: 1, timeoutMs: 20 })).rejects.toThrow('no reply');
+    expect(calls[calls.length - 1]).toMatchObject({ method: 'POST', body: { events: [{ type: 'user.interrupt' }] } });
   });
 
   it('sends words instead when the session will not take a picture', async () => {
