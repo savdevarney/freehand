@@ -20,3 +20,17 @@ test('a picture is rewritten to the address chosen, or left out; nothing else in
   assert.match(out, /<div>x<\/div>/, 'a style that names an address goes')
   assert.equal(rewritePictures('<img src="a.png" alt="a &amp; b">', (s) => s), '<img src="a.png" alt="a &amp; b">')
 })
+
+test('taking an element out leaves no other behind', () => {
+  const seen: string[] = []
+  const out = rewritePictures('<ifr<iframe>ame src="http://192.168.1.1/">x<im<video>g src="http://10.0.0.1/a.png">', (src) => { seen.push(src); return null })
+  assert.doesNotMatch(out, /<(iframe|img|video)/i)
+  assert.deepEqual(seen, ['http://10.0.0.1/a.png'])
+})
+
+test('a kept picture is changed once', () => {
+  let calls = 0
+  const out = rewritePictures('<p><img src="https://example.org/a.png" alt="A"></p>', () => { calls++; return 'a.png' })
+  assert.equal(out, '<p><img src="a.png" alt="A"></p>')
+  assert.equal(calls, 1)
+})
