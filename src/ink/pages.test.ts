@@ -270,7 +270,7 @@ test('a link says where it goes: a page of this notebook, a page of another, a f
     { box: [1, 2, 3, 4], file: '/storage/Document/book.pdf' },
     { box: [1, 2, 3, 4], url: 'https://example.com' },
   ])
-  assert.ok(!readFileSync(join(t.root, 'state', 'links.json'), 'utf8').includes('example.com'), 'the state holds no link')
+  assert.doesNotMatch(readFileSync(join(t.root, 'state', 'links.json'), 'utf8'), /example\.com/, 'the state holds no link')
 })
 
 test('what a reader warns about is logged with the file\'s name', () => {
