@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Freehand is one loop. Words go out to paper, your pen comes back, and your AI hands what you wrote back as edits, notes and drafts. Everything else in these docs is a piece of that loop, or a place to plug into it.
+Freehand is one loop. Words go out to paper, your handwriting comes back, and your AI hands what you wrote back as edits, notes and drafts. Everything else in these docs is a piece of that loop, or a place to plug into it.
 
 ![The loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF. Pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.](../../../assets/loop.svg)
 
