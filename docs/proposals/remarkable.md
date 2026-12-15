@@ -1,6 +1,6 @@
 # A reMarkable, and what it does to the seams
 
-A proposal. Status: draft (2026-12-14), nothing built. A tester (Kate) has a new reMarkable.
+A proposal. Status: agreed (2026-12-14). reMarkable is Freehand's next device; the code is being written from the open readers' code, untested on a tablet. The device profile is built (Breaks 1 and 2). A tester (Kate) has a new reMarkable.
 
 ## Why this one
 
@@ -75,18 +75,18 @@ device before building on it.
 
 ### Breaks
 
-1. **A reader gets one file.** `Reader.notebook(file: Uint8Array)` and `Reader.marks(file)` take one
+1. **Done (2026-12-14).** **A reader gets one file.** `Reader.notebook(file: Uint8Array)` and `Reader.marks(file)` take one
    file's bytes. A reMarkable document is a folder plus two files. **Change:** a reader takes a
    document: a small handle that can list and read its files (for a Supernote, the one file).
-2. **Marks are found by a name beside the PDF.** `<pdf>.mark` is written into `place.ts`
+2. **Done (2026-12-14).** **Marks are found by a name beside the PDF.** `<pdf>.mark` is written into `place.ts`
    (keeping a marked copy), `skills/apply/read-marks.ts` and `scan-marks.ts`, the apply skill,
    `pages.ts` and the watcher's `.mark` filter. **Change:** the device answers "where are the marks
    for this PDF?", and "keep a marked copy" copies whatever it says belongs together.
-3. **Files are known by their names.** Proofs are found as `<title> - proof <n>.pdf` in a folder.
+3. **Not yet.** **Files are known by their names.** Proofs are found as `<title> - proof <n>.pdf` in a folder.
    A reMarkable names files by id; the name you see is in `.metadata`, and so is the folder.
    **Change:** a device lists its documents as name, folder, kind, changed-at and a handle. The
    Supernote's list is the folder itself.
-4. **Sending and reading back share one place.** `drive:` in the config is both where PDFs go and
+4. **Not yet.** **Sending and reading back share one place.** `drive:` in the config is both where PDFs go and
    where ink comes back, because a Supernote syncs both ways through one folder. A reMarkable's
    ink comes back through the desktop app's copy, which must not be written to. **Change:** a device
    names a place to send to and a place to read from, which may be the same.
