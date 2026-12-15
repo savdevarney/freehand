@@ -9,10 +9,10 @@ import { strip } from '../../src/ink/text.ts'
 
 export interface Page { page: number; picture: string; page_text: string; marked: Marked[]; handwriting: string }
 
-/** Draws marked pages over the PDF's own, as `<out>/page-<n>.png`. Pages the PDF doesn't have are left out. */
-export async function drawMarked(pdfPath: string, marked: readonly { page: MarkedPage; ink: Gray }[], out: string): Promise<Page[]> {
+/** Draws marked pages over the PDF's own (a file, or its bytes), as `<out>/page-<n>.png`. Pages the PDF doesn't have are left out. */
+export async function drawMarked(pdfPath: string | Uint8Array, marked: readonly { page: MarkedPage; ink: Gray }[], out: string): Promise<Page[]> {
   mkdirSync(out, { recursive: true })
-  const pdf = await openPdf(readFileSync(pdfPath))
+  const pdf = await openPdf(typeof pdfPath === 'string' ? readFileSync(pdfPath) : pdfPath)
   const pages: Page[] = []
   try {
     for (const { page, ink } of marked) {

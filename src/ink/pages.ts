@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import type { Box, Device } from '../devices/device.ts'
+import type { Box, Device, ListedDocument } from '../devices/device.ts'
 import { fileDocument } from '../devices/document.ts'
 import { crop, encodePng, isBlank } from './raster.ts'
 
@@ -134,12 +134,20 @@ function find(state: NotebookState, page: string): PageEntry {
 }
 
 /**
+ * What a notebook is called in the state: a file's name, or a listed document's name with its
+ * folder, so two notebooks of one name in different folders are two.
+ */
+function sourceOf(item: string | ListedDocument): string {
+  return typeof item === 'string' ? basename(item) : item.folder ? `${item.folder}/${item.name}` : item.name
+}
+
+/**
  * Records every page of each notebook, and draws each page still waiting to be read, new or
  * changed, as `<out>/<notebook>/p<page>.png` with `p<page>.json` beside it.
  */
-export function scan(store: Store, device: Pick<Device, 'reader' | 'marksOf'>, paths: string[], out: string, since?: string, log: (line: string) => void = console.error, template = true): Scanned[] {
+export function scan(store: Store, device: Pick<Device, 'reader' | 'marksOf'>, paths: (string | ListedDocument)[], out: string, since?: string, log: (line: string) => void = console.error, template = true): Scanned[] {
   const report: Scanned[] = []
-  const here = new Set(paths.map((p) => basename(p)))
+  const here = new Set(paths.map((p) => sourceOf(p)))
   const listed = store.listed()
   /** Where every page this state knows is, by the device's id for it: what a link to a page is looked up in. */
   let known: Map<string, { notebook: string; page: number }> | undefined
@@ -151,18 +159,18 @@ export function scan(store: Store, device: Pick<Device, 'reader' | 'marksOf'>, p
     return known.get(pageId)
   }
   for (const path of paths) {
-    const file = basename(path)
-    if (device.marksOf(file) !== null) {
+    const file = sourceOf(path)
+    if (typeof path === 'string' && device.marksOf(file) !== null) {
       log(`skip ${file}: marks on a PDF are read with freehand marks`)
       continue
     }
     // One notebook that can't be read (a sync app's empty placeholder, a damaged file) is said and
     // left as it was; the others are still scanned.
     try {
-      const notebook = device.reader.notebook(fileDocument(path), (message) => log(`${file}: ${message}`))
+      const notebook = device.reader.notebook(typeof path === 'string' ? fileDocument(path) : path.document(), (message) => log(`${file}: ${message}`))
       // The file a state was read from is gone when it isn't in this scan, and isn't in the downloader's
       // record of what exists, or, with no record, isn't beside this file.
-      const gone = (source: string): boolean => !here.has(source) && (listed ? !listed.has(source) : !existsSync(join(dirname(path), source)))
+      const gone = (source: string): boolean => !here.has(source) && (typeof path !== 'string' || (listed ? !listed.has(source) : !existsSync(join(dirname(path), source))))
       const slug = store.slugFor(file, notebook.id, gone)
       const had = store.load(slug)
       if (had && had.source !== file) log(`${slug}: ${had.source} is now ${file}: the same notebook, renamed`)
