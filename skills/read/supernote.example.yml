@@ -55,9 +55,9 @@ concurrency:
 
 jobs:
   read:
-    uses: savdevarney/freehand/.github/workflows/read-notebooks.yml@v0.9.0
+    uses: savdevarney/freehand/.github/workflows/read-notebooks.yml@v0.10.0
     with:
-      freehand-ref: v0.9.0
+      freehand-ref: v0.10.0
       notebooks-folder-id: ${{ vars.FREEHAND_NOTEBOOKS_FOLDER_ID }}
       state: ${{ vars.FREEHAND_STATE || 'freehand/pages' }}
       notes: ${{ vars.FREEHAND_NOTES || 'notes' }}
