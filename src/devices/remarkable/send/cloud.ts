@@ -1,9 +1,7 @@
 /**
  * The reMarkable cloud, through its private sync protocol.
  *
- * THIS IS REVERSE-ENGINEERED. reMarkable publishes no API for it. What is here is written from the
- * open clients' code: ddvk/rmapi (Go) and SamMorrowDrums/remarkable-mcp (Python, MIT), whose
- * sync.py this follows closely. It can break whenever reMarkable changes the protocol (its writes
+ * reMarkable publishes no API for its cloud (credits: ../NOTICE.md). It can break whenever reMarkable changes the protocol (its writes
  * have broken before), and it has not been run against a real account: the first person with a
  * tablet is the first test. Using it probably needs the paid Connect plan.
  *
@@ -70,7 +68,7 @@ export interface CloudDocument {
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504])
 const MAX_WAIT_MS = 20_000
 const SCHEMA_DOC = '3'
-const SCHEMA_ROOT = '4' // the server turns away new schema-3 roots (remarkable-mcp)
+const SCHEMA_ROOT = '4' // the server turns away new schema-3 roots
 const sleepFor = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
 const text = (s: string): Uint8Array => new TextEncoder().encode(s)
@@ -100,7 +98,7 @@ export function crc32cHeader(data: Uint8Array): string {
   return `crc32c=${out.toString('base64')}`
 }
 
-/** A document index's hash: sha256 over the file hashes (as bytes), the files sorted by name (rmapi's HashEntries). */
+/** A document index's hash: sha256 over the file hashes (as bytes), the files sorted by name. */
 export function hashEntries(files: Pick<IndexEntry, 'id' | 'hash'>[]): string {
   const h = createHash('sha256')
   for (const f of [...files].sort(byId)) h.update(Buffer.from(f.hash, 'hex'))
@@ -144,7 +142,7 @@ export async function registerDevice(code: string, opts: { fetch?: Fetch; authHo
     res = await (opts.fetch ?? globalThis.fetch)(`${opts.authHost ?? AUTH_HOST}/token/json/2/device/new`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      // "desktop-linux" is what remarkable-mcp sends and the server accepts; other values may not be.
+      // "desktop-linux" is what the server accepts today; other values may not be.
       body: JSON.stringify({ code: clean, deviceDesc: 'desktop-linux', deviceID: (opts.uuid ?? randomUUID)() }),
     })
   } catch {

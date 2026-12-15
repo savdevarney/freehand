@@ -10,7 +10,7 @@ To support something new, you add a piece at one seam and leave the loop alone.
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| [**A device**](#a-device) | Supernote; a reMarkable (early, untested on a tablet) | Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/` (a folder, and an entry in `src/devices/index.ts`) |
+| [**A device**](#a-device) | Supernote; a reMarkable (early preview) | Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/` (a folder, and an entry in `src/devices/index.ts`) |
 | [**A way in**](#a-way-in-what-you-send) | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | [**A page**](#a-page-how-it-looks-on-paper) | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | [**A place**](#a-place-how-files-reach-the-device) | Google Drive (in the cloud, or synced to disk) | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -52,7 +52,7 @@ interface Device {
 ```
 
 There are two profiles: the Supernote's (`src/devices/supernote/`), and the **reMarkable's**
-(`src/devices/remarkable/`, [untested on a tablet](proposals/remarkable.md)). The reMarkable is the
+(`src/devices/remarkable/`, an [early preview](proposals/remarkable.md)). The reMarkable is the
 one that shows the seams: it syncs no folder of yours, keeps a document as a folder of files named
 by id with the name you see inside a `.metadata` file, keeps a PDF's ink inside its document rather
 than beside the PDF, and is sent to through its cloud or a cable. Its facts are

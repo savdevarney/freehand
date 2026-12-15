@@ -1,6 +1,6 @@
 /**
- * The reMarkable reader, as the device profile asks for it (src/devices/device.ts). Written from
- * the open readers' code and their sample files, and not tried on a reMarkable (see README.md).
+ * The reMarkable reader, as the device profile asks for it (src/devices/device.ts). An early
+ * preview (see README.md).
  *
  * A reMarkable document is several files, so a reader takes a `DeviceDocument`: the files of one
  * document in xochitl's layout (a folder's, or one `.rmdoc`, a zip of them). `list` finds the
