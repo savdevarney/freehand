@@ -59,7 +59,8 @@ import { scriptArgs } from '../../src/command.ts'
 import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
 import { privateHost } from '../../src/hosts.ts'
 import { isData, rewritePictures } from '../../src/images.ts'
-import { expand, localFolders, placeRendered, settingsFile } from '../../cli/place.ts'
+import { expand, localFolders, openTablet, placeRendered, placeRenderedOnTablet, settingsFile } from '../../cli/place.ts'
+import { deviceNamed } from '../../src/devices/index.ts'
 
 const given = scriptArgs('render', import.meta.url, {
   valued: ['--mode', '--title', '--source', '--version', '--source-ref', '--images', '--round', '--date', '--out', '--page', '--page-default',
@@ -248,7 +249,10 @@ if (place) {
   // there): that is said in a line, and the record is printed only for what was really sent.
   try {
     const folders = localFolders(expand(place), opt('--settings') ? expand(opt('--settings')!) : undefined)
-    placeRendered(join(outDir, pdfName(title, m, round, date)), name, m, folders, opt('--folder') ?? null, (l) => console.error(l))
+    const pdfAt = join(outDir, pdfName(title, m, round, date))
+    // A device that is sent to directly (a reMarkable) is reached through its cloud or its cable, not a synced folder.
+    if (deviceNamed(folders.tablet).sends === 'direct') await placeRenderedOnTablet(pdfAt, name, m, folders, await openTablet(folders), opt('--folder') ?? null, (l) => console.error(l))
+    else placeRendered(pdfAt, name, m, folders, opt('--folder') ?? null, (l) => console.error(l))
   } catch (e) {
     console.error(`freehand render: ${e instanceof Error ? e.message : String(e)}`)
     process.exit(1)

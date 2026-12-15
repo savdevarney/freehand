@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { diskStore, entryOnDisk, lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
+import { pdfOfPages } from '../src/devices/remarkable/fixtures/desktop.ts'
+import { FakeCloud } from '../src/devices/remarkable/send/fixtures/fake-cloud.ts'
+import { diskStore, entryOnDisk, lastFingerprint, localFolders, openTablet, placeBatches, placeBatchesOnTablet, sendRoute, stamp, tabletPath } from './place.ts'
 import { placeEntry, type PaperEntry } from '../src/place.ts'
 
 /** A synced drive on disk, with a settings.json naming its folders by path, as the script's does. */
@@ -290,4 +292,130 @@ test('a copy is kept with whatever files its device keeps the marks in, with no 
   writeFileSync(join(study, 'Plain.pdf'), '%PDF old')
   const plain = placeEntry(diskStore, entry('002.pdf', 'copy', 'copies', [], 'Plain.pdf'), Buffer.from('%PDF new'), roots, '2026-12-14T100001', () => null, () => true, marksFor)
   assert.equal(plain.kept, false)
+})
+
+// A device that is sent to directly: a reMarkable --------------------------------------------------------
+
+/** A home with `~/.freehand/remarkable.json`, if paired; nothing else. */
+function home(paired: boolean): string {
+  const dir = mkdtempSync(join(tmpdir(), 'freehand-home-'))
+  if (paired) {
+    mkdirSync(join(dir, '.freehand'))
+    writeFileSync(join(dir, '.freehand', 'remarkable.json'), JSON.stringify({ deviceToken: 'DEVICE-TOKEN-SECRET', pairedAt: '2026-12-14T00:00:00Z' }), { mode: 0o600 })
+  }
+  return dir
+}
+
+/** A records folder (the person's own, on disk) and a settings.json for a reMarkable. */
+function records(extra: Record<string, unknown> = {}): string {
+  const top = mkdtempSync(join(tmpdir(), 'freehand-records-'))
+  mkdirSync(join(top, 'freehand'), { recursive: true })
+  writeFileSync(join(top, 'freehand', 'settings.json'), JSON.stringify({
+    freehand: 1, tablet: 'remarkable', timeZone: 'America/Los_Angeles',
+    documents: { folder: 'Freehand' }, proofs: { folder: 'Freehand/proofs' }, copies: { folder: 'Freehand/study' }, sent: { folder: 'freehand/sent' }, ...extra,
+  }))
+  return top
+}
+
+/** A fake of the tablet's USB web page, as a fetch. */
+function fakeUsb(listing: unknown[] = [], over: { down?: boolean } = {}): { fetch: typeof fetch; uploads: string[] } {
+  const uploads: string[] = []
+  const fake = async (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+    if (over.down) throw new Error('connect ECONNREFUSED')
+    const url = new URL(String(input))
+    if ((init.method ?? 'GET') === 'GET' && url.pathname === '/documents/') return Response.json(listing)
+    if (init.method === 'POST' && url.pathname === '/upload') {
+      uploads.push(((init.body as FormData).get('file') as File).name)
+      return new Response('Upload successful')
+    }
+    return new Response('', { status: 404 })
+  }
+  return { fetch: fake as typeof fetch, uploads }
+}
+
+test("a reMarkable's settings: folders are the tablet's own, from its top; records are still on disk; the way it is sent to is checked", () => {
+  const top = records({ remarkable: { send: 'usb' } })
+  const f = localFolders(top)
+  assert.deepEqual([f.documents, f.proofs, f.copies, f.kept, f.sent, f.tablet, f.send], ['/Freehand', '/Freehand/proofs', '/Freehand/study', '/Freehand/kept', join(top, 'freehand/sent'), 'remarkable', 'usb'])
+  assert.equal(localFolders(records()).send, undefined, 'no setting: chosen when it is sent, by whether it is paired')
+  writeFileSync(join(top, 'freehand', 'settings.json'), JSON.stringify({ freehand: 1, tablet: 'remarkable', proofs: { folder: 'a' }, copies: { folder: 'b' }, sent: { folder: 'c' }, remarkable: { send: 'wifi' } }))
+  assert.throws(() => localFolders(top), /"remarkable.send" must be "cloud" or "usb"/)
+  assert.throws(() => tabletPath('Freehand/../etc'), /not a folder path/)
+  assert.equal(tabletPath('/a//b/'), '/a/b')
+  // A Supernote's settings are what they were: paths on disk.
+  const top2 = drive()
+  assert.deepEqual([localFolders(top2).proofs, localFolders(top2).kept, localFolders(top2).send], [join(top2, 'Supernote/Document/proofs'), join(top2, 'freehand/kept'), undefined])
+})
+
+test('the way it is sent to: what settings.json says, else the cloud when this computer is paired, else the cable', () => {
+  assert.equal(sendRoute({ send: 'usb' }, home(true)), 'usb')
+  assert.equal(sendRoute({ send: 'cloud' }, home(false)), 'cloud')
+  assert.equal(sendRoute({}, home(true)), 'cloud')
+  assert.equal(sendRoute({}, home(false)), 'usb')
+})
+
+test('the cloud, not paired: a sentence that says what to do, and nothing is tried', async () => {
+  const net = fakeUsb()
+  await assert.rejects(openTablet(localFolders(records({ remarkable: { send: 'cloud' } })), { home: home(false), fetch: net.fetch }), /not paired.*freehand remarkable pair/s)
+})
+
+test('the cable, tablet not reachable: a sentence that says what to check', async () => {
+  const net = fakeUsb([], { down: true })
+  await assert.rejects(openTablet(localFolders(records()), { home: home(false), fetch: net.fetch }), /could not reach the reMarkable over USB.*cable is in.*USB web interface/s)
+})
+
+test('the cable: a proof goes to the top level and is recorded only once it is sent; the same proof again is not sent twice', async () => {
+  const top = records()
+  const folders = localFolders(top)
+  const net = fakeUsb()
+  const tablet = await openTablet(folders, { home: home(false), fetch: net.fetch })
+  assert.equal(tablet.via, 'usb')
+  const out = batch([entry('001.pdf', 'proof', 'proofs', [], 'Plan - proof 1.pdf')], { '001.pdf': '%PDF proof', '001.json': '{"freehand":1}', '001.md': 'words' })
+  const said: string[] = []
+  const done = await placeBatchesOnTablet(out, folders, tablet, (l) => said.push(l))
+  assert.deepEqual(net.uploads, ['Plan - proof 1.pdf'])
+  assert.deepEqual(done.map((d) => d.placed.created), [true])
+  assert.deepEqual(readdirSync(folders.sent).sort(), ['Plan - proof 1.json', 'Plan - proof 1.md'], 'filed after the upload')
+  assert.match(said.join('\n'), /placed x\/Plan - proof 1.pdf/)
+
+  // The tablet now lists it, so a proof of that name is "already there".
+  const again = fakeUsb([{ ID: 'd1', VissibleName: 'Plan - proof 1', Type: 'DocumentType', fileType: 'pdf' }])
+  const second = await placeBatchesOnTablet(batch([entry('001.pdf', 'proof', 'proofs', [], 'Plan - proof 1.pdf')], { '001.pdf': '%PDF proof', '001.json': '{"freehand":1}', '001.md': 'words' }), folders, await openTablet(folders, { home: home(false), fetch: again.fetch }), () => {})
+  assert.deepEqual([again.uploads, second[0].placed.already], [[], true])
+})
+
+test("the cable: a send that fails sends no record, so the next run sends it again; and a reading copy inside a folder says the page can't", async () => {
+  const folders = localFolders(records())
+  const net = fakeUsb()
+  const fail: typeof fetch = (async (input: string | URL | Request, init: RequestInit = {}) => (init.method === 'POST' ? new Response('', { status: 500 }) : net.fetch(input, init))) as typeof fetch
+  const tablet = await openTablet(folders, { home: home(false), fetch: fail })
+  const out = batch([entry('001.pdf', 'proof', 'proofs', [], 'Plan - proof 1.pdf')], { '001.pdf': '%PDF proof', '001.json': '{"freehand":1}', '001.md': 'words' })
+  await assert.rejects(placeBatchesOnTablet(out, folders, tablet, () => {}), /answered 500/)
+  assert.equal(existsSync(folders.sent) ? readdirSync(folders.sent).length : 0, 0, 'nothing was recorded as sent')
+
+  const inFolder = batch([entry('001.pdf', 'copy', 'copies', ['Books'], 'Reading.pdf')], { '001.pdf': '%PDF', '001.json': '{}', '001.md': 'w' })
+  await assert.rejects(placeBatchesOnTablet(inFolder, folders, await openTablet(folders, { home: home(false), fetch: net.fetch }), () => {}), /no folder "Books".*can't make one/)
+})
+
+test('the cloud: a reading copy goes to the tablet through the cloud, in the folder settings.json names, and is recorded once it is there', async () => {
+  const fake = new FakeCloud()
+  const folders = localFolders(records({ remarkable: { send: 'cloud' } }))
+  const tablet = await openTablet(folders, { home: home(true), fetch: fake.fetch as typeof fetch })
+  assert.equal(tablet.via, 'cloud')
+  const out = batch([entry('001.pdf', 'copy', 'copies', [], 'Reading.pdf')], { '001.json': '{"freehand":1}', '001.md': 'words' })
+  writeFileSync(join(out, '1', '001.pdf'), await pdfOfPages(2)) // the cloud counts a PDF's pages
+  const done = await placeBatchesOnTablet(out, folders, tablet, () => {})
+  assert.equal(done[0].placed.created, true)
+  const docs = await fake.client().listDocuments()
+  const names = docs.map((d) => d.name).sort()
+  assert.deepEqual(names, ['Freehand', 'Reading', 'study'], 'the folders were made along the way, and the PDF shows without ".pdf"')
+  const record = JSON.parse(readFileSync(join(folders.sent, 'Reading.json'), 'utf8')) as { pdf_path: string }
+  assert.equal(record.pdf_path, done[0].placed.fileId, "the record says where the tablet's own id for it is")
+  assert.ok(!JSON.stringify(fake.log).includes('"deviceToken"'))
+})
+
+test('the device token is never in what is said when the cloud cannot be reached', async () => {
+  const folders = localFolders(records({ remarkable: { send: 'cloud' } }))
+  const refuse: typeof fetch = (async () => new Response('DEVICE-TOKEN-SECRET went wrong', { status: 500 })) as typeof fetch
+  await assert.rejects(openTablet(folders, { home: home(true), fetch: refuse }), (e: Error) => /could not reach your reMarkable cloud/.test(e.message) && !e.message.includes('DEVICE-TOKEN-SECRET'))
 })

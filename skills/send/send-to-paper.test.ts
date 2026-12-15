@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dequeue, emptyManifest, globRegex, leftTo, placeFor, placeHere, plan, readPaper, record, render, setupRenderers, summary, titleOf, wholeFolder, workflowFor, type Manifest, type Plan, type Renderer } from './send-to-paper.ts'
+import { dequeue, emptyManifest, globRegex, leftTo, placeFor, placeHere, placeHereOnTablet, plan, readPaper, record, render, setupRenderers, summary, titleOf, wholeFolder, workflowFor, type Manifest, type Plan, type Renderer } from './send-to-paper.ts'
 import { buildRecord, pdfName } from '../../src/core.ts'
 
 function repo(files: Record<string, string>): string {
@@ -307,4 +307,31 @@ test('a sender that lost its note of what it sent sends nothing twice, and a rep
   assert.equal(m.rounds['proof:notes Plan'], 1, 'the round that was not sent is not counted')
   assert.equal(m.copies['a.md']?.round, 1)
   assert.deepEqual(plan(dir, m, 'notes', RENDERER).due.map((d) => d.mode), ['proof'], 'and the copy is noted as current again')
+})
+
+test("a repo's proof goes to a reMarkable through the cable, and is noted as sent only once the tablet has it", async () => {
+  const dir = repo({ 'paper.yml': 'copies: []\nproofs:\n  - plan.md\n', 'plan.md': '# Plan\n' })
+  const top = mkdtempSync(join(tmpdir(), 'paper-records-'))
+  mkdirSync(join(top, 'freehand'), { recursive: true })
+  writeFileSync(join(top, 'freehand/settings.json'), JSON.stringify({ freehand: 1, tablet: 'remarkable', documents: { folder: 'Freehand' },
+    proofs: { folder: 'Freehand/proofs' }, copies: { folder: 'Freehand/study' }, sent: { folder: 'freehand/sent' }, remarkable: { send: 'usb' } }))
+  const uploads: string[] = []
+  let down = true
+  const tablet: typeof fetch = (async (input: string | URL | Request, init: RequestInit = {}) => {
+    if (down) throw new Error('connect ECONNREFUSED')
+    const url = new URL(String(input))
+    if (init.method === 'POST' && url.pathname === '/upload') { uploads.push(((init.body as FormData).get('file') as File).name); return new Response('ok') }
+    return Response.json([])
+  }) as typeof fetch
+  const o = { repo: dir, repoSlug: 'me/notes', commit: 'abc1234def', manifestPath: 'freehand/paper.json', drive: top, renderer: fake, log: () => {}, tablet: { home: mkdtempSync(join(tmpdir(), 'paper-home-')), fetch: tablet } }
+
+  await assert.rejects(placeHereOnTablet(plan(dir, emptyManifest(), 'notes', RENDERER), o), /could not reach the reMarkable over USB/)
+  assert.match(readFileSync(join(dir, 'paper.yml'), 'utf8'), /- plan\.md/, 'nothing was sent, so the line stays')
+  assert.ok(!existsSync(join(top, 'freehand/sent')) || readdirSync(join(top, 'freehand/sent')).length === 0)
+
+  down = false
+  await placeHereOnTablet(plan(dir, emptyManifest(), 'notes', RENDERER), o)
+  assert.deepEqual(uploads, ['notes Plan - proof 1.pdf'])
+  assert.match(readFileSync(join(dir, 'paper.yml'), 'utf8'), /proofs: \[\]/, 'sent, so its line came off')
+  assert.equal(readdirSync(join(top, 'freehand/sent')).length, 2, 'a record and its snapshot')
 })
