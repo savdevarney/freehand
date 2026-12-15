@@ -47,8 +47,9 @@ import { parse, parseDocument } from 'yaml'
 import { readArgs, UsageError } from '../../src/args.ts'
 import { notesOf, runCommand } from '../../src/command.ts'
 import { buildRecord, parseRecordName, pdfName, readPage, snapshot, type Mode, type OwnPresets, type SentRecord } from '../../src/core.ts'
+import { deviceNamed } from '../../src/devices/index.ts'
 import { runnable, source } from '../../src/where.ts'
-import { expand, localFolders, placeBatches, settingsFile } from '../../cli/place.ts'
+import { expand, localFolders, openTablet, tabletIn, placeBatches, placeBatchesOnTablet, settingsFile, type TabletOptions } from '../../cli/place.ts'
 import { slugOf } from '../setup/add-repo.ts'
 
 // The renderer runs as this file does (from source, or from the build); what's fingerprinted is
@@ -605,7 +606,7 @@ function slugFor(repo: string): string {
   try { return slugOf(execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })) } catch { return basename(repo) }
 }
 
-function main(argv: readonly string[]): void {
+async function main(argv: readonly string[]): Promise<void> {
   const given = readArgs(argv, { valued: ['--place', '--settings', '--out', '--prefix'], flags: ['--plan', '--setup', '--no-own-renderers', '--unless-workflow'] })
   if (given.has('--help')) { console.log(notesOf(import.meta.url)); return }
   if (given.rest.length) throw new UsageError(`paper sends what this repo's paper.yml has due, and takes no file ("${given.rest[0]}")`)
@@ -649,7 +650,11 @@ function main(argv: readonly string[]): void {
     throw new Error("this repo's paper.yml has a renderer of its own, which runs the repo's code. The watcher runs one only for the repos listed under run_renderers: in its config. Add this repo there, or send it yourself with `freehand send`.")
   }
   const commit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim()
-  if (drive) return placeHere(p, { repo, repoSlug, commit, manifestPath, drive: expand(drive), settings: opt('--settings') })
+  if (drive) {
+    const here = { repo, repoSlug, commit, manifestPath, drive: expand(drive), settings: opt('--settings') }
+    // A device that is sent to directly (a reMarkable) is reached through its cloud or its cable, not a synced folder.
+    return deviceNamed(tabletIn(here.settings ? expand(here.settings) : settingsFile(here.drive))).sends === 'direct' ? await placeHereOnTablet(p, here) : placeHere(p, here)
+  }
   const out = opt('--out')
   if (!out) throw new Error('--out <dir> is needed to render')
   const prefix = opt('--prefix') || `paper-${commit.slice(0, 7)}`
@@ -680,39 +685,65 @@ function readMine(file: string): Mine {
   return { ...(typeof s.page === 'string' ? { page: s.page } : {}), ...(s.presets ? { presets: s.presets } : {}) }
 }
 
+/** What `placeHere` and `placeHereOnTablet` are given. */
+interface HereOptions { repo: string; repoSlug: string; commit: string; manifestPath: string; drive: string; settings?: string; renderer?: Renderer; log?: (s: string) => void }
+
+/** Renders what is due into `out` exactly as CI does. */
+function renderHere(p: Plan, o: HereOptions, folders: ReturnType<typeof localFolders>, out: string, log: (s: string) => void): ReturnType<typeof render> {
+  setupRenderers(p, o.repo)
+  const date = localDate(process.env.PAPER_TIME_ZONE || folders.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return render(p, { repo: o.repo, out, prefix: `local-${o.commit.slice(0, 7)}`, repoSlug: o.repoSlug, commit: o.commit, date, log, ...(o.renderer ? { renderer: o.renderer } : {}) })
+}
+
 /**
  * On a computer: render exactly as CI does, then place the batches on disk as the script would
  * after downloading them (cli/place.ts), and record what was sent. Nothing leaves the computer
  * except through the sync app. The record is left uncommitted, for the person to commit.
  */
-export function placeHere(p: Plan, o: { repo: string; repoSlug: string; commit: string; manifestPath: string; drive: string; settings?: string; renderer?: Renderer; log?: (s: string) => void }): void {
+export function placeHere(p: Plan, o: HereOptions): void {
   const log = o.log ?? console.log
   const folders = localFolders(o.drive, o.settings ? expand(o.settings) : undefined)
   const out = mkdtempSync(join(tmpdir(), 'freehand-paper-'))
   try {
-    setupRenderers(p, o.repo)
-    const date = localDate(process.env.PAPER_TIME_ZONE || folders.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone)
-    const r = render(p, { repo: o.repo, out, prefix: `local-${o.commit.slice(0, 7)}`, repoSlug: o.repoSlug, commit: o.commit, date, log, ...(o.renderer ? { renderer: o.renderer } : {}) })
-    // What the placer found it had already had is not a round, so its number goes back. A copy is
-    // then noted as current. A proof's line stays in paper.yml, where a pull (if another sender
-    // sent it) or the person takes it off.
-    const same = new Set(placeBatches(out, folders, log).filter((x) => x.placed.unchanged).map((x) => x.path))
-    const repeated = r.sent.filter((d) => same.has(d.place.path))
-    for (const d of repeated) {
-      const key = `${d.mode}:${d.title}`
-      if (d.round > 1) p.manifest.rounds[key] = d.round - 1
-      else delete p.manifest.rounds[key]
-      if (d.mode === 'copy') p.manifest.copies[d.path] = { ...p.manifest.copies[d.path]!, round: Math.max(d.round - 1, 1) }
-      else log(`${d.path} is still under proofs: in paper.yml. Take the line off, or pull if another computer or GitHub sent it.`)
-    }
-    record(o.repo, o.manifestPath, p.manifest, r.sent.filter((d) => !(d.mode === 'proof' && repeated.includes(d))))
-    if (repeated.length) log(`${r.sent.length - repeated.length} sent. ${repeated.length} already on the device, and left as ${repeated.length === 1 ? 'it was' : 'they were'}.`)
-    if (r.failed.length) {
-      console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
-      process.exitCode = 1
-    }
+    const r = renderHere(p, o, folders, out, log)
+    settleHere(p, o, r, placeBatches(out, folders, log), log)
   } finally {
     rmSync(out, { recursive: true, force: true })
+  }
+}
+
+/** As placeHere, onto the device itself (a reMarkable, through its cloud or its cable): the records are filed once the PDFs are sent. */
+export async function placeHereOnTablet(p: Plan, o: HereOptions & { tablet?: TabletOptions }): Promise<void> {
+  const log = o.log ?? console.log
+  const folders = localFolders(o.drive, o.settings ? expand(o.settings) : undefined)
+  const out = mkdtempSync(join(tmpdir(), 'freehand-paper-'))
+  try {
+    const r = renderHere(p, o, folders, out, log)
+    const tablet = await openTablet(folders, o.tablet)
+    settleHere(p, o, r, await placeBatchesOnTablet(out, folders, tablet, log), log)
+  } finally {
+    rmSync(out, { recursive: true, force: true })
+  }
+}
+
+/** After placing: what the placer found it had already had is not a round, so its number goes back, and what was sent is recorded. */
+function settleHere(p: Plan, o: HereOptions, r: ReturnType<typeof render>, placed: { path: string; placed: { unchanged?: true } }[], log: (s: string) => void): void {
+  // A copy is then noted as current. A proof's line stays in paper.yml, where a pull (if another sender
+  // sent it) or the person takes it off.
+  const same = new Set(placed.filter((x) => x.placed.unchanged).map((x) => x.path))
+  const repeated = r.sent.filter((d) => same.has(d.place.path))
+  for (const d of repeated) {
+    const key = `${d.mode}:${d.title}`
+    if (d.round > 1) p.manifest.rounds[key] = d.round - 1
+    else delete p.manifest.rounds[key]
+    if (d.mode === 'copy') p.manifest.copies[d.path] = { ...p.manifest.copies[d.path]!, round: Math.max(d.round - 1, 1) }
+    else log(`${d.path} is still under proofs: in paper.yml. Take the line off, or pull if another computer or GitHub sent it.`)
+  }
+  record(o.repo, o.manifestPath, p.manifest, r.sent.filter((d) => !(d.mode === 'proof' && repeated.includes(d))))
+  if (repeated.length) log(`${r.sent.length - repeated.length} sent. ${repeated.length} already on the device, and left as ${repeated.length === 1 ? 'it was' : 'they were'}.`)
+  if (r.failed.length) {
+    console.error(`Failed:\n${r.failed.map((f) => `- ${f}`).join('\n')}`)
+    process.exitCode = 1
   }
 }
 
