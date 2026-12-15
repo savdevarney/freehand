@@ -54,3 +54,13 @@ test('the settings freehand init writes pass: a folder is a path, an ID, or both
   assert.match(checkSettings({ ...good, proofs: {} }).join('\n'), /"proofs" needs a "folder" \(its path from the top of the drive\), a "folderId", or both/)
   assert.match(checkSettings({ ...good, proofs: { folder: 'x', folderId: 'short' } }).join('\n'), /"proofs.folderId" doesn't look like a Drive folder id/)
 })
+
+test("a reMarkable's settings: how it is sent to is optional, and is the cloud or the cable", () => {
+  const rm = { freehand: 1, tablet: 'remarkable', documents: { folder: 'Freehand' }, proofs: { folder: 'Freehand/proofs' }, copies: { folder: 'Freehand/study' }, sent: { folder: 'freehand/sent' } }
+  assert.deepEqual(checkSettings(rm), [])
+  assert.deepEqual(checkSettings({ ...rm, remarkable: { send: 'cloud' } }), [])
+  assert.deepEqual(checkSettings({ ...rm, remarkable: { send: 'usb' } }), [])
+  assert.deepEqual(checkSettings({ ...rm, remarkable: {} }), [])
+  assert.match(checkSettings({ ...rm, remarkable: { send: 'wifi' } })[0], /"remarkable" must be \{ "send": "cloud" \} or \{ "send": "usb" \}/)
+  assert.equal(checkSettings({ ...rm, remarkable: 'usb' }).length, 1)
+})

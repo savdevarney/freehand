@@ -50,6 +50,12 @@ export function checkSettings(raw: unknown): string[] {
   REQUIRED.forEach((k) => folder(k, true))
   OPTIONAL.forEach((k) => folder(k, false))
 
+  if (s.remarkable !== undefined) {
+    const r = s.remarkable as Record<string, unknown> | null
+    if (typeof r !== 'object' || r === null || Array.isArray(r) || (r.send !== undefined && r.send !== 'cloud' && r.send !== 'usb')) {
+      problems.push('"remarkable" must be { "send": "cloud" } or { "send": "usb" }: how a reMarkable is sent to')
+    }
+  }
   if (s.pages !== undefined) {
     const p = s.pages as Record<string, unknown> | null
     if (typeof p !== 'object' || p === null || typeof p.state !== 'string' || typeof p.notes !== 'string') {
