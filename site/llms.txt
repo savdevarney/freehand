@@ -36,6 +36,7 @@ If you are an AI agent helping someone use Freehand, follow its skills. They are
 - [Put an image in a Supernote notebook](https://freehand.sh/docs/how-to/put-an-image-in-a-notebook/): Make a notebook with your images on its pages, to write on and around with the pen.
 - [Set up Ask Agent](https://freehand.sh/docs/how-to/set-up-ask-agent/): Install the Ask Agent plugin on a Supernote, give it a Claude API key, and ask Claude a question from the page.
 - [Run the watcher as a launch agent](https://freehand.sh/docs/how-to/run-the-watcher-in-the-background/): Keep freehand watch checking your synced folders every minute on a Mac, without a terminal open.
+- [Use a reMarkable](https://freehand.sh/docs/how-to/use-a-remarkable/): Send PDFs to a reMarkable, and read its notebooks and marks back, with the desktop app and either reMarkable's cloud or a USB cable.
 - [Step up to the cloud](https://freehand.sh/docs/how-to/step-up-to-the-cloud/): What the freehand script and GitHub Actions add to a local setup, and how to move over one piece at a time.
 - [Have your AI set Freehand up](https://freehand.sh/docs/how-to/have-your-ai-set-it-up/): Not a terminal person? Paste one sentence to an AI assistant that can run commands on your computer, and do only the parts that need you.
 - [Turn a reading copy's marks into notes](https://freehand.sh/docs/how-to/turn-a-copys-marks-into-notes/): Bring back what you underlined and wrote on a reading copy, all of it or only what's new, and what happens to your marks when the copy is sent again.

@@ -29,6 +29,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 |  | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 |  | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
 | **A device's own files** | [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
+|  | [`remarkable`](#remarkable) | your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). Untested on a tablet |
 | **For CI** | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 
 ## send
@@ -122,6 +123,8 @@ says when it was clipped) only shows the pictures saved beside it, or carried in
 the top of the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account>/My Drive): a proof
 in the proofs folder, a copy in the copies folder or in --folder under the documents folder, and
 the record and snapshot in sent/. The rules are the freehand script's own (cli/place.ts).
+For a reMarkable, --place names the folder Freehand keeps its records in, and the PDF goes to the
+tablet through reMarkable's cloud or a USB cable, as settings.json says (freehand remarkable status).
 ```
 
 ## clip
@@ -187,6 +190,9 @@ a computer they are left for the person to commit.
   freehand paper --place <drive> [--settings <file>]
        on a computer, no CI: render and save straight into the device's folders on disk, where
        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
+       For a reMarkable, which is sent to directly, <drive> is the folder Freehand keeps its records in,
+       and the PDFs go to the tablet through reMarkable's cloud or a USB cable (settings.json's
+       "remarkable": { "send": "cloud" | "usb" }; see `freehand remarkable status`)
 
   --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
                        which sends it already. The watcher passes this; a person who types
@@ -263,6 +269,11 @@ still open. Nothing is drawn or written without --out.
              with --state (and no --since) only the new and changed ones. Those pages are then
              remembered in --state as seen.
 
+A reMarkable keeps its ink inside each document, not beside the PDF, so it is read with `scan`
+only, from the desktop app's folder (`marks:` in the config names it, which `freehand init
+--device remarkable` writes, or name it here). The PDFs are found by the names the tablet shows,
+each marked page is drawn over the PDF the document carries, and the folder is read, never written.
+
 A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
 changed no later than that. Without --state, every page has the file's time. The device keeps
 no time for each page.
@@ -321,6 +332,9 @@ A page whose ink, keywords or titles change after it was read becomes `changed`,
 again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
 `skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
 scan of an old notebook.
+
+On a reMarkable, `notebooks:` names the desktop app's folder. Its notebooks are found there by the
+names the tablet shows, with their folders. The folder is read and never written.
 
 A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
 skills/apply/read-marks.ts for those.
@@ -389,14 +403,17 @@ freehand init: the start-local setup, in three questions. It writes ~/.freehand/
 `freehand watch`, checks it, gets the browser Freehand prints with, and sends a test page to the
 device.
 
-  freehand init [--drive <path>] [--device supernote] [--repo <path>]... [--config <file>]
-                [--force] [--no-test-page]
+  freehand init [--drive <path>] [--device supernote|remarkable] [--desktop <folder>] [--repo <path>]...
+                [--config <file>] [--force] [--no-test-page]
   freehand init --chromium
 
   --drive     where the synced drive is on disk. Default: Google Drive for desktop's, found in
               ~/Library/CloudStorage. With several, the one the device syncs to; asked if that
-              doesn't settle it
-  --device    which e-ink device: its folders inside the drive (only supernote, for now)
+              doesn't settle it. For a reMarkable, which is sent to directly, it is only where
+              Freehand keeps its records (default ~/.freehand/remarkable)
+  --device    which e-ink device: its folders inside the drive (supernote, the default, or remarkable)
+  --desktop   a reMarkable's desktop app's folder, where its notebooks and marks are read from
+              (never written). Default: where the app keeps it on this computer
   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
   --force     write over an existing config
   --chromium  only get Chromium, the browser Freehand prints PDFs with (about 100 MB, once, kept
@@ -404,6 +421,11 @@ device.
 
 Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
 GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
+
+For a reMarkable, init finds the desktop app's folder, writes the same two files (the config, and a
+settings.json that names the tablet), and says what to do next: pair with your reMarkable account
+(freehand remarkable pair) or plug the tablet in. It sends no test page: nothing is paired yet.
+Untested on a tablet: `freehand remarkable status` shows what Freehand can reach.
 ```
 
 ## skills
@@ -527,6 +549,37 @@ the file here is the latest, and after, before writing in that notebook again.
 
 It prints the notebook, the page each image is on, how many pages it has now, and the copy kept.
 `note` is there when the pages went somewhere other than asked, and says why.
+```
+
+## remarkable
+
+`freehand remarkable` — your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). Untested on a tablet.
+
+- **Runs:** [`cli/remarkable.ts`](https://github.com/savdevarney/freehand/blob/main/cli/remarkable.ts)
+
+Its own notes, as `freehand remarkable --help` prints them:
+
+```text
+Your reMarkable: pair this computer with your reMarkable account, and see what Freehand can reach.
+Written from the open clients' code, and not yet tried on a tablet.
+
+  freehand remarkable pair [--code <one-time code>]
+  freehand remarkable status
+
+`pair` lets Freehand send PDFs to your tablet through reMarkable's cloud. Get a one-time code at
+https://my.remarkable.com/device/desktop/connect (sign in; it shows a code that works once, for
+a few minutes), then give it here: at the prompt, or with --code. Freehand trades it for a token
+and keeps the token in ~/.freehand/remarkable.json, readable by you alone. The token is a
+password for your whole reMarkable account: it is never printed, and nothing else is sent
+anywhere with it. Pairing again replaces it. The cloud is a private service that reMarkable
+hasn't published, and it may need a Connect plan; the cable is the other way to send.
+
+`status` changes nothing and says three things: whether this computer is paired, whether the
+reMarkable desktop app's folder is here (where your notebooks and marks are read from, and never
+written to), and whether the tablet answers over the USB cable (Settings > Storage > USB web
+interface switched on). It also says which of the cloud and the cable `freehand send` will use:
+what settings.json says in "remarkable": { "send": "cloud" | "usb" }, else the cloud once paired,
+else the cable.
 ```
 
 ## fetch

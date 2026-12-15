@@ -2,8 +2,12 @@
 
 Written from the open clients' code; not yet tested on a reMarkable.
 
-Two ways to put a PDF on a reMarkable, and to fetch a document back. Nothing here is wired into
-a command yet; these are the pieces, with tests against fake servers.
+Two ways to put a PDF on a reMarkable, and to fetch a document back, with tests against fake servers.
+Sending is wired in: `freehand send` and `freehand paper --place` use the cloud or the cable when
+`settings.json` names a reMarkable (`cli/place.ts`: `sendRoute`, `openTablet`; `"remarkable": { "send":
+"cloud" | "usb" }`, else the cloud once paired, else the cable), and `freehand remarkable pair` and
+`status` (`cli/remarkable.ts`) pair and look. Fetching a document back isn't used by a command yet:
+ink is read from the desktop app's folder.
 
 | | USB web page (`usb.ts`) | The cloud (`cloud.ts`, `token.ts`) |
 |---|---|---|

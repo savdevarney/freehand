@@ -18,6 +18,9 @@
  *   node skills/send/send-to-paper.ts --place <drive> [--settings <file>]
  *        on a computer, no CI: render and save straight into the device's folders on disk, where
  *        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
+ *        For a reMarkable, which is sent to directly, <drive> is the folder Freehand keeps its records in,
+ *        and the PDFs go to the tablet through reMarkable's cloud or a USB cable (settings.json's
+ *        "remarkable": { "send": "cloud" | "usb" }; see `freehand remarkable status`)
  *
  *   --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
  *                        which sends it already. The watcher passes this; a person who types
