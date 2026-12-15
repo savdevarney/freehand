@@ -11,6 +11,10 @@ Setting Freehand up is a few commands in a terminal. If you'd rather not type th
 - **A Mac.** Freehand is used every day on a Mac, and nobody has reported trying it on Windows or Linux.
 - **An AI assistant that can run commands on your computer.** This is the one that matters. Freehand is built and used with **Claude Code**: the Code tab of the Claude desktop app, or `claude` in a terminal. Other assistants that can run commands should work the same way, and nobody has reported one yet.
 
+:::note[On a reMarkable]
+The reMarkable is an early preview. Tell your AI to run `freehand init --device remarkable`, and to follow the [reMarkable guide](/docs/devices/remarkable/) for pairing or the cable.
+:::
+
 A chat assistant that only talks to you, in a browser tab or on your phone, can't do this, even with Google Drive connected. Bringing your marks back means reading files on your computer, and it has no way to.
 
 ## Paste this

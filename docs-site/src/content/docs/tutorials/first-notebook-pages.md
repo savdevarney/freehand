@@ -9,6 +9,10 @@ In this tutorial you will write a page in a Supernote notebook, and then scan it
 
 It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config.
 
+:::note[On a reMarkable]
+Notebooks are read from reMarkable's desktop app instead of a drive folder. The scan is the same command, and Freehand never writes to the app's folder. See the [reMarkable guide](/docs/devices/remarkable/).
+:::
+
 ## 1. Write a page
 
 On your Supernote, open or start a notebook and write a few lines on a page. Anything will do: a thought, a to-do, a question for your AI. Sync the device and wait for Google Drive for desktop to catch up.
@@ -76,4 +80,4 @@ The state folder stays. It has nothing private in it.
 
 ## What you've done
 
-You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/how-to/read-supernote-notebooks/).
+You've seen how Freehand follows a notebook page by page, and how it keeps your handwriting out of its records. Scanning by hand every time would be tedious, though. The next step is to let a watcher do it whenever you sync: [run the watcher in the background](/docs/how-to/run-the-watcher-in-the-background/). To have your AI read and file the pages, see [read Supernote notebooks](/docs/devices/supernote/read-supernote-notebooks/).

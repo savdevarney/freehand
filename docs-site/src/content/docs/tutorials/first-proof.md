@@ -13,11 +13,15 @@ When you're done, you will have seen the whole loop once: words go out to paper,
 
 You need:
 
-- **A Supernote** that syncs to Google Drive. Right now Freehand reads pages and marks only from a Supernote.
+- **A Supernote** that syncs to Google Drive. A reMarkable is an early preview: see the note below.
 - **A Mac, with [Google Drive for desktop](https://www.google.com/drive/download/)** installed and signed in, so the device's folders appear on this computer. Freehand is used every day on a Mac. On Linux or Windows nobody has reported trying it: there, tell `freehand init` where the drive is with `--drive <path>`.
 - **Node 22.18 or later.** Open the Terminal app and run `node --version`. If it says `command not found`, or a number below 22.18, install the LTS version from [nodejs.org](https://nodejs.org).
 
 Sync your Supernote once before you begin, so its `Supernote` folder is in Drive.
+
+:::note[On a reMarkable]
+The reMarkable is an early preview, and its first steps differ: run `freehand init --device remarkable`, and send PDFs through reMarkable's cloud or a USB cable. Start with the [reMarkable guide](/docs/devices/remarkable/).
+:::
 
 :::tip[Not at home in a terminal?]
 An AI assistant that can run commands on your computer can do the typing, and you do the parts that need you: [have your AI set Freehand up](/docs/how-to/have-your-ai-set-it-up/).

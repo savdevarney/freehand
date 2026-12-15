@@ -5,6 +5,10 @@ description: A PDF that isn't on the device, marks that don't show up, notebook 
 
 Freehand moves files between three places: your computer, your synced drive and your device. When something doesn't arrive, it has stopped at one of them. Find your case below and check from the top.
 
+:::note[On a reMarkable]
+The checks below are for a Supernote and a synced drive. On a reMarkable, run `freehand remarkable status` first: it says what Freehand can reach. Then see the [reMarkable guide](/docs/devices/remarkable/).
+:::
+
 ## A PDF you sent isn't on the device
 
 1. **Did `freehand send` say it placed it?** A send that worked ends with a line like `placed proofs/My notes - proof 1.pdf`. If it stopped with a message, see [the next section](#freehand-send-stops-with-a-message).
