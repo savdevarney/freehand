@@ -9,7 +9,7 @@ import { addPages } from './add.ts'
 import { add, note } from './cli.ts'
 import { encodeRle as sampleRle, sampleFile } from './fixtures/sample.ts'
 import { parse } from './format.ts'
-import { supernote } from './notebook.ts'
+import { readNotebook } from './notebook.ts'
 import { storedGrey } from './write.ts'
 
 const fixture = (name: string): Uint8Array => readFileSync(join(import.meta.dirname, 'fixtures', name))
@@ -33,7 +33,7 @@ function three(extra: Parameters<typeof sampleFile>[0] extends infer S ? Partial
 
 test('a page added at the end leaves every byte the device wrote where it was', () => {
   const real = fixture('line-n5-20260016-ruler-tool.note')
-  const before = supernote.notebook(real).pages.map((p) => pixels(p.picture()))
+  const before = readNotebook(real).pages.map((p) => pixels(p.picture()))
   const picture = boxed(1920, 2560, [300, 400, 900, 1200], 100)
   const { file, pages, note } = addPages(real, [{ picture }], fixed)
   assert.deepEqual([pages, note], [[4], undefined])
@@ -41,8 +41,8 @@ test('a page added at the end leaves every byte the device wrote where it was', 
   assert.ok(Buffer.from(file.subarray(0, keep)).equals(Buffer.from(real.subarray(0, keep))), 'everything before the old list of pages is the same bytes')
   assert.equal(Buffer.from(file.subarray(-8, -4)).toString('latin1'), 'tail')
 
-  const now = supernote.notebook(file)
-  assert.equal(now.id, supernote.notebook(real).id, 'the same notebook')
+  const now = readNotebook(file)
+  assert.equal(now.id, readNotebook(real).id, 'the same notebook')
   assert.deepEqual(now.pages.slice(0, 3).map((p) => pixels(p.picture())), before)
   const added = now.pages[3]
   assert.equal(added.picture().data[800 * 1920 + 600], storedGrey(100))
@@ -74,11 +74,11 @@ test('pages added after a page: the ones behind move up, and their headings, key
     titles: [{ page: 2, rect: '100,200,300,60' }, { page: 3, rect: '100,300,300,60', level: 2 }],
     links: [{ page: 2, type: 0, pageId: 'Pold300' }, { page: 3, type: 4, target: 'https://example.com' }],
   })
-  const before = supernote.notebook(notebook)
+  const before = readNotebook(notebook)
   const picture = boxed(1404, 1872, [500, 500, 600, 600])
   const { file, pages, note } = addPages(notebook, [{ picture, where: 'ink' }, {}], { ...fixed, after: 1 })
   assert.deepEqual([pages, note], [[2, 3], undefined])
-  const now = supernote.notebook(file)
+  const now = readNotebook(file)
   assert.deepEqual(now.pages.map((p) => p.id), ['Pold100', 'P20261205093015042001abcdefABCDEF', 'P20261205093015042002abcdefABCDEF', 'Pold200', 'Pold300'])
   for (const [from, to] of [[0, 0], [1, 3], [2, 4]]) {
     const [a, b] = [before.pages[from], now.pages[to]]
@@ -96,10 +96,10 @@ test('pages added after a page: the ones behind move up, and their headings, key
   const keep = footerAt(notebook)
   assert.ok(Buffer.from(file.subarray(0, keep)).equals(Buffer.from(notebook.subarray(0, keep))))
 
-  const first = supernote.notebook(addPages(notebook, [{}], { ...fixed, after: 0 }).file)
+  const first = readNotebook(addPages(notebook, [{}], { ...fixed, after: 0 }).file)
   assert.deepEqual(first.pages.map((p) => p.id?.slice(0, 4)), ['P202', 'Pold', 'Pold', 'Pold'], '--after 0 puts it first')
   const again = addPages(file, [{}], { ...fixed, after: 5 })
-  assert.equal(supernote.notebook(again.file).pages.length, 6, 'a notebook that was added to can be added to again')
+  assert.equal(readNotebook(again.file).pages.length, 6, 'a notebook that was added to can be added to again')
 })
 
 test('a notebook that lists something unknown gets its pages at the end, and says why', () => {
@@ -123,7 +123,7 @@ test('a blank page uses the white template the notebook already has', () => {
   const { file } = addPages(real, [{}], fixed)
   assert.deepEqual(Object.keys(parse(file).footer).filter((k) => k.startsWith('STYLE_')), ['STYLE_style_white'])
   assert.equal(parse(file).footer.STYLE_style_white, parse(real).footer.STYLE_style_white)
-  assert.ok(supernote.notebook(file).pages[2].picture().data.every((v) => v === 255))
+  assert.ok(readNotebook(file).pages[2].picture().data.every((v) => v === 255))
 })
 
 test('what can\'t be added to says so, and nothing is made', () => {
@@ -154,7 +154,7 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   const tried = await add([image, '--to', notebook, '--after', '1', '--out', copy], NOW)
   assert.deepEqual(tried, { notebook: copy, added: [{ image, page: 2, as: 'layer', place: 'top' }], pages: 3 })
   assert.ok(readFileSync(notebook).equals(Buffer.from(real)))
-  assert.equal(supernote.notebook(readFileSync(copy)).pages[1].picture().data[200 * 1404 + 702], 0)
+  assert.equal(readNotebook(readFileSync(copy)).pages[1].picture().data[200 * 1404 + 702], 0)
 
   // --place is --at's old name, and still works.
   const report = await add([image, image, '--to', notebook, '--backups', backups, '--as', 'ink', '--place', 'middle'], NOW)
@@ -162,7 +162,7 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   assert.deepEqual(report, { notebook, added: [{ image, page: 3, as: 'ink', place: 'middle' }, { image, page: 4, as: 'ink', place: 'middle' }], pages: 4, backup })
   assert.ok(readFileSync(backup).equals(Buffer.from(real)), 'the copy is the notebook as it was')
   assert.deepEqual(readdirSync(backups), ['My notes 20261205-093015.note'])
-  const pages = supernote.notebook(readFileSync(notebook)).pages
+  const pages = readNotebook(readFileSync(notebook)).pages
   assert.deepEqual([pages.length, pages[2].ink().data[936 * 1404 + 702], pages[3].ink().data[936 * 1404 + 702]], [4, 0, 0])
 
   await assert.rejects(add(['--to', notebook]), /give at least one image/)
@@ -173,15 +173,15 @@ test('freehand supernote add: the notebook is changed where it is, after a copy 
   await assert.rejects(add([image, '--to', join(folder, 'missing.note')]), /ENOENT/)
   writeFileSync(join(folder, 'words.txt'), 'not an image')
   await assert.rejects(add([join(folder, 'words.txt'), '--to', notebook, '--backups', backups]), /words\.txt: /)
-  assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 4, 'a mistake changes nothing')
+  assert.equal(readNotebook(readFileSync(notebook)).pages.length, 4, 'a mistake changes nothing')
   assert.deepEqual(readdirSync(backups), ['My notes 20261205-093015.note'], 'and keeps no copy')
 
   // A second add in the same second keeps both copies: the first is never written over.
   const again = await add([image, '--to', notebook, '--backups', backups], NOW)
   assert.equal(again.backup, join(backups, 'My notes 20261205-093015 (2).note'))
   assert.ok(readFileSync(backup).equals(Buffer.from(real)), 'the first copy is still the notebook as it was')
-  assert.equal(supernote.notebook(readFileSync(again.backup as string)).pages.length, 4)
-  assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 5)
+  assert.equal(readNotebook(readFileSync(again.backup as string)).pages.length, 4)
+  assert.equal(readNotebook(readFileSync(notebook)).pages.length, 5)
 })
 
 test('freehand supernote add and note: --out never replaces a file that is already there', async () => {
@@ -194,5 +194,5 @@ test('freehand supernote add and note: --out never replaces a file that is alrea
   await assert.rejects(note([image, '--out', taken]), /taken\.note is already there/)
   assert.equal(readFileSync(taken, 'utf8'), 'mine')
   await assert.rejects(add([image, '--to', notebook, '--out', join(folder, '.', 'My notes.note')]), /--out is the notebook itself/)
-  assert.equal(supernote.notebook(readFileSync(notebook)).pages.length, 2)
+  assert.equal(readNotebook(readFileSync(notebook)).pages.length, 2)
 })

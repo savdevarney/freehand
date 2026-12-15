@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import { entryOnDisk, lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
-import type { PaperEntry } from '../src/place.ts'
+import { diskStore, entryOnDisk, lastFingerprint, localFolders, placeBatches, stamp } from './place.ts'
+import { placeEntry, type PaperEntry } from '../src/place.ts'
 
 /** A synced drive on disk, with a settings.json naming its folders by path, as the script's does. */
 function drive(): string {
@@ -267,4 +267,27 @@ test('a record filed before records kept a fingerprint says nothing, so the copy
   assert.ok(!r[0]?.placed.unchanged)
   assert.equal(readFileSync(join(f.copies, 'A.pdf'), 'utf8'), '%PDF new')
   assert.equal(lastFingerprint(f.sent, 'A (copy 3, 2026-12-07)'), 'aaaa', 'and from now on it can tell')
+})
+
+test('a copy is kept with whatever files its device keeps the marks in, with no special case for a Supernote', () => {
+  const top = drive()
+  const study = join(top, 'Supernote/Document/study')
+  const roots = { documents: study, copies: study, proofs: study, get kept(): string { mkdirSync(join(top, 'kept'), { recursive: true }); return join(top, 'kept') } }
+  // A made-up device: a PDF's marks are two files, one beside it and one in a folder named for it.
+  const marksFor = (pdf: string): string[] => [`${pdf}.ink`, `${pdf}.ink.json`]
+  writeFileSync(join(study, 'Reading.pdf'), '%PDF old')
+  writeFileSync(join(study, 'Reading.pdf.ink'), 'strokes')
+  writeFileSync(join(study, 'Reading.pdf.ink.json'), '{}')
+  writeFileSync(join(study, 'Reading.pdf.mark'), 'a Supernote file, which this device knows nothing of')
+  const e = entry('001.pdf', 'copy', 'copies', [], 'Reading.pdf')
+  const placed = placeEntry(diskStore, e, Buffer.from('%PDF new'), roots, '2026-12-14T100000', () => null, () => true, marksFor)
+  assert.equal(placed.kept, 'kept/Reading/2026-12-14T100000')
+  assert.deepEqual(readdirSync(join(top, 'kept/Reading/2026-12-14T100000')).sort(), ['Reading.pdf', 'Reading.pdf.ink', 'Reading.pdf.ink.json'])
+  assert.equal(readFileSync(join(study, 'Reading.pdf'), 'utf8'), '%PDF new')
+  assert.equal(readFileSync(join(study, 'Reading.pdf.ink'), 'utf8'), 'strokes', 'its marks stay beside the new pages')
+
+  // A copy none of whose marks files are there is not kept at all.
+  writeFileSync(join(study, 'Plain.pdf'), '%PDF old')
+  const plain = placeEntry(diskStore, entry('002.pdf', 'copy', 'copies', [], 'Plain.pdf'), Buffer.from('%PDF new'), roots, '2026-12-14T100001', () => null, () => true, marksFor)
+  assert.equal(plain.kept, false)
 })

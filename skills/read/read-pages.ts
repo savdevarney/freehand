@@ -44,20 +44,21 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readArgs, UsageError } from '../../src/args.ts'
 import { notesOf, runCommand } from '../../src/command.ts'
-import { readerFor } from '../../src/devices/index.ts'
+import type { Device } from '../../src/devices/device.ts'
+import { deviceNamed } from '../../src/devices/index.ts'
 import { Problem, Store, scan, setStatus, status } from '../../src/ink/pages.ts'
 import { wantsJson } from '../../src/output.ts'
 import { wantedFile } from '../../src/watch.ts'
 import { DEFAULT_CONFIG, readConfig } from '../../cli/config.ts'
-import { expand } from '../../cli/place.ts'
+import { expand, tabletIn } from '../../cli/place.ts'
 
 /** Every notebook in a folder and its subfolders, in order; a file named is itself. */
-export function notebooksIn(at: string, exclude: readonly string[] = []): string[] {
+export function notebooksIn(at: string, exclude: readonly string[] = [], device: Device = deviceNamed()): string[] {
   if (!existsSync(at)) throw new Problem(`nothing at ${at}`)
   if (!statSync(at).isDirectory()) return [at]
   return readdirSync(at, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name)).flatMap((e) => {
-    if (e.isDirectory()) return notebooksIn(join(at, e.name), exclude)
-    return e.name.toLowerCase().endsWith('.note') && wantedFile(e.name, exclude) ? [join(at, e.name)] : []
+    if (e.isDirectory()) return notebooksIn(join(at, e.name), exclude, device)
+    return device.marksOf(e.name) === null && wantedFile(e.name, exclude, device) ? [join(at, e.name)] : []
   })
 }
 
@@ -77,10 +78,11 @@ export function main(argv: string[], log: (line: string) => void = console.log, 
   if (command === 'scan') {
     const from = rest.length ? rest : config()?.notebooks ?? []
     if (!from.length) throw new Problem(`name a notebook or a folder to scan, or run \`freehand init\` to write ${DEFAULT_CONFIG} with your notebooks: in it`)
-    const files = from.flatMap((f) => notebooksIn(f, config()?.exclude))
+    const device = deviceNamed(tabletIn(config()?.settings))
+    const files = from.flatMap((f) => notebooksIn(f, config()?.exclude, device))
     if (!files.length) throw new Problem(`no notebooks in ${from.join(', ')}`)
     const folder = out ?? mkdtempSync(join(tmpdir(), 'freehand-pages-'))
-    const notebooks = scan(store, readerFor(files[0]), files, folder, since, say, template) // it says a line for each notebook
+    const notebooks = scan(store, device, files, folder, since, say, template) // it says a line for each notebook
     if (json) log(JSON.stringify({ out: folder, notebooks }, null, 2))
     else if (notebooks.some((n) => n.waiting.length)) say(`The pages waiting are drawn in ${folder}. They're handwriting: delete the folder once they're read.`)
   } else if (command === 'status') {

@@ -60,14 +60,16 @@
  * an answer. A closed round is no longer `ready` in a scan. It never changes or removes the proof.
  */
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readerFor } from '../../src/devices/index.ts'
+import type { Device } from '../../src/devices/device.ts'
+import { fileDocument, folderDocument, marksFiles } from '../../src/devices/document.ts'
+import { deviceNamed } from '../../src/devices/index.ts'
 import { isBlank } from '../../src/ink/raster.ts'
 import { drawMarked, type Page } from './draw-marks.ts'
 import { closeMain, main as scanMain } from './scan-marks.ts'
 
-interface Options { pdf: string; mark?: string; donePage?: number; out: string }
+interface Options { pdf: string; mark?: string; donePage?: number; out: string; device?: Device }
 export interface Result { pdf: string; pages: Page[]; done_page?: number; done_page_marked?: boolean }
 
 /** This file's own opening comment, as its usage. */
@@ -99,10 +101,13 @@ export function options(argv: string[]): Options | string {
 }
 
 export async function readMarks(o: Options): Promise<Result> {
-  const mark = o.mark ?? `${o.pdf}.mark`
-  if (!existsSync(mark)) throw new Error(`no marks: ${mark} not found (nothing marked yet, or not synced)`)
+  const device = o.device ?? deviceNamed()
+  // The marks are the file named, or the files the device keeps them in beside the PDF.
+  const files = o.mark ? [o.mark] : marksFiles(device, o.pdf)
+  const missing = files.find((file) => !existsSync(file))
+  if (missing) throw new Error(`no marks: ${missing} not found (nothing marked yet, or not synced)`)
   let marked
-  try { marked = readerFor(mark).marks(readFileSync(mark)) } catch (e) { throw new Error(`${basename(mark)}: ${(e as Error).message}`) }
+  try { marked = device.reader.marks(o.mark ? fileDocument(o.mark) : folderDocument(dirname(files[0]), files.map((file) => basename(file)))) } catch (e) { throw new Error(`${basename(files[0])}: ${(e as Error).message}`) }
   mkdirSync(o.out, { recursive: true })
   const pages = await drawMarked(o.pdf, marked.map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)), o.out)
   const result: Result = { pdf: basename(o.pdf), pages }

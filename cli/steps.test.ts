@@ -83,7 +83,7 @@ test('aborting a check in-process: the command ends, the scratch folder goes, an
   const store = new JsonStateStore(join(work, 'state.json'))
   store.save(before)
   const step = new MarksStep(`printf '%s' "$FREEHAND_MARKS" > '${scratchFile}'; echo $$ > '${pidFile}'; sleep 60`, () => {})
-  const w = new Watcher(new FolderSource([work], [], '.mark'), step, store, 0, undefined, () => {})
+  const w = new Watcher(new FolderSource([work], [], 'marks'), step, store, 0, undefined, () => {})
   const stop = new AbortController()
   const checking = w.check(Date.now() + 60_000, stop.signal)
   for (let i = 0; i < 200 && !(existsSync(pidFile) && readFileSync(pidFile, 'utf8').trim()); i++) await new Promise((r) => setTimeout(r, 25))

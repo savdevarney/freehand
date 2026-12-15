@@ -9,8 +9,9 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import type { MarkedPage } from '../../src/devices/device.ts'
-import { readerFor } from '../../src/devices/index.ts'
+import type { Device, MarkedPage } from '../../src/devices/device.ts'
+import { folderDocument, marksFiles } from '../../src/devices/document.ts'
+import { deviceNamed } from '../../src/devices/index.ts'
 import type { Mode, SentRecord, SourceRef } from '../../src/core.ts'
 import type { Marked } from '../../src/ink/marks.ts'
 import { slugify, stateJson } from '../../src/ink/pages.ts'
@@ -79,6 +80,8 @@ export interface ScanOptions {
   exclude?: readonly string[]
   /** Only the PDFs Freehand sent: the ones with a record in `sent`. */
   sentOnly?: boolean
+  /** The device the marks are from: a Supernote unless settings.json's `tablet` says otherwise. */
+  device?: Device
 }
 
 /** Something the person asked for that can't be done, said in a line. */
@@ -91,19 +94,29 @@ export function fingerprint(ink: Gray): string {
   return createHash('sha256').update(`${ink.width}x${ink.height}:`).update(ink.data).digest('hex').slice(0, 16)
 }
 
+/** The PDF a path is, or the PDF a marks file is of. */
+function pdfOf(device: Device, path: string): string {
+  const pdf = device.marksOf(basename(path))
+  return pdf === null ? path : path.slice(0, path.length - basename(path).length) + pdf
+}
+
+/** Whether a name is a PDF's marks file. */
+const isPdfMarks = (device: Device, name: string): boolean => /\.pdf$/i.test(device.marksOf(name) ?? '')
+
 /** Every marks file under `at` (a folder, a PDF or a marks file) that has its PDF beside it. */
-export function markFiles(at: string, exclude: readonly string[] = []): string[] {
+export function markFiles(at: string, exclude: readonly string[] = [], device: Device = deviceNamed()): string[] {
   if (!existsSync(at)) throw new ScanProblem(`nothing at ${at}`)
   if (!statSync(at).isDirectory()) {
-    const mark = /\.mark$/i.test(at) ? at : `${at}.mark`
-    return existsSync(mark) && existsSync(mark.replace(/\.mark$/i, '')) ? [mark] : []
+    const pdf = pdfOf(device, at)
+    const mark = marksFiles(device, pdf).find((file) => existsSync(file))
+    return mark && existsSync(pdf) ? [mark] : []
   }
   const found: string[] = []
   for (const entry of readdirSync(at, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     if (entry.name.startsWith('.')) continue
     const path = join(at, entry.name)
-    if (entry.isDirectory()) found.push(...markFiles(path, exclude))
-    else if (/\.pdf\.mark$/i.test(entry.name) && wantedFile(entry.name, exclude) && existsSync(path.replace(/\.mark$/i, ''))) found.push(path)
+    if (entry.isDirectory()) found.push(...markFiles(path, exclude, device))
+    else if (isPdfMarks(device, entry.name) && wantedFile(entry.name, exclude, device) && existsSync(pdfOf(device, path))) found.push(path)
   }
   return found
 }
@@ -190,6 +203,7 @@ function appliedOn(sent: string, name: string): string | boolean {
  * `since`, only the new and changed ones), and remembers the drawn pages in the state folder.
  */
 export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
+  const device = o.device ?? deviceNamed()
   if (o.since !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(o.since)) throw new ScanProblem(`--since takes a day as YYYY-MM-DD, not "${o.since}"`)
   if (o.against && !o.state) throw new ScanProblem('--against compares with a state folder as it was: give --state too')
   const since = o.since ? new Date(`${o.since}T00:00:00`).getTime() : null
@@ -201,12 +215,13 @@ export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
   const result: ScannedPdf[] = []
 
   for (const root of o.folders.map((f) => resolve(f))) {
-    for (const mark of markFiles(root, o.exclude)) {
-      if (seen.has(mark)) continue
-      seen.add(mark)
-      const pdf = mark.replace(/\.mark$/i, '')
-      const key = keyOf(pdf, /\.mark$/i.test(root) ? pdf : root, o.drive)
-      const markedAt = iso(statSync(mark).mtimeMs)
+    for (const found of markFiles(root, o.exclude, device)) {
+      const pdf = pdfOf(device, found)
+      if (seen.has(pdf)) continue
+      seen.add(pdf)
+      const files = marksFiles(device, pdf).filter((file) => existsSync(file))
+      const key = keyOf(pdf, device.marksOf(basename(root)) !== null ? pdf : root, o.drive)
+      const markedAt = iso(Math.max(...files.map((file) => statSync(file).mtimeMs)))
       const entry: ScannedPdf = { pdf, marked_at: markedAt, pages: [] }
       const record = byPath.get(pdf) ?? byName.get(basename(pdf))
       if (o.sentOnly && !record) continue
@@ -216,7 +231,7 @@ export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
 
       let marked: { page: MarkedPage; ink: Gray }[]
       try {
-        marked = readerFor(mark).marks(readFileSync(mark)).map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)).sort((a, b) => a.page.page - b.page.page)
+        marked = device.reader.marks(folderDocument(dirname(files[0]), files.map((file) => basename(file)))).map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)).sort((a, b) => a.page.page - b.page.page)
       } catch (e) {
         result.push({ ...entry, problem: (e as Error).message })
         continue
@@ -376,6 +391,7 @@ export async function main(argv: readonly string[], log: (line: string) => void 
       out: found['--out'] ? expand(found['--out']) : undefined,
       exclude: config?.exclude,
       sentOnly: !named,
+      device: deviceNamed(folders?.tablet),
     })
     for (const line of summary(scanned)) say(line)
     if (json) log(JSON.stringify(scanned, null, 2))

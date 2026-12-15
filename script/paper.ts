@@ -25,6 +25,7 @@
  */
 
 import { newestRecordLike, parseRecordName } from '../src/core.ts'
+import { supernoteFacts } from '../src/devices/supernote/files.ts'
 import { placeEntry as place, type Batch, type PaperEntry, type Placed, type Store } from '../src/place.ts'
 
 interface Artifact { id: number; name: string; created_at: string; expired: boolean; workflow_run?: { repository_id?: number; head_repository_id?: number } }
@@ -228,7 +229,7 @@ export function placeEntry(e: PaperEntry, pdf: Blob, folders: PaperFolders): Pla
   const stamp = Utilities.formatDate(new Date(), folders.timeZone || Session.getScriptTimeZone(), "yyyy-MM-dd'T'HHmmss")
   const roots = { documents: folders.documents, copies: folders.copies, proofs: folders.proofs, get kept(): string { return kept.id } }
   const placed = place(store, e, pdf, roots, stamp, () => (e.record_name ? lastFingerprint(folders.sent, e.record_name) : null),
-    (id) => (e.record_name ? placedByUs(folders.sent, e.record_name, id) : false))
+    (id) => (e.record_name ? placedByUs(folders.sent, e.record_name, id) : false), supernoteFacts.marksFor) // the script places for a Supernote
   return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed
 }
 

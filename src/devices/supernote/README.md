@@ -7,6 +7,7 @@ one day.
 | File | What it does |
 |---|---|
 | `format.ts` | Reads a `.note` or `.mark` file's layout: its header, pages, layers, keywords, headings and links. |
+| `files.ts` | What a Supernote is apart from how its files are read: its screen, its folders, which synced files are ink, and where a PDF's marks are (`<pdf>.mark`). |
 | `notebook.ts` | Draws pages and reads what the device records beside the ink. This is the `Reader` the rest of Freehand uses (`../device.ts`), and `inspect`. |
 | `write.ts` | Writes a new `.note`. Experimental. |
 | `add.ts` | Adds pages to a `.note` the device wrote, at the end or after a page. Experimental. |
@@ -27,14 +28,15 @@ The notes at the top of `cli.ts` are its usage, and say what each part does.
 
 ## Where it leans on the rest of Freehand
 
-Three places, and a test keeps it to those (`write.test.ts`, the last one):
+Four places, and a test keeps it to those (`write.test.ts`, the last one):
 
 - `../device.ts`: the types of the `Reader` it implements;
+- `../facts.ts`: the type of what a device is, which `files.ts` fills in;
 - `../../ink/raster.ts`: a grey picture, and reading and writing PNG;
 - `../../ink/text.ts`: two small text helpers.
 
 Outside Node itself it needs one package, `@napi-rs/canvas`, and only to open images (`image.ts`).
-A separate package would bring those three files along, or their few lines, and nothing else.
+A separate package would bring those four files along, or their few lines, and nothing else.
 
 ## Writing notebooks: what is known and what isn't
 

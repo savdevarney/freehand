@@ -9,8 +9,8 @@
  *   record it: it's kept as it is, marks and all, and not made twice.
  * - A reading copy goes over its old file (so the device keeps its marks beside it, by name), or is
  *   created. Only a file Freehand's own record says it placed is ever replaced: a PDF of that name
- *   that is the person's own is left alone, and the copy goes beside it as `<title> (2).pdf`. Before a copy with marks is rewritten, the old PDF and its .mark are kept in
- *   kept/<name>/<time>/.
+ *   that is the person's own is left alone, and the copy goes beside it as `<title> (2).pdf`. Before a copy with marks is rewritten, the old PDF and its marks (the files `marksFor` names:
+ *   the device decides where they are) are kept in kept/<name>/<time>/.
  * - Sending the same thing twice changes nothing. An entry carries a fingerprint of what it was
  *   made from (the words, the pictures, the page and the renderer), and each record is filed with
  *   it. A copy whose newest record has the same fingerprint is left as it is, marks and all. A
@@ -78,8 +78,10 @@ export interface Placed { fileId: string; created?: true; kept?: string | false;
  * `last` gives the fingerprint the newest record of this entry's title and mode was filed with, or
  * null: it is asked only when the answer could matter, since a placer may have to search for it.
  * `ours` says whether Freehand's own records show it placed the file with this ID or path.
+ * `marksFor` is the device's: the names of the files that hold a PDF's marks, in the PDF's folder.
  */
-export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string, last: () => string | null, ours: (fileId: string) => boolean): Placed {
+export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf: P, roots: Roots, stamp: string, last: () => string | null, ours: (fileId: string) => boolean,
+  marksFor: (pdfName: string) => string[]): Placed {
   const same = (): boolean => !!e.fingerprint && last() === e.fingerprint
   if (!/\.pdf$/i.test(e.name) || e.name.includes('/')) throw new Error(`not a PDF name: ${e.name}`)
   if (e.under.some((p) => !p || p === '.' || p === '..' || p.includes('/'))) throw new Error(`not a folder path: ${e.under.join('/')}`)
@@ -105,14 +107,14 @@ export function placeEntry<F, Fi, P>(store: Store<F, Fi, P>, e: PaperEntry, pdf:
   const renamed = name === e.name ? {} : { renamed: name }
   if (!old) return { fileId: store.create(folder, name, pdf), created: true, ...renamed } // gone from the device: put it back, even unchanged
   if (same()) return { fileId: store.idOf(old), unchanged: true, ...renamed }
-  const kept = keepMarked(store, folder, old, name, roots, stamp)
+  const kept = keepMarked(store, folder, old, name, roots, stamp, marksFor)
   return { fileId: store.replace(old, pdf), kept, ...renamed }
 }
 
-/** Before a marked copy is rewritten: its PDF and .mark, copied to kept/<name>/<stamp>/. */
-function keepMarked<F, Fi, P>(store: Store<F, Fi, P>, folder: F, pdf: Fi, name: string, roots: Roots, stamp: string): string | false {
-  const mark = store.file(folder, `${name}.mark`)
-  if (!mark) return false
+/** Before a marked copy is rewritten: its PDF and the files the device keeps its marks in, copied to kept/<name>/<stamp>/. */
+function keepMarked<F, Fi, P>(store: Store<F, Fi, P>, folder: F, pdf: Fi, name: string, roots: Roots, stamp: string, marksFor: (pdfName: string) => string[]): string | false {
+  const marks = marksFor(name).flatMap((file) => { const found = store.file(folder, file); return found ? [{ file, found }] : [] })
+  if (!marks.length) return false
   const base = name.replace(/\.pdf$/i, '')
   const home = store.child(store.folder(roots.kept), base) // roots.kept only now: it may be made on first use
   // A kept copy is never written over: a second one in the same second goes in a folder of its own.
@@ -121,7 +123,7 @@ function keepMarked<F, Fi, P>(store: Store<F, Fi, P>, folder: F, pdf: Fi, name: 
     const dest = store.child(home, at)
     if (store.file(dest, name)) continue
     store.copy(pdf, dest, name)
-    store.copy(mark, dest, `${name}.mark`)
+    for (const { file, found } of marks) store.copy(found, dest, file)
     return `kept/${base}/${at}`
   }
   throw new Error(`too many copies of ${name} kept in the same second`)

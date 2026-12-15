@@ -27,17 +27,13 @@ import { createInterface } from 'node:readline/promises'
 import { parse } from 'yaml'
 import { readArgs } from '../src/args.ts'
 import { notesOf, runCommand } from '../src/command.ts'
+import { DEVICES } from '../src/devices/index.ts'
 import { chromiumReady, installChromium } from './chromium.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { expand, localFolders } from './place.ts'
 import { workflowFor } from '../skills/send/send-to-paper.ts'
 import { freehand } from './steps.ts'
 import { CommandFailed } from './watcher.ts'
-
-/** Where each device keeps its folders, from the top of the drive. */
-export const DEVICES: Record<string, { notebooks: string; documents: string }> = {
-  supernote: { notebooks: 'Supernote/Note', documents: 'Supernote/Document' },
-}
 
 /** Google Drive for desktop's drives on this computer: ~/Library/CloudStorage/GoogleDrive-<account>/My Drive. */
 export function findDrives(home = homedir()): string[] {
@@ -48,7 +44,7 @@ export function findDrives(home = homedir()): string[] {
 
 /** A settings.json of folder paths only: all `freehand paper --place` and `freehand watch` need. */
 export function folderSettings(device: string): string {
-  const d = DEVICES[device].documents
+  const d = DEVICES[device].folders.documents
   return JSON.stringify({
     freehand: 1, tablet: device, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     documents: { folder: d }, proofs: { folder: `${d}/proofs` }, copies: { folder: `${d}/study` }, sent: { folder: 'freehand/sent' },
@@ -62,7 +58,7 @@ export function configText(o: { drive: string; device: string; repos: string[] }
   return [
     '# freehand watch reads this (freehand init wrote it; cli/config.ts says what else can go in it).',
     `drive: ${short(o.drive)}`,
-    `notebooks: [${DEVICES[o.device].notebooks}]   # new pages are recorded, and drawn for on.pages.then`,
+    `notebooks: [${DEVICES[o.device].folders.notebooks}]   # new pages are recorded, and drawn for on.pages.then`,
     `repos: [${o.repos.map(short).join(', ')}]   # a new commit sends what its paper.yml has due`,
     '# run_renderers: []   # repos whose paper.yml may run a renderer of its own from the watcher',
     'on:',
@@ -116,8 +112,8 @@ async function main(): Promise<void> {
 
     // 1. Which device?
     const device = opt('--device') ?? await ask(`Which device? (${Object.keys(DEVICES).join(', ')})`, 'supernote')
-    const folderNames = Object.hasOwn(DEVICES, device) ? DEVICES[device] : undefined
-    if (!folderNames) throw new Error(`no folders known for ${device}: say where its folders are in cli/init.ts's DEVICES`)
+    const folderNames = Object.hasOwn(DEVICES, device) ? DEVICES[device].folders : undefined
+    if (!folderNames) throw new Error(`no folders known for ${device}: add it to DEVICES in src/devices/index.ts`)
     const synced = (d: string): boolean => Object.values(folderNames).every((f) => existsSync(join(d, f)))
 
     // 2. Where are its folders?

@@ -11,7 +11,8 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import type { Box, Reader } from '../devices/device.ts'
+import type { Box, Device } from '../devices/device.ts'
+import { fileDocument } from '../devices/document.ts'
 import { crop, encodePng, isBlank } from './raster.ts'
 
 export const STATUSES = ['unparsed', 'changed', 'parsed', 'processed', 'blank', 'removed', 'archived', 'skipped'] as const
@@ -136,7 +137,7 @@ function find(state: NotebookState, page: string): PageEntry {
  * Records every page of each notebook, and draws each page still waiting to be read, new or
  * changed, as `<out>/<notebook>/p<page>.png` with `p<page>.json` beside it.
  */
-export function scan(store: Store, reader: Reader, paths: string[], out: string, since?: string, log: (line: string) => void = console.error, template = true): Scanned[] {
+export function scan(store: Store, device: Pick<Device, 'reader' | 'marksOf'>, paths: string[], out: string, since?: string, log: (line: string) => void = console.error, template = true): Scanned[] {
   const report: Scanned[] = []
   const here = new Set(paths.map((p) => basename(p)))
   const listed = store.listed()
@@ -151,14 +152,14 @@ export function scan(store: Store, reader: Reader, paths: string[], out: string,
   }
   for (const path of paths) {
     const file = basename(path)
-    if (extname(path) === '.mark') {
+    if (device.marksOf(file) !== null) {
       log(`skip ${file}: marks on a PDF are read with freehand marks`)
       continue
     }
     // One notebook that can't be read (a sync app's empty placeholder, a damaged file) is said and
     // left as it was; the others are still scanned.
     try {
-      const notebook = reader.notebook(readFileSync(path), (message) => log(`${file}: ${message}`))
+      const notebook = device.reader.notebook(fileDocument(path), (message) => log(`${file}: ${message}`))
       // The file a state was read from is gone when it isn't in this scan, and isn't in the downloader's
       // record of what exists, or, with no record, isn't beside this file.
       const gone = (source: string): boolean => !here.has(source) && (listed ? !listed.has(source) : !existsSync(join(dirname(path), source)))

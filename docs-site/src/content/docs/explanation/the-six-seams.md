@@ -11,7 +11,7 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| **A device** | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/core.ts` `PAGE`, `src/watch.ts`, `cli/init.ts` `DEVICES`, `skills/read/`, `skills/apply/` |
+| **A device** | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/`, `skills/read/`, `skills/apply/` |
 | **A way in** | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | **A page** | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | **A place** | Google Drive, in the cloud or synced to disk | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -48,7 +48,7 @@ Whatever you add, the loop relies on six rules. A change that breaks one breaks 
 
 ## The seams, one at a time
 
-**A device.** A device is a handful of facts spread over a few files today: its page size and margins (`PAGE`), its folders inside the synced drive (`DEVICES`), which synced files mean new ink (`wantedFile`), and the readers that turn its notebooks and marks into the shared JSON. A new device writes readers that print the same JSON as the Supernote ones, so every skill after them works unchanged, and isn't supported until a mark made on it lands in the source. The next step, and a good first big contribution, is one **device profile** object per device, chosen by `settings.json`'s `tablet`.
+**A device.** A device is one **profile** (`src/devices/`), chosen by `settings.json`'s `tablet`: its page size, its folders inside the synced drive, which synced files mean new ink, where a PDF's marks are kept, and the reader that turns its notebooks and marks into the shared JSON. A new device writes a reader that prints the same JSON as the Supernote's, so every skill after it works unchanged, and isn't supported until a mark made on it lands in the source.
 
 **A way in.** Everything is sent as markdown or a Google Doc, so a new source only has to arrive at one of them: a conversion that ends in markdown or a Doc, a web page through `freehand clip`, or a new command in `COMMANDS` when a route needs code. Then sending takes it from there, with rounds, records and snapshots for free.
 
