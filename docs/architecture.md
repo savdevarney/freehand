@@ -69,7 +69,7 @@ page before the Python was retired: the same pictures to the pixel, the same fin
 ## The watcher
 
 A watcher **notices** changes, **decides** when to act, and **acts**. The decision is shared
-(`src/watch.ts`): only `.note` and `.mark` files count, never the device's conflict copies or
+(`src/watch.ts`): only the device's own ink files count (a Supernote's `.note` and `.mark`), never the device's conflict copies or
 excluded names, and nothing happens until the folder has been quiet for a few minutes, so a sync
 still uploading isn't read half-done. What notices and what acts differ:
 
@@ -125,5 +125,4 @@ rules out decorators and constructor parameter properties, and a handful of inte
 doesn't need one. If the pieces grow past that, a container can wire them without changing them.
 
 Sending has the same shape: a **Store** (a Drive folder in the script, a folder on disk in the CLI)
-behind the placement rules in `src/place.ts`. Next: a **device profile** (page size, file formats)
-as data instead of the Supernote-shaped `PAGE`.
+behind the placement rules in `src/place.ts`. A **device profile** (`src/devices/`) holds a device's page size, folders and file names, and its reader.

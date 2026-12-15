@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { encodeRle, sampleFile } from '../../src/devices/supernote/fixtures/sample.ts'
 import { buildRecord } from '../../src/core.ts'
+import type { Device } from '../../src/devices/device.ts'
+import { supernoteFacts } from '../../src/devices/supernote/files.ts'
 import { gray, type Gray } from '../../src/ink/raster.ts'
 import { closeMain, main, scanMarks, summary, type ScannedPdf } from './scan-marks.ts'
 
@@ -205,4 +207,34 @@ test('close writes the round\'s applied file once, and only for a proof Freehand
   assert.match(said.at(-1)!, /^no record of A book\.pdf/)
   assert.equal(closeMain([pdf, '--sent', d.sent, '--edits', 'some'], () => {}, say), 2)
   assert.equal(said.at(-1), '--edits takes a number, not "some"')
+})
+
+test('another device\'s marks are found, read and listed through its profile, with no special case for a Supernote', async () => {
+  const d = drive()
+  // A made-up device: marks are two files beside the PDF: `<pdf>.ink` (strokes) and `<pdf>.ink.json` (which page they are on).
+  const other: Device = {
+    ...supernoteFacts, name: 'other',
+    inkFiles: (name) => /\.ink$/i.test(name),
+    marksFor: (pdf) => [`${pdf}.ink`, `${pdf}.ink.json`],
+    marksOf: (name) => (/\.ink$/i.test(name) ? name.replace(/\.ink$/i, '') : null),
+    reader: {
+      notebook: () => { throw new Error('no notebooks here') },
+      marks: (doc) => {
+        assert.deepEqual(doc.files().map((f) => f.replace(/^.*\.pdf/, '')), ['.ink', '.ink.json'], 'the reader is handed every file the device named')
+        const { page } = JSON.parse(Buffer.from(doc.read(doc.files()[1])).toString('utf8')) as { page: number }
+        return [{ page, picture: () => ink(100), recognition: () => '' }]
+      },
+    },
+  }
+  const pdf = join(d.study, 'Reading.pdf')
+  await marked(pdf, { 1: ink(100) }) // makes the PDF, and a Supernote's .mark beside it, which `other` must ignore
+  writeFileSync(`${pdf}.ink`, 'strokes')
+  writeFileSync(`${pdf}.ink.json`, JSON.stringify({ page: 2 }))
+  utimesSync(`${pdf}.ink`, new Date('2026-12-05T10:00:00Z'), new Date('2026-12-05T10:00:00Z'))
+  utimesSync(`${pdf}.ink.json`, new Date('2026-12-06T10:00:00Z'), new Date('2026-12-06T10:00:00Z'))
+
+  const scanned = await scanMarks({ folders: [d.study], device: other })
+  assert.deepEqual(scanned.map((s) => [s.pdf, s.marked_at, s.pages.map((p) => p.page)]), [[pdf, '2026-12-06T10:00:00+00:00', [2]]], 'the newest of its files is when it was marked')
+  assert.deepEqual((await scanMarks({ folders: [`${pdf}.ink`], device: other })).map((s) => s.pdf), [pdf], 'a marks file named is found the same way')
+  assert.deepEqual((await scanMarks({ folders: [d.study] })).map((s) => s.pages.map((p) => p.page)), [[1]], 'and a Supernote still reads its own')
 })

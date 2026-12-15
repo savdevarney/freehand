@@ -6,6 +6,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
+import type { DeviceFacts } from '../src/devices/facts.ts'
+import { supernoteFacts } from '../src/devices/supernote/files.ts'
 import { ALIVE_EVERY_MS, ALIVE_FILE, changedText, nextStep, wantedFile, type Change, type Seen, type WatchStep } from '../src/watch.ts'
 
 // The three parts of a watcher (src/watch.ts), as interfaces, so the decision logic is the same
@@ -174,22 +176,24 @@ export class Watcher {
   }
 }
 
-/** Folders on disk: their own .note and .mark files (not subfolders), by full path; `only` picks one kind. */
+/** Folders on disk: the device's own ink files (not subfolders), by full path; `only` picks notebooks or marks. */
 export class FolderSource implements Source {
   private readonly folders: readonly string[]
   private readonly exclude: readonly string[]
-  private readonly only: '.note' | '.mark' | null
-  constructor(folders: readonly string[], exclude: readonly string[] = [], only: '.note' | '.mark' | null = null) {
+  private readonly only: 'notebooks' | 'marks' | null
+  private readonly device: Pick<DeviceFacts, 'inkFiles' | 'marksOf'>
+  constructor(folders: readonly string[], exclude: readonly string[] = [], only: 'notebooks' | 'marks' | null = null, device: Pick<DeviceFacts, 'inkFiles' | 'marksOf'> = supernoteFacts) {
     this.folders = folders
     this.exclude = exclude
     this.only = only
+    this.device = device
   }
   list(): Change[] {
     const found: Change[] = []
     for (const folder of this.folders) {
       for (const entry of readdirSync(folder, { withFileTypes: true })) {
-        if (!entry.isFile() || !wantedFile(entry.name, this.exclude)) continue
-        if (this.only && !entry.name.toLowerCase().endsWith(this.only)) continue
+        if (!entry.isFile() || !wantedFile(entry.name, this.exclude, this.device)) continue
+        if (this.only && (this.device.marksOf(entry.name) !== null) !== (this.only === 'marks')) continue
         const path = join(folder, entry.name)
         found.push({ name: path, modifiedTime: statSync(path).mtime.toISOString() })
       }

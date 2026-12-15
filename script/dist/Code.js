@@ -35,6 +35,21 @@ var Freehand = (() => {
     status: () => status
   });
 
+  // src/devices/supernote/files.ts
+  var MARK = /\.mark$/i;
+  var supernoteFacts = {
+    name: "supernote",
+    page: { width: 6, height: 8 },
+    // inches: 3:4, as e-ink devices are
+    folders: { notebooks: "Supernote/Note", documents: "Supernote/Document" },
+    inkFiles: (name) => {
+      const n = name.toLowerCase();
+      return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_");
+    },
+    marksFor: (pdfName2) => [`${pdfName2}.mark`],
+    marksOf: (name) => MARK.test(name) ? name.replace(MARK, "") : null
+  };
+
   // src/core.ts
   var PRESETS = {
     study: { about: "a wide margin for notes", use: "Reading something closely and writing notes beside it. The page when nothing else is said.", margin: true, room: false, size: "medium", spacing: "normal" },
@@ -109,17 +124,17 @@ var Freehand = (() => {
     open: { css: 2, doc: 1.8 },
     double: { css: 2.6, doc: 2.5 }
   };
-  var SCREEN = { width: 6, height: 8 };
+  var SCREEN = supernoteFacts.page;
   var EDGE = 0.5;
   var NOTES_MARGIN = 1.4;
   var ROOM = 1.75;
-  function pageLayout(page = resolvePage([])) {
+  function pageLayout(page = resolvePage([]), screen = SCREEN) {
     const z = SCALE[page.size];
     const inch = (n) => Math.round(n / z * 1e3) / 1e3;
     const notes = page.margin ? NOTES_MARGIN : EDGE;
     return {
-      width: inch(SCREEN.width),
-      height: inch(SCREEN.height),
+      width: inch(screen.width),
+      height: inch(screen.height),
       margin: { top: inch(0.5), bottom: inch(0.65), right: inch(page.hand === "left" ? EDGE : notes), left: inch(page.hand === "left" ? notes : EDGE) },
       fontPt: 11.5,
       lineHeight: LINES[page.spacing].css,
@@ -269,9 +284,8 @@ var Freehand = (() => {
 
   // src/watch.ts
   var LATE_SYNC_MS = 48 * 60 * 60 * 1e3;
-  function wantedFile(name, exclude) {
-    const n = name.toLowerCase();
-    return (n.endsWith(".note") || n.endsWith(".mark")) && !n.includes("_conflict_") && !exclude.includes(n);
+  function wantedFile(name, exclude, device = supernoteFacts) {
+    return device.inkFiles(name) && !exclude.includes(name.toLowerCase());
   }
   function nextStep(lastSeen, changes, now, quietMs, seen) {
     if (!lastSeen) {
@@ -482,7 +496,7 @@ var Freehand = (() => {
   }
 
   // src/place.ts
-  function placeEntry(store, e, pdf, roots, stamp, last, ours) {
+  function placeEntry(store, e, pdf, roots, stamp, last, ours, marksFor) {
     const same = () => !!e.fingerprint && last() === e.fingerprint;
     if (!/\.pdf$/i.test(e.name) || e.name.includes("/")) throw new Error(`not a PDF name: ${e.name}`);
     if (e.under.some((p) => !p || p === "." || p === ".." || p.includes("/"))) throw new Error(`not a folder path: ${e.under.join("/")}`);
@@ -507,12 +521,15 @@ var Freehand = (() => {
     const renamed = name === e.name ? {} : { renamed: name };
     if (!old) return { fileId: store.create(folder, name, pdf), created: true, ...renamed };
     if (same()) return { fileId: store.idOf(old), unchanged: true, ...renamed };
-    const kept = keepMarked(store, folder, old, name, roots, stamp);
+    const kept = keepMarked(store, folder, old, name, roots, stamp, marksFor);
     return { fileId: store.replace(old, pdf), kept, ...renamed };
   }
-  function keepMarked(store, folder, pdf, name, roots, stamp) {
-    const mark = store.file(folder, `${name}.mark`);
-    if (!mark) return false;
+  function keepMarked(store, folder, pdf, name, roots, stamp, marksFor) {
+    const marks = marksFor(name).flatMap((file) => {
+      const found = store.file(folder, file);
+      return found ? [{ file, found }] : [];
+    });
+    if (!marks.length) return false;
     const base = name.replace(/\.pdf$/i, "");
     const home = store.child(store.folder(roots.kept), base);
     for (let n = 1; n <= 100; n++) {
@@ -520,7 +537,7 @@ var Freehand = (() => {
       const dest = store.child(home, at);
       if (store.file(dest, name)) continue;
       store.copy(pdf, dest, name);
-      store.copy(mark, dest, `${name}.mark`);
+      for (const { file, found } of marks) store.copy(found, dest, file);
       return `kept/${base}/${at}`;
     }
     throw new Error(`too many copies of ${name} kept in the same second`);
@@ -686,7 +703,8 @@ var Freehand = (() => {
       roots,
       stamp,
       () => e.record_name ? lastFingerprint(folders.sent, e.record_name) : null,
-      (id) => e.record_name ? placedByUs(folders.sent, e.record_name, id) : false
+      (id) => e.record_name ? placedByUs(folders.sent, e.record_name, id) : false,
+      supernoteFacts.marksFor
     );
     return placed.kept ? { ...placed, kept: `freehand/${placed.kept}` } : placed;
   }

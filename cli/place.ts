@@ -11,6 +11,7 @@ import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSy
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { newestRecordLike } from '../src/core.ts'
+import { deviceNamed } from '../src/devices/index.ts'
 import { placeEntry, type Batch, type PaperEntry, type Placed, type Roots, type Store } from '../src/place.ts'
 
 /** A folder on disk, as src/place.ts's Store: folders and files are paths. */
@@ -29,7 +30,7 @@ export const diskStore: Store<string, string, Buffer> = {
 }
 
 /** The person's folders on disk, where records go, and where the top of the drive is. */
-export interface LocalFolders extends Roots { drive: string; sent: string; timeZone?: string }
+export interface LocalFolders extends Roots { drive: string; sent: string; timeZone?: string; tablet?: string }
 
 /**
  * An entry as the disk reads it. A Drive ID means nothing on disk, and one from a repo's paper.yml
@@ -71,7 +72,18 @@ export function localFolders(drive: string, file = settingsFile(drive)): LocalFo
     return join(drive, folder)
   }
   const sent = at('sent')
-  return { drive, documents: at('documents', false) || at('copies'), copies: at('copies'), proofs: at('proofs'), sent, kept: join(dirname(sent), 'kept'), timeZone: s.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone }
+  return { drive, documents: at('documents', false) || at('copies'), copies: at('copies'), proofs: at('proofs'), sent, kept: join(dirname(sent), 'kept'), timeZone: s.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...(typeof s.tablet === 'string' ? { tablet: s.tablet } : {}) }
+}
+
+/** The `tablet` a settings.json names, or undefined when there is no such file or it names none. Never throws: the watcher runs without a settings file. */
+export function tabletIn(file: string | null | undefined): string | undefined {
+  try {
+    const tablet = (JSON.parse(readFileSync(file ?? '', 'utf8')) as { tablet?: unknown }).tablet
+    return typeof tablet === 'string' ? tablet : undefined
+  } catch {
+    return undefined
+  }
 }
 
 /** The time a kept copy is filed under: yyyy-MM-ddTHHmmss in the person's zone. */
@@ -101,7 +113,8 @@ function placeAndFile(dir: string, entry: PaperEntry, folders: LocalFolders, roo
       throw new Error(`"${files.name}" was already sent with different words, and a record is written once. Send this as the next round (leave --round out, and Freehand counts it).`)
     }
   }
-  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone), () => (files ? lastFingerprint(folders.sent, files.name) : null), (path) => placedByUs(folders.sent, path))
+  const placed = placeEntry(diskStore, e, readFileSync(join(dir, e.file)), roots, stamp(folders.timeZone), () => (files ? lastFingerprint(folders.sent, files.name) : null), (path) => placedByUs(folders.sent, path),
+    deviceNamed(folders.tablet).marksFor)
   if (placed.unchanged) {
     log(e.mode === 'proof' ? `not sent again: ${e.source} is word for word what the last proof of it was` : `already current: ${e.path}`)
     return placed

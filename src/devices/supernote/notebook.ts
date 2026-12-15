@@ -265,7 +265,7 @@ function newer(file: SupernoteFile, warn: Warn): void {
   if (file.readAs) warn(`written by a newer Supernote (file version ${file.version}) than this Freehand knows (${file.readAs}): read the same way. If a page looks wrong, update Freehand.`)
 }
 
-function notebook(bytes: Uint8Array, warn: Warn = console.error): Notebook {
+export function readNotebook(bytes: Uint8Array, warn: Warn = console.error): Notebook {
   const file = parse(bytes)
   newer(file, warn)
   const pages = file.pages.map((page, i): NotebookPage => {
@@ -294,7 +294,7 @@ function notebook(bytes: Uint8Array, warn: Warn = console.error): Notebook {
   return { id: one(file.header.FILE_ID) || undefined, pages }
 }
 
-function marks(bytes: Uint8Array, warn: Warn = console.error): MarkedPage[] {
+export function readMarks(bytes: Uint8Array, warn: Warn = console.error): MarkedPage[] {
   const file = parse(bytes)
   newer(file, warn)
   // The footer has one PAGE<n> key for each PDF page with marks, n being the PDF's page number.
@@ -352,4 +352,8 @@ export function inspect(bytes: Uint8Array): unknown {
   }
 }
 
-export const supernote: Reader = { notebook, marks }
+/** A Supernote's notebook and its marks are each one file. */
+export const supernote: Reader = {
+  notebook: (document, warn) => readNotebook(document.read(document.files()[0]), warn),
+  marks: (document, warn) => readMarks(document.read(document.files()[0]), warn),
+}

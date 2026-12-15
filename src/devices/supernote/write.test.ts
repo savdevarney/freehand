@@ -7,7 +7,7 @@ import { encodePng, gray, type Gray } from '../../ink/raster.ts'
 import { note } from './cli.ts'
 import { parse } from './format.ts'
 import { imagePage, place } from './image.ts'
-import { decodeRle, supernote } from './notebook.ts'
+import { decodeRle, readNotebook } from './notebook.ts'
 import { PATTERNS, encodeRle, greyCode, patternFrom, storedGrey, writeNotebook } from './write.ts'
 
 const fixture = (name: string): Uint8Array => readFileSync(join(import.meta.dirname, 'fixtures', name))
@@ -46,7 +46,7 @@ test('runs of every length, and every grey, unpack to what was packed', () => {
 test('a picture can be the page\'s template, ink on the main layer, a layer of its own or a picture element, and reads back', () => {
   const picture = page('nomad', [100, 200, 500, 600], 100)
   const file = writeNotebook([{ picture, where: 'template' }, { picture, where: 'ink' }, { picture, where: 'layer' }, { picture }, {}], options('nomad'))
-  const pages = supernote.notebook(file).pages
+  const pages = readNotebook(file).pages
   const at = (g: Gray, x: number, y: number): number => g.data[y * g.width + x]
   for (const [i, p] of pages.slice(0, 4).entries()) assert.deepEqual([at(p.picture(), 300, 400), at(p.picture(), 50, 50)], [storedGrey(100), 255], `page ${i + 1}`)
   assert.equal(at(pages[0].ink(), 300, 400), 255, 'a template is not ink')
@@ -89,14 +89,14 @@ test('a notebook is laid out the way the device lays out its own', () => {
 
 test('ids are made the way the device makes them: a letter, the time, and twelve letters and digits', () => {
   const file = writeNotebook([{}, {}], options('nomad'))
-  const notebook = supernote.notebook(file)
+  const notebook = readNotebook(file)
   assert.equal(notebook.id, 'F20261205093015042000abcdefABCDEF')
   assert.deepEqual(notebook.pages.map((p) => [p.id, p.created]), [['P20261205093015042001abcdefABCDEF', '2026-12-05'], ['P20261205093015042002abcdefABCDEF', '2026-12-05']])
-  const real = supernote.notebook(fixture('line-n5-20260016-ruler-tool.note'))
+  const real = readNotebook(fixture('line-n5-20260016-ruler-tool.note'))
   assert.equal(notebook.id?.length, real.id?.length)
   assert.equal(notebook.pages[0].id?.length, real.pages[0].id?.length)
   // Without a time and letters given, two notebooks never share an id.
-  const [a, b] = [writeNotebook([{}], { pattern: PATTERNS.nomad }), writeNotebook([{}], { pattern: PATTERNS.nomad })].map((f) => supernote.notebook(f))
+  const [a, b] = [writeNotebook([{}], { pattern: PATTERNS.nomad }), writeNotebook([{}], { pattern: PATTERNS.nomad })].map((f) => readNotebook(f))
   assert.notEqual(a.id, b.id)
   assert.match(a.pages[0].id ?? '', /^P\d{20}[A-Za-z0-9]{12}$/)
 })
@@ -106,9 +106,9 @@ test('the pattern of a notebook the device wrote is the pattern to write for tha
   const { header, ...rest } = PATTERNS.manta
   assert.deepEqual({ ...like, name: rest.name, from: rest.from }, { ...rest, header: like.header })
   assert.deepEqual(like.header.map(([k]) => k), header.map(([k]) => k))
-  const made = supernote.notebook(writeNotebook([{ picture: page('manta', [5, 5, 50, 50]), where: 'ink' }], { pattern: like }))
+  const made = readNotebook(writeNotebook([{ picture: page('manta', [5, 5, 50, 50]), where: 'ink' }], { pattern: like }))
   assert.equal(made.pages[0].picture().data[10 * 1920 + 10], 0)
-  assert.notEqual(made.id, supernote.notebook(fixture('line-n5-20260016-ruler-tool.note')).id, 'a new notebook has its own id')
+  assert.notEqual(made.id, readNotebook(fixture('line-n5-20260016-ruler-tool.note')).id, 'a new notebook has its own id')
   assert.throws(() => patternFrom(fixture('test-a5x-20220011-old-pen-ids.note')), /older format \(20220011\)/)
 })
 
@@ -143,12 +143,12 @@ test('freehand supernote note: images in, a notebook out, and a mistake in what 
   writeFileSync(two, encodePng(gray(300, 300, 128)))
   const report = await note([one, two, '--out', out, '--as', 'ink', '--at', 'middle'])
   assert.deepEqual(report, { notebook: out, device: 'nomad', pages: [{ image: one, as: 'ink', place: 'middle' }, { image: two, as: 'ink', place: 'middle' }] })
-  const pages = supernote.notebook(readFileSync(out)).pages
+  const pages = readNotebook(readFileSync(out)).pages
   assert.deepEqual(pages.map((p) => p.ink().data[936 * 1404 + 702]), [0, storedGrey(128)])
 
   const like = join(folder, 'manta.note')
   await note([one, '--out', like, '--like', join(import.meta.dirname, 'fixtures', 'line-n5-20260016-ruler-tool.note')])
-  assert.equal(supernote.notebook(readFileSync(like)).pages[0].picture().width, 1920)
+  assert.equal(readNotebook(readFileSync(like)).pages[0].picture().width, 1920)
 
   await assert.rejects(note(['--out', out]), /give at least one image/)
   await assert.rejects(note([one]), /--out <name.note>/)
@@ -160,9 +160,9 @@ test('freehand supernote note: images in, a notebook out, and a mistake in what 
   await assert.rejects(note([join(folder, 'notes.txt'), '--out', out]), /notes\.txt: /)
 })
 
-test('the Supernote section stands on its own: it leans on the rest of Freehand in three places only', () => {
-  // What a separate Supernote package would have to bring along: the Reader types, the picture helpers, and two text helpers.
-  const allowed = new Set(['../device.ts', '../../ink/raster.ts', '../../ink/text.ts'])
+test('the Supernote section stands on its own: it leans on the rest of Freehand in four places only', () => {
+  // What a separate Supernote package would have to bring along: the Reader types, what a device is, the picture helpers, and two text helpers.
+  const allowed = new Set(['../device.ts', '../facts.ts', '../../ink/raster.ts', '../../ink/text.ts'])
   for (const file of readdirSync(import.meta.dirname).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))) {
     const source = readFileSync(join(import.meta.dirname, file), 'utf8')
     for (const [, from] of source.matchAll(/^import .* from '([^']+)'$/gm)) {

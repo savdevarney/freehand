@@ -9,6 +9,7 @@
  * The words a person sees on the pages (the Done page, the footer) live here too, so they can't
  * drift between the two renderers.
  */
+import { supernoteFacts } from './devices/supernote/files.ts'
 
 export type Mode = 'proof' | 'copy'
 
@@ -173,7 +174,7 @@ const SCALE: Record<Size, number> = { small: 0.87, medium: 1, large: 1.13, huge:
 const LINES: Record<Spacing, { css: number; doc: number }> = {
   tight: { css: 1.45, doc: 1.15 }, normal: { css: 1.7, doc: 1.5 }, open: { css: 2, doc: 1.8 }, double: { css: 2.6, doc: 2.5 },
 }
-const SCREEN = { width: 6, height: 8 } // 3:4, as e-ink devices are
+const SCREEN = supernoteFacts.page // a page is laid out for a Supernote's screen unless pageLayout is given another
 const EDGE = 0.5
 const NOTES_MARGIN = 1.4
 const ROOM = 1.75
@@ -183,13 +184,13 @@ const ROOM = 1.75
  * page to its screen, so a smaller page reads larger. That holds for both renderers and for
  * everything on the page (type, pictures, spacing), and the margins stay the same on the screen.
  */
-export function pageLayout(page: PageOptions = resolvePage([])): PageLayout {
+export function pageLayout(page: PageOptions = resolvePage([]), screen: { width: number; height: number } = SCREEN): PageLayout {
   const z = SCALE[page.size]
   const inch = (n: number): number => Math.round((n / z) * 1000) / 1000
   const notes = page.margin ? NOTES_MARGIN : EDGE
   return {
-    width: inch(SCREEN.width),
-    height: inch(SCREEN.height),
+    width: inch(screen.width),
+    height: inch(screen.height),
     margin: { top: inch(0.5), bottom: inch(0.65), right: inch(page.hand === 'left' ? EDGE : notes), left: inch(page.hand === 'left' ? notes : EDGE) },
     fontPt: 11.5,
     lineHeight: LINES[page.spacing].css,

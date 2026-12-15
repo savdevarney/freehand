@@ -5,6 +5,9 @@
  * (src/ink/marks.ts) never see the format itself.
  */
 import type { Gray } from '../ink/raster.ts'
+import type { DeviceFacts } from './facts.ts'
+
+export type { DeviceFacts }
 
 /** A rectangle on a page's picture, in its pixels: left, top, right, bottom. */
 export type Box = [x0: number, y0: number, x1: number, y1: number]
@@ -87,9 +90,28 @@ export interface MarkedPage extends InkPage {
 /** Told about anything a person should know that didn't stop the reading, in a sentence. */
 export type Warn = (message: string) => void
 
+/**
+ * One thing the device keeps, as the files that make it up: a notebook, or the marks on a PDF. A
+ * Supernote's is one file. A device that keeps a notebook as a folder of files lists and reads them
+ * all the same way, and a reader never needs to know where on disk they are.
+ */
+export interface DeviceDocument {
+  /** The document's name as the person sees it. */
+  name: string
+  /** The names of its files, each relative to the document. */
+  files(): string[]
+  /** One of those files, whole. */
+  read(file: string): Uint8Array
+}
+
 export interface Reader {
-  /** Reads a notebook file. */
-  notebook(file: Uint8Array, warn?: Warn): Notebook
-  /** Reads the marks made on a PDF, from the file the device keeps them in. */
-  marks(file: Uint8Array, warn?: Warn): MarkedPage[]
+  /** Reads a notebook. */
+  notebook(document: DeviceDocument, warn?: Warn): Notebook
+  /** Reads the marks made on a PDF, from the document of the files the device keeps them in. */
+  marks(document: DeviceDocument, warn?: Warn): MarkedPage[]
+}
+
+/** A device: its facts, and the reader that turns its files into pages and marks. */
+export interface Device extends DeviceFacts {
+  reader: Reader
 }

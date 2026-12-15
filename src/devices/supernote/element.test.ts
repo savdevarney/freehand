@@ -9,7 +9,7 @@ import { addPages } from './add.ts'
 import { add, note } from './cli.ts'
 import { DIGITIZERS, elementList, pictureElement, readElementList, readPictureElement, type PictureElement } from './element.ts'
 import { parse } from './format.ts'
-import { supernote } from './notebook.ts'
+import { readNotebook } from './notebook.ts'
 import { PATTERNS, writeNotebook } from './write.ts'
 
 const fixture = (name: string): Uint8Array => readFileSync(join(import.meta.dirname, 'fixtures', name))
@@ -109,7 +109,7 @@ test('a notebook\'s picture is a picture element on the main layer, with its pic
   const png = decodePng(element.fitted)
   assert.deepEqual([png.width, png.height], [400, 200])
   assert.equal(Buffer.from(element.fitted).readUInt8(25), 0, 'a grey PNG, as the device stores them')
-  assert.equal(supernote.notebook(file).pages[0].ink().data[400 * 1404 + 400], 0, 'drawn on the main layer too, for readers that only read layers')
+  assert.equal(readNotebook(file).pages[0].ink().data[400 * 1404 + 400], 0, 'drawn on the main layer too, for readers that only read layers')
 })
 
 test('a picture element added after a page has that page\'s number; one added to a device with no known digitizer is refused', () => {

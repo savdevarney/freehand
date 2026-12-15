@@ -51,7 +51,8 @@ import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { readArgs, type Args } from '../src/args.ts'
 import { notesOf, runCommand } from '../src/command.ts'
 import { MarksStep, PagesStep, RepoSender, type RepoState } from './steps.ts'
-import { expand } from './place.ts'
+import { deviceNamed } from '../src/devices/index.ts'
+import { expand, tabletIn } from './place.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Running in the background on macOS: a launch agent that runs one check a minute.
@@ -105,15 +106,16 @@ const self = (): string => fileURLToPath(import.meta.url)
 export function fromConfig(file: string, log: (line: string) => void = (l) => console.log(l)): Setup {
   const c = readConfig(file)
   const quietMs = c.quietMinutes * 60000
+  const device = deviceNamed(tabletIn(c.settings)) // the settings' `tablet`, a Supernote without one
   const pagesState = new KeyedStateStore<State>(c.state, 'pages', { lastSeen: null })
   const marksState = new KeyedStateStore<State>(c.state, 'marks', { lastSeen: null })
   const watchers: [string, Watcher][] = []
   if (c.notebooks.length) {
-    watchers.push(['pages', new Watcher(new FolderSource(c.notebooks, c.exclude, '.note'), new PagesStep(c.pages.state, c.pages.then),
+    watchers.push(['pages', new Watcher(new FolderSource(c.notebooks, c.exclude, 'notebooks', device), new PagesStep(c.pages.state, c.pages.then),
       pagesState, quietMs, undefined, log)])
   }
   if (c.marks.length) {
-    watchers.push(['marks', new Watcher(new FolderSource(c.marks, c.exclude, '.mark'), new MarksStep(c.marksThen, log),
+    watchers.push(['marks', new Watcher(new FolderSource(c.marks, c.exclude, 'marks', device), new MarksStep(c.marksThen, log, device),
       marksState, quietMs, undefined, log)])
   }
   const repoState = new KeyedStateStore<RepoState>(c.state, 'repos', {})

@@ -10,6 +10,8 @@
  *   act     start whatever reads the pages: a command on your computer, a GitHub workflow, or any
  *           URL (a hosted agent, your own service)
  */
+import type { DeviceFacts } from './devices/facts.ts'
+import { supernoteFacts } from './devices/supernote/files.ts'
 
 /** A file the watcher noticed: its name and when it last changed (ISO 8601). */
 export interface Change { name: string; modifiedTime: string }
@@ -39,10 +41,9 @@ export type WatchStep =
   /** Act now; once the action is accepted, remember `newest` as lastSeen and `seen` with it. */
   | { kind: 'run'; changed: Change[]; newest: string; seen: Seen }
 
-/** A page or a mark from the e-ink device: a Supernote notebook or the marks on a PDF. */
-export function wantedFile(name: string, exclude: readonly string[]): boolean {
-  const n = name.toLowerCase()
-  return (n.endsWith('.note') || n.endsWith('.mark')) && !n.includes('_conflict_') && !exclude.includes(n)
+/** A page or a mark from the e-ink device (a notebook or the marks on a PDF), and not one the person left out. A Supernote's unless a device says otherwise. */
+export function wantedFile(name: string, exclude: readonly string[], device: Pick<DeviceFacts, 'inkFiles'> = supernoteFacts): boolean {
+  return device.inkFiles(name) && !exclude.includes(name.toLowerCase())
 }
 
 /**

@@ -28,8 +28,8 @@ It lists every marked PDF Freehand sent, from the folders in `~/.freehand/config
 **Through the Drive connector:**
 
 1. **Open rounds:** the records in `sent/` (from `freehand/settings.json`) with `mode: proof` and no `<name>.applied.json` beside them.
-2. **Marked?** For each one, look in the proofs folder for `<pdf>.mark` beside the record's `pdf`. No `.mark` means nothing is marked yet: skip it.
-3. **Get both files** into a scratch folder: the PDF and its `.mark` (`download_file_content`). Get the snapshot too, `<record name>.md` in `sent/`.
+2. **Marked?** For each one, look in the proofs folder for the device's marks file beside the record's `pdf` (a Supernote's is `<pdf>.mark`). No marks file means nothing is marked yet: skip it.
+3. **Get both files** into a scratch folder: the PDF and its marks file (`download_file_content`). Get the snapshot too, `<record name>.md` in `sent/`.
 
 ## 2. Read the marks
 
@@ -81,7 +81,7 @@ The record's `source.kind` says where:
    ```
    For a pull request, fill in `merge_commit` once it's merged. A followed file's next round counts changes from there (freehand-send, "Following a file").
 2. **Tell the person** in one line, then the waiting lines: "Proof applied: 12 edits, 2 waiting. Send the next round?" A line still waiting doesn't keep the round open: the question lives in your reply or the pull request.
-3. **Clear the proof** if you can: the PDF and its `.mark` to the Drive trash, which keeps them 30 days. The connector can only trash files it created, so leave the rest and say so. Never clear a proof that isn't applied.
+3. **Clear the proof** if you can: the PDF and its marks file to the Drive trash, which keeps them 30 days. The connector can only trash files it created, so leave the rest and say so. Never clear a proof that isn't applied.
 
 ## A reading copy
 

@@ -10,7 +10,7 @@ To support something new, you add a piece at one seam and leave the loop alone.
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| [**A device**](#a-device) | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/core.ts` `PAGE`, `src/watch.ts`, `cli/init.ts` `DEVICES`, `src/devices/` |
+| [**A device**](#a-device) | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/` (a folder, and an entry in `src/devices/index.ts`) |
 | [**A way in**](#a-way-in-what-you-send) | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | [**A page**](#a-page-how-it-looks-on-paper) | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | [**A place**](#a-place-how-files-reach-the-device) | Google Drive (in the cloud, or synced to disk) | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -35,62 +35,72 @@ Whatever you add, the loop relies on these. A change that breaks one breaks it f
 
 ## A device
 
-A device is a handful of facts, spread over a few files today:
+A device is one **profile** (`Device` in `src/devices/device.ts`), kept in `DEVICES` in
+`src/devices/index.ts`, and chosen by `settings.json`'s `tablet` (a Supernote when it says nothing):
+
+```ts
+interface Device {
+  name: string                              // 'supernote'
+  page: { width: number; height: number }   // the screen, in inches: what a page is laid out for
+  folders: { notebooks: string; documents: string }   // inside the synced drive
+  inkFiles(name: string): boolean           // which synced files mean new ink
+  marksFor(pdfName: string): string[]       // the files that hold a PDF's marks, in its folder
+  marksOf(name: string): string | null      // the PDF a marks file belongs to, or null
+  reader: Reader                            // turns its files into pages and marks
+}
+```
 
 | What | Where | For a Supernote |
 |---|---|---|
-| The page: the screen's size, the presets, the words that change a page | "The page" in `src/core.ts` (`SCREEN`, `PRESETS`, `PAGE_OPTIONS`) | 6 × 8 in; `study`, a wide margin for notes, when nothing else is said |
-| Its folders inside the synced drive | `DEVICES` in `cli/init.ts`, and `settings.json` | `Supernote/Note`, `Supernote/Document` |
-| Which synced files mean "new ink" | `wantedFile` in `src/watch.ts` | `.note` notebooks, `.mark` files beside PDFs |
-| Reading a notebook's pages | `Reader.notebook` in `src/devices/` | `src/devices/supernote/`: the `.note` format |
-| Reading the marks on a PDF | `Reader.marks` in `src/devices/` | `src/devices/supernote/`: the `.mark` beside the PDF |
+| The screen's size (the presets and the words that change a page are the same for every device) | `page`; `pageLayout` in `src/core.ts` takes a screen | 6 × 8 in |
+| Its folders inside the synced drive | `folders`: `freehand init` writes them to `settings.json` and the config | `Supernote/Note`, `Supernote/Document` |
+| Which synced files mean "new ink" | `inkFiles`, used by the watcher and every folder scan | `.note` notebooks, `.mark` files beside PDFs |
+| Where a PDF's marks are | `marksFor` and `marksOf`: placing a copy (`keepMarked` in `src/place.ts`), the marks commands, the watcher | `<pdf>.mark`, beside the PDF |
+| Reading a notebook's pages and the marks on a PDF | `reader`: `Reader.notebook` and `Reader.marks` in `src/devices/device.ts` | `src/devices/supernote/` |
+
+A Supernote's facts are `src/devices/supernote/files.ts`, kept apart from its reader so the freehand
+script can carry them without it.
 
 **To add one:**
 
 1. **Learn how it syncs.** Which folder it syncs to, what a notebook and a marked PDF look like on
    disk, and whether marks live inside the PDF or beside it. Write it in `docs/connectors.md` with the date.
 2. **A reader first.** One folder, `src/devices/<device>/`, beside the Supernote's, that turns the
-   device's files into what `src/devices/device.ts` asks for (`Reader`):
+   device's files into what `src/devices/device.ts` asks for (`Reader`). A reader is handed a
+   **document** (`DeviceDocument`): a small handle that lists its files and reads each one. A
+   Supernote's is a single file; a device that keeps a notebook as a folder of files gives all of them. It
+   returns:
    - a notebook's pages: each one's picture, its id, and a fingerprint of its ink. The rest is
      for devices that have it, and empty otherwise: the notebook's own id (how a renamed notebook
      is known again), the ink without the page's template, its layers, where the writer's
      headings and keywords are, and the links they made;
    - the marks on a PDF: for each marked page, its number and a picture of the ink.
 
-   A reader is handed `warn`, for anything a person should know that didn't stop the reading
+   A reader is also handed `warn`, for anything a person should know that didn't stop the reading
    (the Supernote's reads a file newer than it knows the same way, and says so).
 
    Everything after the reader is shared and never sees the device's format: the page tracker
    (`src/ink/pages.ts`: the state folder and statuses, holding nothing the pages say), the marks
    reader (`src/ink/marks.ts`: pen from highlighter, the ink over the PDF's page, the words
-   underlined) and the commands' JSON, so every skill works unchanged. Name the reader in
-   `src/devices/index.ts`.
+   underlined) and the commands' JSON, so every skill works unchanged.
 
    Many devices export an annotated PDF. Then `Reader.marks` only needs a picture of each page.
-3. **Its folders and files:** an entry in `DEVICES`, and its file types in `wantedFile`.
-4. **Its page,** if it isn't 6 × 8 in.
+3. **Its profile:** an entry in `DEVICES` (`src/devices/index.ts`): its folders, `inkFiles`,
+   `marksFor` and `marksOf` (the files that hold a PDF's marks, and the way back from one to its PDF),
+   and its reader. Nothing else needs to know the names of its files.
+4. **Its page,** if it isn't 6 × 8 in: the `page` of its profile.
 5. **Tests** beside each piece (`*.test.ts`, or a small sample file for a reader), and one real
    round on the device: send a proof, mark it, tick Done, sync, apply. A device isn't supported
-   until a mark made on it lands in the source.
+   until a mark made on it lands in the source. `src/devices/profile.test.ts` shows what a profile has
+   to reproduce, and the tests of `placeEntry` (`cli/place.test.ts`) and `scanMarks`
+   (`skills/apply/scan-marks.test.ts`) each run a made-up second device through the shared code.
 
-**The next step, and a good first big contribution: one device profile.** Today those facts are
-spread out, and `PAGE` is Supernote-shaped. They should become one object per device, chosen by
-`settings.json`'s `tablet`:
-
-```ts
-// src/devices.ts (proposed)
-export interface Device {
-  name: string                      // 'supernote'
-  page: Page                        // what PAGE holds today
-  folders: { notebooks: string; documents: string }
-  inkFiles: (name: string) => boolean   // what wantedFile checks today
-  reader: Reader                    // src/devices/device.ts: turns its files into pages and marks
-}
-```
-
-Every piece already takes these facts from one place each, so the profile is a refactor with no
-change in behaviour, and the Supernote's tests prove it. Open an issue first, so two people don't
-build it at once.
+**Not built yet:** two places for one device. A Supernote syncs both ways through one folder, so
+`drive:` in the config is both where PDFs go and where ink comes back. A device whose ink comes
+back through a copy that must not be written to needs a place to send to and a place to read from,
+which may be the same. Likewise a device that keeps a document as a folder of files named by id needs
+its documents listed by name, folder and kind, not found by a file name in a folder. Both are
+needed before a device like a reMarkable fits.
 
 ## A way in: what you send
 

@@ -15,7 +15,9 @@ import { mkdirSync, mkdtempSync, existsSync, rmSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import type { DeviceFacts } from '../src/devices/facts.ts'
+import { supernoteFacts } from '../src/devices/supernote/files.ts'
 import { changedText, type Change } from '../src/watch.ts'
 import { invocation } from './freehand.ts'
 import { CommandFailed, NotARepo, RETRY_MS, runProcess, stoppedFor, type Action, type KeyedStateStore } from './watcher.ts'
@@ -56,15 +58,17 @@ export class PagesStep implements Action {
 export class MarksStep implements Action {
   private readonly then: string | null
   private readonly log: (line: string) => void
-  constructor(then: string | null, log: (line: string) => void = (l) => console.log(l)) {
+  private readonly device: Pick<DeviceFacts, 'marksOf'>
+  constructor(then: string | null, log: (line: string) => void = (l) => console.log(l), device: Pick<DeviceFacts, 'marksOf'> = supernoteFacts) {
     this.then = then
     this.log = log
+    this.device = device
   }
   async run(changed: readonly Change[], signal?: AbortSignal): Promise<void> {
     const out = mkdtempSync(join(tmpdir(), 'freehand-marks-'))
     try {
       for (const { name: mark } of changed) {
-        const pdf = mark.replace(/\.mark$/i, '')
+        const pdf = join(dirname(mark), this.device.marksOf(basename(mark)) ?? basename(mark))
         if (!existsSync(pdf)) { this.log(`watch: ${basename(mark)} has no PDF beside it yet; skipped`); continue }
         await freehand('marks', [pdf, '--mark', mark, '--out', join(out, basename(pdf, '.pdf'))], { signal })
       }
