@@ -15,10 +15,11 @@ Your Supernote syncs to Google Drive. [Google Drive for desktop](https://www.goo
 
 | Folder in your drive | What's in it |
 |---|---|
-| `Supernote/Note` | Your notebooks, one `.note` file each. Freehand reads them and never writes to the ones the device made. |
+| `Supernote/Note` | Your notebooks, one `.note` file each. Freehand reads them, and only writes to one when you ask it to [add pages](/docs/devices/supernote/put-an-image-in-a-notebook/), keeping a copy first. |
 | `Supernote/Document` | PDFs you read and mark. Freehand puts files here, and reads the marks you make on them. |
 | `Supernote/Document/proofs` | Proofs, the PDFs you mark up and send back. |
 | `Supernote/Document/study` | Reading copies, to read and annotate without a round to apply. |
+| `Supernote/Document/articles` | Web articles, as reading copies. |
 
 A proof is never replaced. The next round is a new file. See [proofs and reading copies](/docs/explanation/proofs-and-reading-copies/).
 
