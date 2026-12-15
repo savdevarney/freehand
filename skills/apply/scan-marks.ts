@@ -416,7 +416,8 @@ export async function main(argv: readonly string[], log: (line: string) => void 
     const named = look.length > 0 || !!config?.marks.length
     if (!look.length) {
       if (!config) throw new ScanProblem(`name a folder or a PDF to look at, or run \`freehand init\` to write ${DEFAULT_CONFIG}`)
-      look = config.marks.length ? config.marks : folders ? [folders.documents, folders.proofs, folders.copies] : []
+      // A device that is sent to directly has its folders on the tablet, not on this computer: its marks are read from where `marks:` says.
+      look = config.marks.length ? config.marks : folders && deviceNamed(folders.tablet).sends !== 'direct' ? [folders.documents, folders.proofs, folders.copies] : []
       // A folder inside another one listed is already covered.
       look = [...new Set(look)].filter((f) => !look.some((other) => other !== f && f.startsWith(other + sep)))
       if (!look.length) throw new ScanProblem(`${file} names no marks: folders, and there's no settings.json to find the device's folders from. Name a folder to look at.`)

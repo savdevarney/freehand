@@ -42,6 +42,7 @@ export const COMMANDS: Record<string, Command> = {
   'add-repo': { group: 'setup', script: 'skills/setup/add-repo.ts', about: 'add Send to paper to a repo checkout' },
   'check-settings': { group: 'setup', script: 'skills/setup/check-settings.ts', about: 'check a freehand settings.json before it goes into Drive' },
   supernote: { group: 'device', script: 'src/devices/supernote/cli.ts', about: 'Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add)' },
+  remarkable: { group: 'device', script: 'cli/remarkable.ts', about: "your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). Untested on a tablet" },
   fetch: { group: 'ci', script: 'skills/read/fetch-notebooks.ts', about: 'download the notebooks that changed in Google Drive' },
 }
 

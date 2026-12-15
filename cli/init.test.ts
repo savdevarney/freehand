@@ -1,11 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import { configText, findDrives, folderSettings, repoNote } from './init.ts'
+import { desktopFolder } from '../src/devices/remarkable/fixtures/desktop.ts'
+import { configText, findDrives, findRemarkableDesktop, folderSettings, repoNote } from './init.ts'
 import { readConfig } from './config.ts'
 
 test('init finds Google Drive for desktop drives', () => {
@@ -75,4 +76,48 @@ test('init stops on an option it does not have', () => {
   const r = spawnSync(process.execPath, [join(import.meta.dirname, 'init.ts'), '--drvie', '/x'], { encoding: 'utf8' })
   assert.equal(r.status, 2)
   assert.match(r.stderr, /there is no --drvie option: did you mean --drive\?/)
+})
+
+test("init finds the reMarkable desktop app's folder: the sandboxed one first, then the older one, and only one that has documents in it", () => {
+  const home = mkdtempSync(join(tmpdir(), 'freehand-home-'))
+  assert.equal(findRemarkableDesktop(home), null)
+  const old = join(home, 'Library/Application Support/remarkable/desktop')
+  const sandboxed = join(home, 'Library/Containers/com.remarkable.desktop/Data/Library/Application Support/remarkable/desktop')
+  mkdirSync(old, { recursive: true })
+  mkdirSync(sandboxed, { recursive: true })
+  assert.equal(findRemarkableDesktop(home), null, 'folders with nothing in them are not the app\'s copy')
+  writeFileSync(join(old, 'a.metadata'), '{}')
+  assert.equal(findRemarkableDesktop(home), old)
+  writeFileSync(join(sandboxed, 'b.metadata'), '{}')
+  assert.equal(findRemarkableDesktop(home), sandboxed, 'the sandboxed app first')
+  assert.deepEqual(readdirSync(sandboxed), ['b.metadata'], 'looking writes nothing')
+})
+
+test('init for a reMarkable writes a config that reads from the desktop folder, and settings that name the tablet; no drive, no test page', async () => {
+  const desktop = await desktopFolder()
+  const records = join(mkdtempSync(join(tmpdir(), 'freehand-records-')), 'remarkable')
+  const config = join(mkdtempSync(join(tmpdir(), 'freehand-config-')), 'config.yml')
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'init.ts'), '--device', 'remarkable', '--desktop', desktop, '--drive', records, '--config', config],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  assert.equal(r.status, 0, r.stderr)
+  const c = readConfig(config)
+  assert.deepEqual([c.drive, c.notebooks, c.marks, c.settings], [records, [desktop], [desktop], join(records, 'freehand/settings.json')])
+  const s = JSON.parse(readFileSync(join(records, 'freehand/settings.json'), 'utf8'))
+  assert.deepEqual([s.tablet, s.documents.folder, s.proofs.folder, s.copies.folder, s.sent.folder, s.remarkable], ['remarkable', 'Freehand', 'Freehand/proofs', 'Freehand/study', 'freehand/sent', undefined])
+  assert.deepEqual(readdirSync(records).sort(), ['freehand'], 'only its own records folder, and nothing for the tablet\'s folders')
+  assert.ok(existsSync(join(records, 'freehand/sent')))
+  assert.match(r.stdout, /freehand remarkable pair/)
+  assert.match(r.stdout, /USB web interface/)
+  assert.match(r.stdout, /never writes/)
+  assert.doesNotMatch(r.stdout, /test page/i)
+})
+
+test('init for a reMarkable with no desktop app says what to install, in a sentence', () => {
+  const home = mkdtempSync(join(tmpdir(), 'freehand-home-'))
+  const config = join(mkdtempSync(join(tmpdir(), 'freehand-config-')), 'config.yml')
+  const r = spawnSync(process.execPath, [join(import.meta.dirname, 'init.ts'), '--device', 'remarkable', '--drive', join(home, 'rec'), '--config', config],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOME: home } })
+  assert.notEqual(r.status, 0)
+  assert.match(r.stderr, /desktop app's folder isn't on this computer.*Install reMarkable's desktop app.*--desktop/s)
+  assert.ok(!existsSync(config), 'nothing was written')
 })
