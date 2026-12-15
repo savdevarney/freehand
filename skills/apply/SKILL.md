@@ -25,6 +25,8 @@ freehand marks scan --out <scratch>/pages > <scratch>/scan.json
 
 It lists every marked PDF Freehand sent, from the folders in `~/.freehand/config.yml`, and draws each marked page. A proof to apply has `"ready": true`: ink on its Done page, and no `<record>.applied.json` yet. Each entry has the record's `source`, `version` and `done_page`; the snapshot is `<record>.md` in the sent folder. Skip to "Only when it's done" in step 2.
 
+**On a reMarkable** (early, and untested on a tablet: say so), there's no marks file to download: the ink is inside each document, read from reMarkable's desktop app's folder with `freehand marks scan`. Use that instead of the steps below, and tell the person to let the desktop app sync first.
+
 **Through the Drive connector:**
 
 1. **Open rounds:** the records in `sent/` (from `freehand/settings.json`) with `mode: proof` and no `<name>.applied.json` beside them.
