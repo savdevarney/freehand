@@ -45,7 +45,7 @@ What each piece is: the repo's `README.md`. What the connectors can and can't do
 
 Ask only what you can't find yourself, and offer the usual answer for each:
 
-1. **Which e-ink device?** A Supernote, or another e-ink device that syncs a Google Drive folder. Reading pages and marks back is Supernote-only for now.
+1. **Which e-ink device?** A Supernote; a reMarkable (early, and untested on a tablet: see below); or another e-ink device that syncs a Google Drive folder, for sending only. Reading pages and marks back works on a Supernote, and on a reMarkable through its desktop app.
 2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
 3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Sending a Doc from inside the Doc (the panel, or a tag) needs the script; a Doc downloaded as markdown, markdown files and articles need only the command. Reading needs only the command.
 4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).

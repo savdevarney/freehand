@@ -11,7 +11,7 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| **A device** | Supernote | reMarkable, Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/`, `skills/read/`, `skills/apply/` |
+| **A device** | Supernote; a reMarkable (early, untested on a tablet) | Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/`, `skills/read/`, `skills/apply/` |
 | **A way in** | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | **A page** | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | **A place** | Google Drive, in the cloud or synced to disk | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |

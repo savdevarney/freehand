@@ -5,8 +5,8 @@ sidebar:
   order: 9
 ---
 
-:::caution[Untested on a tablet]
-Everything on this page is written from the open reMarkable projects' code and checked against made-up files and fake servers. It hasn't been tried on a reMarkable yet, so expect something to need a fix. Try it in this order, and say what happened in [an issue](https://github.com/savdevarney/freehand/issues):
+:::caution[Early, and untested on a tablet]
+reMarkable support is new and early. Everything on this page is written from the open reMarkable projects' code and checked against made-up files and fake servers. It hasn't been tried on a reMarkable yet, so expect something to need a fix. Try it in this order, and say what happened in [an issue](https://github.com/savdevarney/freehand/issues):
 
 1. `freehand remarkable status`. It changes nothing, and says what Freehand can reach.
 2. Send **one** PDF: `freehand send <file.md>`. See that it arrives, before anything else.
