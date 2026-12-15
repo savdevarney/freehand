@@ -7,6 +7,9 @@ import {
   CloudStore, CloudWriteError, RemarkableCloud, crc32c, crc32cHeader, hashEntries, parseIndex, registerDevice, serializeDocIndex, withPageCount, type IndexEntry,
 } from './cloud.ts'
 
+/** The store's name for a document's own ink: `<pdf>.mark`. */
+const marks = (pdf: string): string[] => [`${pdf}.mark`]
+
 const sha = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex')
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s)
 const str = (b: Uint8Array): string => new TextDecoder().decode(b)
@@ -298,7 +301,7 @@ const entry = (mode: 'copy' | 'proof', setting: 'documents' | 'copies' | 'proofs
 
 async function place(fake: FakeCloud, e: PaperEntry, pdf: Uint8Array, opts: { ours?: (id: string) => boolean; last?: string | null; stamp?: string } = {}): Promise<ReturnType<typeof placeEntry>> {
   const store = await CloudStore.load(fake.client())
-  const placed = placeEntry(store, e, pdf, roots, opts.stamp ?? '2026-12-14T100000', () => opts.last ?? null, opts.ours ?? (() => false))
+  const placed = placeEntry(store, e, pdf, roots, opts.stamp ?? '2026-12-14T100000', () => opts.last ?? null, opts.ours ?? (() => false), marks)
   await store.flush()
   return placed
 }

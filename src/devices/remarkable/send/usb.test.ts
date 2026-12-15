@@ -5,6 +5,9 @@ import type { AddressInfo } from 'node:net'
 import { placeEntry, type PaperEntry, type Roots } from '../../../place.ts'
 import { DEFAULT_USB_HOST, RemarkableUsb, UsbStore } from './usb.ts'
 
+/** The store's name for a document's own ink: `<pdf>.mark`. */
+const marks = (pdf: string): string[] => [`${pdf}.mark`]
+
 /** The tablet's USB web page as a fake, on 127.0.0.1. */
 const seen: { method: string; url: string; type: string; body: Buffer }[] = []
 let busy = 0 // answer this many GETs with 408 first
@@ -105,7 +108,7 @@ test('store: a proof at the top level is uploaded on flush; one already there is
   seen.length = 0
   const store = await UsbStore.load(usb())
   const pdf = new TextEncoder().encode('%PDF proof')
-  assert.deepEqual(placeEntry(store, entry('proof', 'plan - proof 1.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => false), { fileId: 'usb:plan - proof 1.pdf', created: true })
+  assert.deepEqual(placeEntry(store, entry('proof', 'plan - proof 1.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => false, marks), { fileId: 'usb:plan - proof 1.pdf', created: true })
   assert.equal(seen.filter((s) => s.method === 'POST').length, 0, 'nothing is sent until flush')
   await store.flush()
   assert.equal(seen.filter((s) => s.method === 'POST').length, 1)
@@ -113,7 +116,7 @@ test('store: a proof at the top level is uploaded on flush; one already there is
   assert.equal(seen.filter((s) => s.method === 'POST').length, 1, 'and once')
 
   // A proof by a name that is on the tablet already: kept.
-  const again = placeEntry(store, entry('proof', 'Reading.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => false)
+  const again = placeEntry(store, entry('proof', 'Reading.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => false, marks)
   assert.deepEqual(again, { fileId: 'd2', already: true })
 })
 
@@ -132,7 +135,7 @@ test("store: what the page can't do is said, naming what to use", async () => {
   // A reading copy that is already there can't be replaced, and can't be kept first.
   assert.throws(() => store.replace(), /can't replace.*cloud/)
   assert.throws(() => store.copy(), /can't copy.*cloud/)
-  assert.throws(() => placeEntry(store, entry('copy', 'Reading.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => true), /can't replace/)
+  assert.throws(() => placeEntry(store, entry('copy', 'Reading.pdf', { folder: { path: '/', id: '/' } }), pdf, roots, 's', none, () => true, marks), /can't replace/)
   // The same name twice would make a second document beside the first.
   store.create('', 'Fresh.pdf', pdf)
   assert.throws(() => store.create('', 'Fresh.pdf', pdf), /already on the reMarkable/)
