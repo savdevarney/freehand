@@ -11,9 +11,10 @@
  * disk, the desktop app's copy and a zip all look the same to it.
  */
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { InkLayer, MarkedPage, Notebook, NotebookPage, Warn } from '../device.ts'
+import type { DeviceDocument, InkLayer, ListedDocument, MarkedPage, Notebook, NotebookPage, Warn } from '../device.ts'
+import { folderDocument } from '../document.ts'
 import type { Gray } from '../../ink/raster.ts'
 import { drawScene, paperOf } from './draw.ts'
 import { olderThanKnown, parseRm, rmVersion, type Scene } from './rm.ts'
@@ -315,4 +316,64 @@ export function folderFiles(folder: string): DocumentFiles {
       try { return readFileSync(join(folder, name)) } catch { return undefined }
     },
   }
+}
+
+/**
+ * The files of a `DeviceDocument` as `DocumentFiles`. A document of one `.rmdoc` (the zip the
+ * tablet's web page and the cloud hand out) is opened; any other is its files as they are.
+ */
+export function documentFiles(document: DeviceDocument): DocumentFiles {
+  const names = document.files()
+  if (names.length === 1 && /\.rmdoc$/i.test(names[0])) return zipFiles(document.read(names[0]))
+  const have = new Set(names)
+  return {
+    list: () => names,
+    read: (name) => (have.has(name) ? document.read(name) : undefined),
+  }
+}
+
+// Listing a folder ------------------------------------------------------------------------------
+
+/**
+ * The documents in a folder laid out as xochitl lays it out (the desktop app's copy, or the
+ * tablet's own): each notebook and PDF with the name the person sees, the folder it is in, and a
+ * handle on its files. Folders themselves are not listed, only their names are used for `folder`;
+ * the trash and anything deleted on the tablet are left out. Two documents of one name in one
+ * folder get the start of their id after the name, so a name is always one document.
+ */
+export function listFolder(folder: string, warn: Warn = console.error): ListedDocument[] {
+  const files = folderFiles(folder)
+  const names = files.list()
+  const all = new Map(listDocuments(files).map((d) => [d.id, d]))
+  const pathOf = (id: string, depth = 0): string | undefined => {
+    const doc = all.get(id)
+    if (!doc || depth > 32) return undefined
+    if (doc.parent === 'trash') return undefined
+    const above = doc.parent === '' ? '' : pathOf(doc.parent, depth + 1)
+    if (above === undefined) return undefined // in a folder that is in the trash, or is gone
+    return above ? `${above}/${doc.name}` : doc.name
+  }
+  const listed: ListedDocument[] = []
+  for (const doc of all.values()) {
+    if (doc.folder || doc.parent === 'trash') continue
+    const folderPath = doc.parent === '' ? '' : pathOf(doc.parent)
+    if (folderPath === undefined) continue
+    let kind: 'notebook' | 'pdf' | 'other' = 'other'
+    let content: Json | undefined
+    try { content = json(files, `${doc.id}.content`) } catch (e) { warn(`${doc.name}: ${(e as Error).message}`) }
+    const fileType = text(content?.fileType) || (names.includes(`${doc.id}.pdf`) ? 'pdf' : 'notebook')
+    if (fileType === 'notebook' || fileType === 'pdf') kind = fileType
+    const mine = names.filter((n) => n === `${doc.id}.metadata` || n === `${doc.id}.content` || n === `${doc.id}.pdf` || n.startsWith(`${doc.id}/`))
+    const ink = mine.some((n) => n.startsWith(`${doc.id}/`) && n.endsWith('.rm'))
+    const modified = doc.modified ?? (() => { try { return statSync(join(folder, `${doc.id}.metadata`)).mtime.toISOString() } catch { return '' } })()
+    listed.push({
+      name: doc.name, folder: folderPath, kind, changed: modified, ink, id: doc.id,
+      document: () => folderDocument(folder, mine, doc.name),
+      pdf: () => files.read(`${doc.id}.pdf`),
+    })
+  }
+  const same = new Map<string, number>()
+  for (const d of listed) same.set(`${d.folder}/${d.name}`, (same.get(`${d.folder}/${d.name}`) ?? 0) + 1)
+  return listed.map((d) => ((same.get(`${d.folder}/${d.name}`) ?? 0) > 1 ? { ...d, name: `${d.name} (${d.id.slice(0, 8)})` } : d))
+    .sort((a, b) => `${a.folder}/${a.name}`.localeCompare(`${b.folder}/${b.name}`))
 }

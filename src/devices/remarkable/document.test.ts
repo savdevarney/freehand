@@ -5,7 +5,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { isBlank } from '../../ink/raster.ts'
 import { folderFiles, listDocuments, marks, memoryFiles, notebook, pdfOf, readDocument, zipFiles } from './document.ts'
+import { desktopFolder } from './fixtures/desktop.ts'
 import { emptyPage, metadata, sample, zip } from './fixtures/make.ts'
+import { PDFDocument } from 'pdf-lib'
+import { bytesDocument, readMarks } from '../document.ts'
 import { remarkable } from './index.ts'
 
 const json = JSON.stringify
@@ -124,17 +127,17 @@ test('documents and folders are listed from their metadata; deleted ones and the
 })
 
 test('an .rmdoc, a zip of the same files, is read through the Reader the other devices have', () => {
-  const book = remarkable.notebook(zip({
+  const book = remarkable.notebook(bytesDocument('Zipped.rmdoc', zip({
     'nb.metadata': metadata('Zipped'), 'nb.content': json({ fileType: 'notebook', cPages: { pages: [{ id: 'p1' }] } }),
     'nb/p1.rm': sample('Wikipedia_highlighted_p1.rm'),
-  }), () => {})
+  })), () => {})
   assert.equal(book.id, 'nb')
   assert.ok(!isBlank(book.pages[0].picture()))
   const pdf = zip({
     'pdf1.metadata': metadata('Proof'), 'pdf1.content': json({ fileType: 'pdf', cPages: { pages: [{ id: 'a', redir: { value: 2 } }] } }),
     'pdf1.pdf': '%PDF', 'pdf1/a.rm': sample('Wikipedia_highlighted_p1.rm'),
   }, false)
-  assert.deepEqual(remarkable.marks(pdf, () => {}).map((m) => m.page), [3])
+  assert.deepEqual(remarkable.marks(bytesDocument('Proof.rmdoc', pdf), () => {}).map((m) => m.page), [3])
   assert.equal(new TextDecoder().decode(pdfOf(zipFiles(pdf))), '%PDF')
 })
 
@@ -148,4 +151,51 @@ test('a folder on disk laid out the way xochitl lays it out is read the same', (
   assert.equal(notebook(files).pages.length, 1)
   assert.ok(!isBlank(notebook(files).pages[0].picture()))
   assert.equal(files.read('../etc/passwd'), undefined)
+})
+
+test("a desktop app's folder is listed by the names the person sees, with their folders; the trash and folders themselves are not documents", async () => {
+  const dir = await desktopFolder()
+  const list = remarkable.list!(dir)
+  assert.deepEqual(list.map((d) => [d.folder, d.name, d.kind, d.ink, d.id]), [
+    ['', 'Reading - proof 1', 'pdf', true, 'pdf1'],
+    ['', 'Unmarked', 'pdf', false, 'pdf2'],
+    ['Work', 'Journal', 'notebook', true, 'nb1'],
+  ])
+  assert.equal(list[0].changed, '2025-12-14T08:13:20.000Z')
+  // The handle reads only its own document's files.
+  const doc = list[2].document()
+  assert.deepEqual(doc.files().sort(), ['nb1.content', 'nb1.metadata', 'nb1/p1.rm'])
+  assert.equal(remarkable.notebook(doc, () => {}).pages.length, 2)
+  assert.equal(new TextDecoder().decode(list[0].pdf()!.slice(0, 5)), '%PDF-')
+})
+
+test('two documents of one name in one folder are told apart by the start of their id', async () => {
+  const dir = await desktopFolder()
+  for (const id of ['aaaaaaaa-1', 'bbbbbbbb-2']) {
+    writeFileSync(join(dir, `${id}.metadata`), metadata('Notes'))
+    writeFileSync(join(dir, `${id}.content`), json({ fileType: 'notebook', cPages: { pages: [] } }))
+  }
+  assert.deepEqual(remarkable.list!(dir).filter((d) => d.name.startsWith('Notes')).map((d) => d.name), ['Notes (aaaaaaaa)', 'Notes (bbbbbbbb)'])
+})
+
+test('a document in a folder that is in the trash is in the trash', async () => {
+  const dir = await desktopFolder()
+  writeFileSync(join(dir, 'ft.metadata'), metadata('Bin folder', { type: 'CollectionType', parent: 'trash' }))
+  writeFileSync(join(dir, 'in.metadata'), metadata('Inside', { parent: 'ft' }))
+  writeFileSync(join(dir, 'in.content'), json({ fileType: 'notebook' }))
+  assert.equal(remarkable.list!(dir).some((d) => d.name === 'Inside'), false)
+})
+
+test("a PDF's marks are measured against the PDF's own page size when the reader is told it", async () => {
+  const dir = await desktopFolder()
+  const doc = remarkable.list!(dir)[0]
+  assert.equal(remarkable.needsPdfSize, true)
+  const sized = await readMarks(remarkable, doc.document(), doc.pdf(), () => {})
+  assert.deepEqual(sized.map((m) => m.page), [2])
+  assert.equal(sized[0].picture().width, Math.round(432 / 0.3177), "the 6 x 8 in PDF the document carries")
+  const bigger = await PDFDocument.create()
+  bigger.addPage([612, 792])
+  bigger.addPage([612, 792])
+  const letter = await readMarks(remarkable, doc.document(), await bigger.save(), () => {})
+  assert.equal(letter[0].picture().width, Math.round(612 / 0.3177))
 })

@@ -145,7 +145,7 @@ function treeOf(entries: UsbEntry[]): Tree {
   })))
 }
 
-const USE_CLOUD = 'use the cloud route (cloud.ts) for that'
+const USE_CLOUD = 'send through the reMarkable cloud for that ("remarkable": { "send": "cloud" } in settings.json, after `freehand remarkable pair`)'
 
 /**
  * src/place.ts's Store over the USB web page, as far as the page goes. Reads come from a listing
