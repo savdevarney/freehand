@@ -347,3 +347,16 @@ export async function openPdf(bytes: Uint8Array): Promise<Pdf> {
     },
   }
 }
+
+/**
+ * The size of each page of a PDF in points, as it is shown (its crop box, turned if the page is
+ * rotated), from the first page. Reads the page tree only, so it is quick: no text, no drawing.
+ */
+export async function pdfPageSizes(bytes: Uint8Array): Promise<{ width: number; height: number }[]> {
+  const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  return doc.getPages().map((page) => {
+    const { width, height } = page.getCropBox()
+    const turned = Math.abs(page.getRotation().angle) % 180 === 90
+    return turned ? { width: height, height: width } : { width, height }
+  })
+}

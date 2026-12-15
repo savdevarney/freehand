@@ -47,3 +47,34 @@ test('a Supernote reader takes a document: the one file a notebook is, and the o
   assert.deepEqual(DEVICES.supernote.reader.marks(doc).map((m) => m.page), [2])
   assert.deepEqual(DEVICES.supernote.reader.marks(folderDocument(dir, ['Reading.pdf.mark'])).map((m) => m.page), [2], 'the same document, listed from its folder')
 })
+
+test('the reMarkable profile: a tablet that is sent to directly, whose ink is kept inside its documents', () => {
+  const d = DEVICES.remarkable
+  assert.equal(deviceNamed('remarkable'), d)
+  assert.equal(d.name, 'remarkable')
+  assert.equal(d.sends, 'direct')
+  assert.equal(DEVICES.supernote.sends, undefined, 'a Supernote is sent to through a synced folder, as it always was')
+  assert.deepEqual(d.page, { width: 6, height: 8 }, "3:4, as Freehand's own page is, for a reMarkable 2 and a Paper Pro both")
+  assert.equal(pageLayout(resolvePage([]), d.page).width, 6)
+  assert.deepEqual(d.folders, { notebooks: '', documents: 'Freehand' })
+
+  // A document's ink: the desktop app rewrites its .metadata, and the PDF's marks are named as a Supernote's are, virtually.
+  assert.equal(d.inkFiles('abc.metadata'), true)
+  assert.equal(d.inkFiles('abc.pdf'), false)
+  assert.deepEqual(d.marksFor('Reading.pdf'), ['Reading.pdf.mark'])
+  assert.equal(d.marksOf('Reading.pdf.mark'), 'Reading.pdf')
+  assert.equal(d.marksOf('abc.metadata'), null)
+  assert.equal(wantedFile('abc.metadata', [], d), true)
+  assert.equal(wantedFile('abc.metadata', ['abc.metadata'], d), false)
+  assert.deepEqual(marksFiles(d, '/virtual/Reading.pdf'), ['/virtual/Reading.pdf.mark'])
+})
+
+test('a reMarkable reader takes a document, whether it is files in a folder or one .rmdoc, and lists a folder', () => {
+  const reader = DEVICES.remarkable.reader
+  assert.equal(typeof reader.list, 'function', 'it lists its documents: its files are named by id')
+  assert.equal(DEVICES.supernote.reader.list, undefined, "a Supernote's documents are its folder's files")
+  assert.equal(reader.needsPdfSize, true)
+  assert.equal(DEVICES.supernote.reader.needsPdfSize, undefined)
+  const doc = folderDocument('/nowhere', ['n.metadata', 'n.content'], 'Empty')
+  assert.throws(() => reader.notebook(doc), /ENOENT|no such file/, 'it reads through the document, so an unreadable file is the document\'s own error')
+})

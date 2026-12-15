@@ -104,11 +104,50 @@ export interface DeviceDocument {
   read(file: string): Uint8Array
 }
 
+/** What a reader may be told about the PDF the marks are on. */
+export interface MarksOptions {
+  /** How big the PDF's page is, in points, from 1. Only a reader with `needsPdfSize` uses it. */
+  pdfPageSize?: (page: number) => { width: number; height: number } | undefined
+}
+
+/**
+ * One document a device keeps, as the person sees it: its name, the folder it is in, what it is,
+ * when it changed, and a handle that reads its files. A device whose files are named by id (a
+ * reMarkable) lists its documents this way; a device with no list is its folder's files, each
+ * file one document, as a Supernote's are (src/devices/document.ts).
+ */
+export interface ListedDocument {
+  /** The name the person sees, without an extension. Unique in its folder. */
+  name: string
+  /** The folder it is in as the person sees it, from the top: '' at the top, otherwise 'Books/Reading'. */
+  folder: string
+  /** A notebook, a PDF (which may have marks on it) or something else the device keeps. */
+  kind: 'notebook' | 'pdf' | 'other'
+  /** When it last changed (ISO 8601), or '' when the device doesn't say. */
+  changed: string
+  /** Whether anything is written on it. A PDF with no ink has no marks to read. */
+  ink: boolean
+  /** The device's own id for it. */
+  id: string
+  /** The files of the document: what `Reader.notebook` and `Reader.marks` read. */
+  document(): DeviceDocument
+  /** The PDF itself, for a PDF. */
+  pdf(): Uint8Array | undefined
+}
+
 export interface Reader {
   /** Reads a notebook. */
   notebook(document: DeviceDocument, warn?: Warn): Notebook
   /** Reads the marks made on a PDF, from the document of the files the device keeps them in. */
-  marks(document: DeviceDocument, warn?: Warn): MarkedPage[]
+  marks(document: DeviceDocument, warn?: Warn, options?: MarksOptions): MarkedPage[]
+  /** True when `marks` needs `options.pdfPageSize`: the ink is measured against the PDF's page. */
+  needsPdfSize?: boolean
+  /**
+   * The documents in a folder of this device's files, when they are not simply the folder's files
+   * (a reMarkable's folder holds `<id>.metadata`, `<id>.content` and `<id>/`, and the names are in
+   * the metadata). Left out by a device whose documents are its files.
+   */
+  list?(folder: string, warn?: Warn): ListedDocument[]
 }
 
 /** A device: its facts, and the reader that turns its files into pages and marks. */
