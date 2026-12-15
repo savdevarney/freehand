@@ -1,9 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { main, notebooksIn } from './read-pages.ts'
+import { DEVICES } from '../../src/devices/index.ts'
+import { desktopFolder } from '../../src/devices/remarkable/fixtures/desktop.ts'
+import { metadata } from '../../src/devices/remarkable/fixtures/make.ts'
+import { listedNotebooks, main, notebooksIn } from './read-pages.ts'
 
 const FIXTURE = join(import.meta.dirname, '../../src/devices/supernote/fixtures/blank-a6x-3.26.40-two-pages.note')
 
@@ -48,3 +51,54 @@ test('pages scan runs bare: the notebooks and the state folder come from the con
   assert.equal(main(['--state', other, 'scan', join(top, 'drive', 'Supernote', 'Note', 'Ideas.note'), '--out', out, '--json'], () => {}, () => {}), 0)
   assert.ok(existsSync(join(other, 'ideas.json')))
 })
+
+test("a reMarkable's notebooks are found in the desktop app's folder by the names the tablet shows, and the folder is never written", async () => {
+  const desktop = await desktopFolder()
+  const top = mkdtempSync(join(tmpdir(), 'freehand-pages-rm-'))
+  const state = join(top, 'state')
+  const before = snapshotOf(desktop)
+  const config = join(top, 'config.yml')
+  mkdirSync(join(top, 'drive', 'freehand'), { recursive: true })
+  writeFileSync(join(top, 'drive', 'freehand', 'settings.json'), JSON.stringify({ freehand: 1, tablet: 'remarkable' }))
+  writeFileSync(config, `drive: ${join(top, 'drive')}\nsettings: freehand/settings.json\nnotebooks: [${desktop}]\non:\n  pages: {state: ${state}}\n`)
+
+  const found = listedNotebooks(desktop, [], DEVICES.remarkable)
+  assert.deepEqual(found.map((d) => `${d.folder}/${d.name}`), ['Work/Journal'], 'notebooks only: no PDFs, no trash, no folders')
+  assert.throws(() => listedNotebooks(join(desktop, 'nb1.metadata'), [], DEVICES.remarkable), /found in a folder/)
+  assert.deepEqual(listedNotebooks(desktop, ['journal'], DEVICES.remarkable), [], 'a notebook the person left out stays out')
+
+  const out = join(top, 'out')
+  const printed: string[] = []
+  assert.equal(main(['scan', '--config', config, '--out', out, '--json'], (l) => printed.push(l), () => {}), 0)
+  const report = JSON.parse(printed.join('\n')) as { notebooks: { notebook: string; file: string; pages: number; counts: { new: number; blank: number }; waiting: { page: number; picture: string }[] }[] }
+  assert.deepEqual(report.notebooks.map((n) => [n.notebook, n.file, n.pages, n.counts.new, n.counts.blank]), [['work-journal', 'Work/Journal', 2, 2, 1]])
+  assert.ok(existsSync(report.notebooks[0].waiting[0].picture))
+  assert.deepEqual(readdirSync(state), ['work-journal.json'])
+  assert.deepEqual(snapshotOf(desktop), before, 'the desktop app\'s folder is read only')
+
+  // A second scan finds nothing new; moved to another folder on the tablet, the notebook keeps its state.
+  const scanAgain = (): { notebooks: { notebook: string; waiting: unknown[]; counts: { new: number; unchanged: number } }[] } => {
+    const lines: string[] = []
+    main(['scan', '--config', config, '--out', out, '--json'], (x) => lines.push(x), () => {})
+    return JSON.parse(lines.join('\n'))
+  }
+  const again = scanAgain()
+  assert.equal(again.notebooks[0].waiting.length, 1, 'a page still waiting is drawn again, as it is for a Supernote')
+  writeFileSync(join(desktop, 'nb1.metadata'), metadata('Journal', { parent: '' }))
+  const moved = scanAgain()
+  assert.deepEqual(moved.notebooks.map((n) => [n.notebook, n.counts.new, n.counts.unchanged]), [['work-journal', 0, 2]], 'moved on the tablet: the same notebook, with the state it had')
+})
+
+/** Every file under a folder, with its size and time, to show that nothing was written. */
+function snapshotOf(dir: string): string[] {
+  const all: string[] = []
+  const walk = (d: string): void => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const p = join(d, e.name)
+      if (e.isDirectory()) walk(p)
+      else all.push(`${p}:${statSync(p).size}:${statSync(p).mtimeMs}`)
+    }
+  }
+  walk(dir)
+  return all.sort()
+}

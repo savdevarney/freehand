@@ -36,6 +36,9 @@
  * `skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
  * scan of an old notebook.
  *
+ * On a reMarkable, `notebooks:` names the desktop app's folder. Its notebooks are found there by the
+ * names the tablet shows, with their folders. The folder is read and never written.
+ *
  * A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
  * skills/apply/read-marks.ts for those.
  */
@@ -44,7 +47,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readArgs, UsageError } from '../../src/args.ts'
 import { notesOf, runCommand } from '../../src/command.ts'
-import type { Device } from '../../src/devices/device.ts'
+import type { Device, ListedDocument } from '../../src/devices/device.ts'
 import { deviceNamed } from '../../src/devices/index.ts'
 import { Problem, Store, scan, setStatus, status } from '../../src/ink/pages.ts'
 import { wantsJson } from '../../src/output.ts'
@@ -60,6 +63,16 @@ export function notebooksIn(at: string, exclude: readonly string[] = [], device:
     if (e.isDirectory()) return notebooksIn(join(at, e.name), exclude, device)
     return device.marksOf(e.name) === null && wantedFile(e.name, exclude, device) ? [join(at, e.name)] : []
   })
+}
+
+/**
+ * The notebooks in a folder, for a device whose documents are not its files (a reMarkable's, which
+ * the device lists by the names the person sees). The folder is read, never written.
+ */
+export function listedNotebooks(at: string, exclude: readonly string[], device: Device, warn: (line: string) => void = console.error): ListedDocument[] {
+  if (!existsSync(at)) throw new Problem(`nothing at ${at}`)
+  if (!statSync(at).isDirectory()) throw new Problem(`${at} is a file: a ${device.name}'s notebooks are found in a folder (its desktop app's)`)
+  return (device.reader.list?.(at, warn) ?? []).filter((d) => d.kind === 'notebook' && !exclude.includes(d.name.toLowerCase()))
 }
 
 export function main(argv: string[], log: (line: string) => void = console.log, say: (line: string) => void = console.error): number {
@@ -79,7 +92,7 @@ export function main(argv: string[], log: (line: string) => void = console.log, 
     const from = rest.length ? rest : config()?.notebooks ?? []
     if (!from.length) throw new Problem(`name a notebook or a folder to scan, or run \`freehand init\` to write ${DEFAULT_CONFIG} with your notebooks: in it`)
     const device = deviceNamed(tabletIn(config()?.settings))
-    const files = from.flatMap((f) => notebooksIn(f, config()?.exclude, device))
+    const files = from.flatMap((f): (string | ListedDocument)[] => (device.reader.list ? listedNotebooks(f, config()?.exclude ?? [], device, say) : notebooksIn(f, config()?.exclude, device)))
     if (!files.length) throw new Problem(`no notebooks in ${from.join(', ')}`)
     const folder = out ?? mkdtempSync(join(tmpdir(), 'freehand-pages-'))
     const notebooks = scan(store, device, files, folder, since, say, template) // it says a line for each notebook

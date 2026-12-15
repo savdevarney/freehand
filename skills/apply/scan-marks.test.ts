@@ -1,13 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { encodeRle, sampleFile } from '../../src/devices/supernote/fixtures/sample.ts'
 import { buildRecord } from '../../src/core.ts'
 import type { Device } from '../../src/devices/device.ts'
+import { DEVICES } from '../../src/devices/index.ts'
+import { desktopFolder } from '../../src/devices/remarkable/fixtures/desktop.ts'
 import { supernoteFacts } from '../../src/devices/supernote/files.ts'
 import { gray, type Gray } from '../../src/ink/raster.ts'
 import { closeMain, main, scanMarks, summary, type ScannedPdf } from './scan-marks.ts'
@@ -237,4 +239,33 @@ test('another device\'s marks are found, read and listed through its profile, wi
   assert.deepEqual(scanned.map((s) => [s.pdf, s.marked_at, s.pages.map((p) => p.page)]), [[pdf, '2026-12-06T10:00:00+00:00', [2]]], 'the newest of its files is when it was marked')
   assert.deepEqual((await scanMarks({ folders: [`${pdf}.ink`], device: other })).map((s) => s.pdf), [pdf], 'a marks file named is found the same way')
   assert.deepEqual((await scanMarks({ folders: [d.study] })).map((s) => s.pages.map((p) => p.page)), [[1]], 'and a Supernote still reads its own')
+})
+
+test("a reMarkable's marks are read from the desktop app's folder: PDFs by the names the tablet shows, drawn over the PDF it carries, and the folder is never written", async () => {
+  const desktop = await desktopFolder()
+  const top = mkdtempSync(join(tmpdir(), 'freehand-scan-rm-'))
+  const sentDir = join(top, 'sent')
+  mkdirSync(sentDir)
+  // Freehand sent this proof to the tablet; the record names the PDF as the tablet shows it.
+  const record = buildRecord({ title: 'Reading', mode: 'proof', round: 1, date: '2026-12-01', sentAt: '2026-12-01T09:00:00Z', source: { label: 'plan.md', kind: 'file', path: 'plan.md' }, version: 'v1', pages: 2, images: [], sha256: null, madeBy: 'freehand-render' })
+  assert.equal(record.pdf, 'Reading - proof 1.pdf')
+  writeFileSync(join(sentDir, `${record.name}.json`), JSON.stringify(record))
+  const before = readdirSync(desktop, { recursive: true }).sort()
+  const mtimes = readdirSync(desktop).map((f) => statSync(join(desktop, f)).mtimeMs)
+
+  const device = DEVICES.remarkable
+  const scanned = await scanMarks({ folders: [desktop], sent: sentDir, device, state: join(top, 'state'), out: join(top, 'out') })
+  assert.deepEqual(scanned.map((s) => [basename(s.pdf), s.pages.map((p) => p.page), s.title, s.mode, s.round, s.marked_at]),
+    [['Reading - proof 1.pdf', [2], 'Reading', 'proof', 1, '2025-12-14T08:13:20+00:00']], 'the PDF with ink only: not the unmarked one, the notebook or the trash')
+  assert.equal(scanned[0].pages[0].state, 'new')
+  const picture = scanned[0].pages[0].picture!
+  assert.ok(existsSync(picture) && picture.startsWith(join(top, 'out')), 'drawn over the PDF the document carries')
+  assert.deepEqual(summary(scanned), ['Reading - proof 1.pdf: 1 page marked | last marked 2025-12-14 | new 1 | changed 0 | unchanged 0 | proof 1 | Done page marked: ready to apply'], "the Done page is the last, and it has ink: ready, as for a Supernote")
+  assert.deepEqual(states(await scanMarks({ folders: [desktop], device, state: join(top, 'state') })), [['2:unchanged']], 'drawn once, so seen')
+  assert.deepEqual(readdirSync(desktop, { recursive: true }).sort(), before)
+  assert.deepEqual(readdirSync(desktop).map((f) => statSync(join(desktop, f)).mtimeMs), mtimes, 'the desktop app\'s folder is read only')
+
+  await assert.rejects(scanMarks({ folders: [join(desktop, 'pdf1.pdf')], device }), /is a file: a remarkable's marks are found in a folder/)
+  await assert.rejects(scanMarks({ folders: [join(top, 'nothing')], device }), /nothing at/)
+  assert.deepEqual(await scanMarks({ folders: [desktop], device, exclude: ['reading - proof 1'] }), [], 'a PDF the person left out stays out')
 })

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Device, MarkedPage } from '../../src/devices/device.ts'
-import { folderDocument, marksFiles } from '../../src/devices/document.ts'
+import { folderDocument, marksFiles, readMarks } from '../../src/devices/document.ts'
 import { deviceNamed } from '../../src/devices/index.ts'
 import type { Mode, SentRecord, SourceRef } from '../../src/core.ts'
 import type { Marked } from '../../src/ink/marks.ts'
@@ -197,6 +197,49 @@ function appliedOn(sent: string, name: string): string | boolean {
   try { return (JSON.parse(readFileSync(file, 'utf8')) as { applied?: string }).applied ?? true } catch { return true }
 }
 
+/** A marked PDF found in a folder: where it is remembered, when its marks last changed, and how its marks are read. */
+interface Found {
+  /** The PDF's path. For a device that lists its documents it is the document's place in the folder, and no file. */
+  pdf: string
+  key: string
+  markedAt: string
+  /** The PDF's own bytes, for a PDF that has no file of its own to open. */
+  pdfBytes?: Uint8Array
+  read(): Promise<MarkedPage[]>
+}
+
+/** The marked PDFs under one folder or file the person named. */
+function* foundIn(root: string, o: ScanOptions, device: Device): Generator<Found> {
+  if (device.reader.list) {
+    // A device that lists its documents: a reMarkable's desktop folder. Read, never written.
+    if (!existsSync(root)) throw new ScanProblem(`nothing at ${root}`)
+    if (!statSync(root).isDirectory()) throw new ScanProblem(`${root} is a file: a ${device.name}'s marks are found in a folder (its desktop app's)`)
+    for (const doc of device.reader.list(root)) {
+      if (doc.kind !== 'pdf' || !doc.ink || (o.exclude ?? []).includes(doc.name.toLowerCase())) continue
+      const name = `${doc.name}.pdf`
+      const bytes = doc.pdf()
+      yield {
+        pdf: join(root, ...(doc.folder ? doc.folder.split('/') : []), name),
+        key: doc.folder ? `${doc.folder}/${name}` : name,
+        markedAt: iso(Date.parse(doc.changed) || 0),
+        ...(bytes ? { pdfBytes: bytes } : {}),
+        read: () => readMarks(device.reader, doc.document(), bytes),
+      }
+    }
+    return
+  }
+  for (const mark of markFiles(root, o.exclude, device)) {
+    const pdf = pdfOf(device, mark)
+    const files = marksFiles(device, pdf).filter((file) => existsSync(file))
+    yield {
+      pdf,
+      key: keyOf(pdf, device.marksOf(basename(root)) !== null ? pdf : root, o.drive),
+      markedAt: iso(Math.max(...files.map((file) => statSync(file).mtimeMs))),
+      read: () => Promise.resolve(device.reader.marks(folderDocument(dirname(files[0]), files.map((file) => basename(file))))),
+    }
+  }
+}
+
 /**
  * Looks at every marked PDF. Lists each with its marked pages; with `since`, only the pages that
  * changed on or after that day. With `out`, draws the pages listed (with a state folder and no
@@ -215,13 +258,10 @@ export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
   const result: ScannedPdf[] = []
 
   for (const root of o.folders.map((f) => resolve(f))) {
-    for (const found of markFiles(root, o.exclude, device)) {
-      const pdf = pdfOf(device, found)
+    for (const found of foundIn(root, o, device)) {
+      const { pdf, key, markedAt } = found
       if (seen.has(pdf)) continue
       seen.add(pdf)
-      const files = marksFiles(device, pdf).filter((file) => existsSync(file))
-      const key = keyOf(pdf, device.marksOf(basename(root)) !== null ? pdf : root, o.drive)
-      const markedAt = iso(Math.max(...files.map((file) => statSync(file).mtimeMs)))
       const entry: ScannedPdf = { pdf, marked_at: markedAt, pages: [] }
       const record = byPath.get(pdf) ?? byName.get(basename(pdf))
       if (o.sentOnly && !record) continue
@@ -231,7 +271,7 @@ export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
 
       let marked: { page: MarkedPage; ink: Gray }[]
       try {
-        marked = device.reader.marks(folderDocument(dirname(files[0]), files.map((file) => basename(file)))).map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)).sort((a, b) => a.page.page - b.page.page)
+        marked = (await found.read()).map((page) => ({ page, ink: page.picture() })).filter((m) => !isBlank(m.ink)).sort((a, b) => a.page.page - b.page.page)
       } catch (e) {
         result.push({ ...entry, problem: (e as Error).message })
         continue
@@ -262,7 +302,7 @@ export async function scanMarks(o: ScanOptions): Promise<ScannedPdf[]> {
         for (let n = 2; dirs.has(dir); n++) dir = `${dir.replace(/-\d+$/, '')}-${n}`
         dirs.add(dir)
         const numbers = new Set(drawn.map((p) => p.page))
-        for (const read of await drawMarked(pdf, marked.filter((m) => numbers.has(m.page.page)), join(o.out, dir))) {
+        for (const read of await drawMarked(found.pdfBytes ?? pdf, marked.filter((m) => numbers.has(m.page.page)), join(o.out, dir))) {
           Object.assign(listed.find((p) => p.page === read.page)!, { picture: read.picture, page_text: read.page_text, marked: read.marked, handwriting: read.handwriting })
         }
         // A page counts as seen once it has been drawn for someone to read. Comparing with a commit changes nothing.
