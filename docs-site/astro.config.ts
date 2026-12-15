@@ -79,7 +79,7 @@ export default defineConfig({
                 'how-to/use-your-own-ai-agent', 'how-to/when-something-doesnt-arrive', 'how-to/update-or-remove-freehand'],
             },
             { label: 'The loop on your cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
-            { label: 'On your e-ink device', items: ['how-to/set-up-ask-agent'] },
+            { label: 'On your e-ink device', items: ['how-to/set-up-ask-agent', 'how-to/use-a-remarkable'] },
           ],
         },
         {

@@ -42,13 +42,21 @@ A device is one **profile** (`Device` in `src/devices/device.ts`), kept in `DEVI
 interface Device {
   name: string                              // 'supernote'
   page: { width: number; height: number }   // the screen, in inches: what a page is laid out for
-  folders: { notebooks: string; documents: string }   // inside the synced drive
+  folders: { notebooks: string; documents: string }   // inside the synced drive, or on the device itself
   inkFiles(name: string): boolean           // which synced files mean new ink
   marksFor(pdfName: string): string[]       // the files that hold a PDF's marks, in its folder
   marksOf(name: string): string | null      // the PDF a marks file belongs to, or null
-  reader: Reader                            // turns its files into pages and marks
+  sends?: 'drive' | 'direct'                // through a synced folder (default), or to the device itself
+  reader: Reader                            // turns its files into pages and marks, and may list its documents
 }
 ```
+
+There are two profiles: the Supernote's (`src/devices/supernote/`), and the **reMarkable's**
+(`src/devices/remarkable/`, [untested on a tablet](proposals/remarkable.md)). The reMarkable is the
+one that shows the seams: it syncs no folder of yours, keeps a document as a folder of files named
+by id with the name you see inside a `.metadata` file, keeps a PDF's ink inside its document rather
+than beside the PDF, and is sent to through its cloud or a cable. Its facts are
+`src/devices/remarkable/files.ts`.
 
 | What | Where | For a Supernote |
 |---|---|---|
@@ -57,6 +65,8 @@ interface Device {
 | Which synced files mean "new ink" | `inkFiles`, used by the watcher and every folder scan | `.note` notebooks, `.mark` files beside PDFs |
 | Where a PDF's marks are | `marksFor` and `marksOf`: placing a copy (`keepMarked` in `src/place.ts`), the marks commands, the watcher | `<pdf>.mark`, beside the PDF |
 | Reading a notebook's pages and the marks on a PDF | `reader`: `Reader.notebook` and `Reader.marks` in `src/devices/device.ts` | `src/devices/supernote/` |
+| Finding its documents in a folder, by the names the person sees | `Reader.list`, which a device whose files are named by id has; without it, a document is a file in the folder | none: its documents are its files |
+| How a PDF gets there | `sends`: a synced folder (`src/place.ts`'s disk store, the default), or the device itself (`cli/place.ts`'s `openTablet`, with a store of its own) | a synced folder |
 
 A Supernote's facts are `src/devices/supernote/files.ts`, kept apart from its reader so the freehand
 script can carry them without it.
@@ -95,12 +105,22 @@ script can carry them without it.
    to reproduce, and the tests of `placeEntry` (`cli/place.test.ts`) and `scanMarks`
    (`skills/apply/scan-marks.test.ts`) each run a made-up second device through the shared code.
 
-**Not built yet:** two places for one device. A Supernote syncs both ways through one folder, so
-`drive:` in the config is both where PDFs go and where ink comes back. A device whose ink comes
-back through a copy that must not be written to needs a place to send to and a place to read from,
-which may be the same. Likewise a device that keeps a document as a folder of files named by id needs
-its documents listed by name, folder and kind, not found by a file name in a folder. Both are
-needed before a device like a reMarkable fits.
+**Two places for one device.** A Supernote syncs both ways through one folder, so `drive:` in the config
+is where PDFs go and where ink comes back. A device that is `sends: 'direct'` (a reMarkable) separates
+them: PDFs go to the device through a store of its own (its cloud or a cable, chosen by `settings.json`),
+`drive:` is only where Freehand keeps its records, and ink is read from the folder `notebooks:` and
+`marks:` name (the desktop app's copy, which is read and never written).
+
+**Not built yet:**
+
+- A way to follow a **reMarkable's own folder with `freehand watch`** is only facts so far: `inkFiles`
+  names the desktop app's `.metadata` files, and nothing has run the watcher against them.
+- A device whose documents have **no stable id** (a PDF's marks are remembered by its folder and name,
+  so a rename starts them again).
+- A second **way to read back** for a device with no desktop app (fetching an `.rmdoc` over the cable
+  or the cloud is written, in `src/devices/remarkable/send/`, but no command uses it).
+- A device other than the two, tried on a real tablet: neither the reMarkable's reader nor its ways of
+  sending have run on one yet.
 
 ## A way in: what you send
 

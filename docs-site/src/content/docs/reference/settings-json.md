@@ -16,7 +16,7 @@ This page is written by hand from [`skills/setup/check-settings.ts`](https://git
 | Key | Required | What it is |
 |---|---|---|
 | `freehand` | yes | The version of the settings format. Must be `1`. |
-| `tablet` | yes | Your e-ink device, for example `supernote`. |
+| `tablet` | yes | Your e-ink device: `supernote`, or `remarkable` (untested on a tablet). |
 | `timeZone` | no | A time zone name such as `Europe/Paris`. It dates what Freehand sends and records. The script defaults to UTC. |
 | `proofs` | yes | The folder proofs go to. A [folder](#a-folder). |
 | `copies` | yes | The default folder for reading copies. A folder. |
@@ -24,6 +24,7 @@ This page is written by hand from [`skills/setup/check-settings.ts`](https://git
 | `documents` | no | The device's documents folder, which `copies` and `proofs` usually sit inside, and which `folder:` in `paper.yml` is relative to. A folder. |
 | `inbox` | no | The script's inbox, where your AI leaves requests. A folder. |
 | `notebooks` | no | The device's notebooks folder, for reading pages. A folder. |
+| `remarkable` | no | For a reMarkable: how PDFs are sent to it. `{ "send": "cloud" }` or `{ "send": "usb" }`. Without it, the cloud once this computer is [paired](/docs/how-to/use-a-remarkable/), else the cable. |
 | `pages` | no | Where reading notebook pages keeps its state and its notes: `{ "state": "<state folder>", "notes": "<where notes go>" }`. |
 | `page` | no | Your usual page, in [page words](/docs/reference/page/): `"study left"`, `"large"`. The words stay on top of whatever preset a send picks. Default: `study`, with the notes margin on the right. |
 | `presets` | no | Page presets of your own, by name: `{ "recipe": "article huge" }`. Each name is one lowercase word that isn't already a page word. |
@@ -53,6 +54,10 @@ The ID is the last part of the folder's web address. Each folder's ID must look 
   "presets": { "recipe": "article huge" }
 }
 ```
+
+## A reMarkable
+
+A reMarkable is sent to directly, not through a synced drive, so its `settings.json` is a little different: each `folder` is a folder **on the tablet**, from its top (`Freehand/proofs` is `/Freehand/proofs` there), and `sent` is still a folder on your computer, under the folder Freehand keeps its records in. `freehand init --device remarkable` writes it. See [use a reMarkable](/docs/how-to/use-a-remarkable/).
 
 ## Check it
 
