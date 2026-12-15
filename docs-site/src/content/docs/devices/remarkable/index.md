@@ -1,8 +1,9 @@
 ---
-title: Use a reMarkable
+title: reMarkable (early preview)
 description: Send PDFs to a reMarkable, and read its notebooks and marks back, with the desktop app and either reMarkable's cloud or a USB cable.
 sidebar:
-  order: 9
+  order: 1
+  label: reMarkable (early preview)
 ---
 
 :::caution[Early preview]
@@ -72,7 +73,7 @@ freehand marks scan --out ~/marks-scratch
 freehand pages scan --out ~/pages-scratch
 ```
 
-`marks scan` draws each marked page over the PDF your tablet holds, by the name the tablet shows. `pages scan` records your notebooks' pages, with their folders in their names. Both read from the folder `freehand init` wrote into your config as `marks:` and `notebooks:`. Applying a proof's marks and turning pages into notes then work as they do for any device: see [apply a proof](/docs/how-to/apply-a-proof/) and [read notebooks](/docs/how-to/read-supernote-notebooks/).
+`marks scan` draws each marked page over the PDF your tablet holds, by the name the tablet shows. `pages scan` records your notebooks' pages, with their folders in their names. Both read from the folder `freehand init` wrote into your config as `marks:` and `notebooks:`. Applying a proof's marks and turning pages into notes then work as they do for any device: see [apply a proof](/docs/how-to/apply-a-proof/) and [read notebooks](/docs/devices/supernote/read-supernote-notebooks/).
 
 ## Good to know
 

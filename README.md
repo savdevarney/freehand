@@ -20,7 +20,7 @@ Keep your pen in the loop. Freehand keeps handwriting inside your AI workflow: y
   <sub>Ask Agent on a Supernote: lasso a drawing, ask "what should I name him?", and Claude answers beside the page.</sub>
 </p>
 
-**Right now it's built for a Supernote that syncs through Google Drive,** with a Google Doc, a markdown file or a web article as the source. That's the setup it's used on every day. The skills are plain files in the [Agent Skills](https://agentskills.io) format, so any AI agent that can run commands and read pictures can follow them ([use your own AI agent](https://freehand.sh/docs/how-to/use-your-own-ai-agent/)); Ask Agent talks to Claude. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is built for a Supernote, and Ask Agent is Supernote-only. **A reMarkable is next, as an early preview:** `freehand init --device remarkable` sets it up ([how to try it](https://freehand.sh/docs/how-to/use-a-remarkable/)). Other devices, sync apps and notes systems come after: [request the one you use](https://github.com/savdevarney/freehand/issues/new?template=request.yml), and [docs/extending.md](docs/extending.md) shows where each one plugs in.
+**Right now it's built for a Supernote that syncs through Google Drive,** with a Google Doc, a markdown file or a web article as the source. That's the setup it's used on every day. The skills are plain files in the [Agent Skills](https://agentskills.io) format, so any AI agent that can run commands and read pictures can follow them ([use your own AI agent](https://freehand.sh/docs/how-to/use-your-own-ai-agent/)); Ask Agent talks to Claude. Sending PDFs should work for any e-ink device that syncs a folder, but nobody has tried one yet; reading pages and marks back is built for a Supernote, and Ask Agent is Supernote-only. **A reMarkable is next, as an early preview:** `freehand init --device remarkable` sets it up ([how to try it](https://freehand.sh/docs/devices/remarkable/)). Other devices, sync apps and notes systems come after: [request the one you use](https://github.com/savdevarney/freehand/issues/new?template=request.yml), and [docs/extending.md](docs/extending.md) shows where each one plugs in.
 
 ## How it fits together
 
@@ -74,7 +74,7 @@ Every piece works on its own. Take what you need; nothing here asks you to fork 
 | A repo's docs on the device | `freehand send` in the repo when you say so, `freehand watch` with the repo in its config for every commit ([Start local](#start-local-about-10-minutes)), or Send to paper in CI for every push ([`skills/send/paper.example.yml`](skills/send/paper.example.yml)). They work together: the watcher leaves a repo to its workflow, and a typed `freehand send` always sends | nothing more on your computer; in CI, the freehand script and a GitHub token for that repo |
 | Notebook pages and marks back, ready for your AI | `freehand pages`, `freehand marks`, and the freehand-read and freehand-apply skills | Node 22.18+ |
 | New pages noticed as soon as you sync | `freehand watch` on your computer, or the script's watcher | either; both together hand off to each other |
-| An image on a page of a notebook, to write on and around | `freehand supernote note` and `freehand supernote add` ([guide](https://freehand.sh/docs/how-to/put-an-image-in-a-notebook/)) | a Supernote; experimental |
+| An image on a page of a notebook, to write on and around | `freehand supernote note` and `freehand supernote add` ([guide](https://freehand.sh/docs/devices/supernote/put-an-image-in-a-notebook/)) | a Supernote; experimental |
 | Images in Google Docs that actually display | [google-doc-images](skills/google-doc-images/README.md) | a Google account |
 | Claude, from the page you're writing on | [Ask Agent](ask-agent/) | a Supernote |
 
@@ -134,7 +134,7 @@ Or let your AI **set it up for you**: with the skills linked (`freehand skills`)
 
 **A web article:** `freehand send <web address>`, or "clip this to my e-ink device" plus a link. Ads, pop-ups and clutter are stripped, images kept, links still tappable. Paywalled sites go through your own signed-in browser; Freehand never works around a paywall or a bot check.
 
-**An image into a notebook** (Supernote, experimental): `freehand supernote note` makes a notebook with a page for each image, and `freehand supernote add` puts one on a new page of a notebook you have ([put an image in a notebook](https://freehand.sh/docs/how-to/put-an-image-in-a-notebook/)).
+**An image into a notebook** (Supernote, experimental): `freehand supernote note` makes a notebook with a page for each image, and `freehand supernote add` puts one on a new page of a notebook you have ([put an image in a notebook](https://freehand.sh/docs/devices/supernote/put-an-image-in-a-notebook/)).
 
 **Your marks, back:** `freehand marks scan` lists what you marked, and "apply my proof" has your AI make the edits ([apply a proof](https://freehand.sh/docs/how-to/apply-a-proof/)); a reading copy's marks become notes ([the guide](https://freehand.sh/docs/how-to/turn-a-copys-marks-into-notes/)).
 

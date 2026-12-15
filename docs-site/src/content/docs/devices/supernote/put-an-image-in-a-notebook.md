@@ -11,7 +11,7 @@ A PDF is for marking up. Sometimes you want the image in a **notebook** instead:
 Supernote doesn't publish its notebook format. Freehand writes notebooks the way the device lays out its own, and checks each one reads back, but a device or a device update may still refuse one. So far a Nomad has opened them; a Manta and an A6 X haven't been tried. Making a **new** notebook never touches the ones your device wrote. [Adding a page](#add-it-to-a-notebook-you-already-have) to one of those is newer still: read its cautions first.
 :::
 
-Only images go in for now. To put words on a page, make them an image first: an SVG works. Typed text that the device can edit comes from [Ask Agent](/docs/how-to/set-up-ask-agent/), on the device itself.
+Only images go in for now. To put words on a page, make them an image first: an SVG works. Typed text that the device can edit comes from [Ask Agent](/docs/devices/supernote/set-up-ask-agent/), on the device itself.
 
 :::tip[For your AI]
 The `freehand-send` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
@@ -103,5 +103,5 @@ Or ask your AI: "put this screenshot in my Meetings notebook, after page 12".
 ## Good to know
 
 - **Greys:** an image is drawn in black, white and the fifteen greys the device uses, so a photo loses some of its shading.
-- **It's a notebook from then on.** Once you've written in it, [Freehand reads its pages](/docs/how-to/read-supernote-notebooks/) like any other notebook's.
+- **It's a notebook from then on.** Once you've written in it, [Freehand reads its pages](/docs/devices/supernote/read-supernote-notebooks/) like any other notebook's.
 - **If it doesn't open:** try `--like` with a notebook your device made. If that fails too, [open an issue](https://github.com/savdevarney/freehand/issues) with the output of `freehand supernote inspect` on a notebook your device made. It shows how the file is stored and nothing a page says.

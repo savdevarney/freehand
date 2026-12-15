@@ -19,7 +19,7 @@ const mdIn = (dir: string): string[] => readdirSync(join(ROOT, dir)).filter((f) 
 
 const SKILL_FILES = Object.values(SKILLS).map((dir) => `skills/${dir}/SKILL.md`)
 /** What a person learns from: the tutorials and the guides. */
-const TAUGHT = [...mdIn('docs-site/src/content/docs/tutorials'), ...mdIn('docs-site/src/content/docs/how-to')]
+const TAUGHT = [...mdIn('docs-site/src/content/docs/tutorials'), ...mdIn('docs-site/src/content/docs/how-to'), ...mdIn('docs-site/src/content/docs/devices/supernote'), ...mdIn('docs-site/src/content/docs/devices/remarkable')]
 /** Everything hand-written that names commands. The generated reference is made from the code. */
 const WRITTEN = [...SKILL_FILES, 'skills/apply/marks.md', ...TAUGHT, ...mdIn('docs-site/src/content/docs/explanation'), 'docs-site/src/content/docs/index.mdx',
   'docs-site/src/content/docs/reference/paper-yml.md', 'docs-site/src/content/docs/reference/settings-json.md', 'README.md']
@@ -137,9 +137,10 @@ test('every link to a file in the repo, and every link within a page, goes somew
 
 test('every link to the docs names a page that exists, and a heading on it', () => {
   for (const file of REPO_PAGES) {
-    for (const [, kind, slug, anchor] of read(file).matchAll(/https:\/\/freehand\.sh\/docs\/([a-z-]+)\/([a-z0-9-]+)\/?(?:#([a-z0-9-]+))?/g)) {
-      const page = [`${kind}/${slug}.md`, `${kind}/${slug}.mdx`].find((p) => existsSync(join(DOCS, p)))
-      assert.ok(page, `${file} links to freehand.sh/docs/${kind}/${slug}/, which is not a page of the docs`)
+    for (const [, path, anchor] of read(file).matchAll(/https:\/\/freehand\.sh\/docs\/([a-z0-9-]+(?:\/[a-z0-9-]+)+)\/?(?:#([a-z0-9-]+))?/g)) {
+      // A page is a file, or the index of a folder (a device's hub page).
+      const page = [`${path}.md`, `${path}.mdx`, `${path}/index.md`].find((p) => existsSync(join(DOCS, p)))
+      assert.ok(page, `${file} links to freehand.sh/docs/${path}/, which is not a page of the docs`)
       if (anchor) assert.ok(anchorsIn(readFileSync(join(DOCS, page), 'utf8')).includes(anchor), `${file} links to #${anchor} on ${page}, which is not one of its headings`)
     }
   }

@@ -27,7 +27,7 @@ Handwriting holds things people don't say out loud, so Freehand treats it as pri
 
 - Pictures of your pages exist only while something is reading them, and are deleted afterwards. The state Freehand keeps holds page ids and statuses, and nothing about what your pages say.
 - A transcription is what the page says, in your words. An AI's reading of it goes in its reply, marked as the AI's.
-- Everything runs in your own accounts and on your own computer. [Ask Agent](/docs/how-to/set-up-ask-agent/) sends Claude only what you ask about, straight from your device to Anthropic's API with your own key.
+- Everything runs in your own accounts and on your own computer. [Ask Agent](/docs/devices/supernote/set-up-ask-agent/) sends Claude only what you ask about, straight from your device to Anthropic's API with your own key.
 
 ## Why a proof is never replaced
 

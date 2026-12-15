@@ -51,7 +51,7 @@ The steps are in [keep a repo's docs on paper](/docs/how-to/keep-a-repo-on-paper
 
 ## 4. Have your notebooks read with the laptop shut
 
-The script notices a sync and starts a workflow in your notes repo, which downloads only the notebooks that changed and records each page. [Read Supernote notebooks](/docs/how-to/read-supernote-notebooks/#have-it-happen-when-you-sync) has the three steps.
+The script notices a sync and starts a workflow in your notes repo, which downloads only the notebooks that changed and records each page. [Read Supernote notebooks](/docs/devices/supernote/read-supernote-notebooks/#have-it-happen-when-you-sync) has the three steps.
 
 What your AI writes there is committed in plain text, so keep that repo private.
 

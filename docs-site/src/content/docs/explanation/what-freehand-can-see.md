@@ -49,7 +49,7 @@ A workflow that reads notebook pages in the cloud sends pictures of those pages 
 
 ## Ask Agent, on the device
 
-Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page. It goes straight from the device to Anthropic's API with your own key, or to your own Claude agent if you pointed it at one. [Set up Ask Agent](/docs/how-to/set-up-ask-agent/) has the details.
+Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page. It goes straight from the device to Anthropic's API with your own key, or to your own Claude agent if you pointed it at one. [Set up Ask Agent](/docs/devices/supernote/set-up-ask-agent/) has the details.
 
 ## Removing it
 

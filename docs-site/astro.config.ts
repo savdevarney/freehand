@@ -6,9 +6,10 @@ import starlightTypeDoc, { typeDocSidebarGroup } from 'starlight-typedoc'
  * The Freehand docs, at freehand.sh/docs. They build into ../site/docs, next to the landing page,
  * so one deploy of site/ carries both.
  *
- * The sidebar follows Diátaxis (diataxis.fr): four kinds of page, each answering a different need.
+ * The sidebar follows Diátaxis (diataxis.fr): four kinds of page, with a section for the devices, each answering a different need.
  *   Tutorials     learn by doing, one path with nothing to decide
  *   How-to guides get a specific job done
+ *   Devices       the guides for one device: a Supernote, and a reMarkable (early preview)
  *   Reference     look a fact up, written from the code wherever it can be
  *   Explanation   understand why it is the way it is
  */
@@ -17,6 +18,13 @@ export default defineConfig({
   base: '/docs',
   outDir: '../site/docs',
   trailingSlash: 'always',
+  // The device guides moved under /docs/devices/. The old addresses still reach them.
+  redirects: {
+    '/how-to/read-supernote-notebooks': '/docs/devices/supernote/read-supernote-notebooks/',
+    '/how-to/put-an-image-in-a-notebook': '/docs/devices/supernote/put-an-image-in-a-notebook/',
+    '/how-to/set-up-ask-agent': '/docs/devices/supernote/set-up-ask-agent/',
+    '/how-to/use-a-remarkable': '/docs/devices/remarkable/',
+  },
   devToolbar: { enabled: false },
   // Every stylesheet is a file, never a <style> in the page: the docs' Content-Security-Policy allows no inline styles.
   build: { inlineStylesheets: 'never' },
@@ -79,8 +87,13 @@ export default defineConfig({
                 'how-to/use-your-own-ai-agent', 'how-to/when-something-doesnt-arrive', 'how-to/update-or-remove-freehand'],
             },
             { label: 'The loop on your cloud', items: ['how-to/step-up-to-the-cloud', 'how-to/install-the-apps-script'] },
-            { label: 'On a Supernote', items: ['how-to/read-supernote-notebooks', 'how-to/put-an-image-in-a-notebook', 'how-to/set-up-ask-agent'] },
-            { label: 'On a reMarkable (early preview)', items: ['how-to/use-a-remarkable'] },
+          ],
+        },
+        {
+          label: 'Devices',
+          items: [
+            { label: 'Supernote', items: ['devices/supernote', 'devices/supernote/read-supernote-notebooks', 'devices/supernote/put-an-image-in-a-notebook', 'devices/supernote/set-up-ask-agent'] },
+            { label: 'reMarkable (early preview)', items: ['devices/remarkable'] },
           ],
         },
         {
