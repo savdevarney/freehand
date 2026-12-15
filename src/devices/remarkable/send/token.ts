@@ -2,7 +2,7 @@
  * Where the reMarkable cloud's device token lives: ~/.freehand/remarkable.json, readable by the
  * person alone (mode 0600). Only `pair` writes it. The token is a password for the person's whole
  * reMarkable account, so it is never logged, never printed and never put in an error message; the
- * functions here return where it is, not what it is. ~/.rmapi (another tool's file) is never read.
+ * functions here return where it is, not what it is.
  *
  * Library code never asks anything: the one-time code comes in as an argument.
  */

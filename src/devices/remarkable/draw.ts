@@ -9,7 +9,7 @@
  * is far broader than any pen's.
  *
  * Colour is drawn as how dark it is: the picture is grey. Widths follow the points' own width,
- * which the open readers (rmc, remarkable-mcp) draw by too, but the pens' textures are not
+ * the usual way to draw them, but the pens' textures are not
  * imitated.
  */
 import { gray, type Gray } from '../../ink/raster.ts'

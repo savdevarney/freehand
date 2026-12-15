@@ -29,7 +29,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 |  | [`add-repo`](#add-repo) | add Send to paper to a repo checkout |
 |  | [`check-settings`](#check-settings) | check a freehand settings.json before it goes into Drive |
 | **A device's own files** | [`supernote`](#supernote) | Supernote files: see how one is stored (inspect), make a notebook with your images in it (note), or add an image to a notebook you have (add) |
-|  | [`remarkable`](#remarkable) | your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). Untested on a tablet |
+|  | [`remarkable`](#remarkable) | your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). An early preview |
 | **For CI** | [`fetch`](#fetch) | download the notebooks that changed in Google Drive |
 
 ## send
@@ -425,7 +425,7 @@ GitHub token: without a freehand/settings.json in the drive, it writes one of fo
 For a reMarkable, init finds the desktop app's folder, writes the same two files (the config, and a
 settings.json that names the tablet), and says what to do next: pair with your reMarkable account
 (freehand remarkable pair) or plug the tablet in. It sends no test page: nothing is paired yet.
-Untested on a tablet: `freehand remarkable status` shows what Freehand can reach.
+reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach.
 ```
 
 ## skills
@@ -553,7 +553,7 @@ It prints the notebook, the page each image is on, how many pages it has now, an
 
 ## remarkable
 
-`freehand remarkable` — your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). Untested on a tablet.
+`freehand remarkable` — your reMarkable: pair this computer with your account (pair), or see what Freehand can reach (status). An early preview.
 
 - **Runs:** [`cli/remarkable.ts`](https://github.com/savdevarney/freehand/blob/main/cli/remarkable.ts)
 
@@ -561,7 +561,7 @@ Its own notes, as `freehand remarkable --help` prints them:
 
 ```text
 Your reMarkable: pair this computer with your reMarkable account, and see what Freehand can reach.
-Written from the open clients' code, and not yet tried on a tablet.
+An early preview.
 
   freehand remarkable pair [--code <one-time code>]
   freehand remarkable status

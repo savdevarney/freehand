@@ -16,7 +16,7 @@ This page is written by hand from [`skills/setup/check-settings.ts`](https://git
 | Key | Required | What it is |
 |---|---|---|
 | `freehand` | yes | The version of the settings format. Must be `1`. |
-| `tablet` | yes | Your e-ink device: `supernote`, or `remarkable` (early, and untested on a tablet). |
+| `tablet` | yes | Your e-ink device: `supernote`, or `remarkable` (early preview). |
 | `timeZone` | no | A time zone name such as `Europe/Paris`. It dates what Freehand sends and records. The script defaults to UTC. |
 | `proofs` | yes | The folder proofs go to. A [folder](#a-folder). |
 | `copies` | yes | The default folder for reading copies. A folder. |

@@ -1,7 +1,6 @@
 # The reMarkable section
 
-The reMarkable's device profile, and a reader for its documents. **Written from the open readers'
-code and their sample files; not yet tested on a reMarkable.** It is in `DEVICES`
+The reMarkable's device profile, and a reader for its documents. **An early preview.** It is in `DEVICES`
 (`src/devices/index.ts`), so `"tablet": "remarkable"` in `settings.json` picks it, and
 `freehand init --device remarkable` sets it up (see `docs/proposals/remarkable.md`, and the how-to
 on the site).
@@ -53,15 +52,9 @@ on the site).
 - **Pages longer than the paper** (a page written past the end of the screen) are drawn as tall
   as their ink goes for a notebook, and cut at the PDF's page for marks.
 
-## Where the format comes from
+## Credits
 
-Both are MIT-licensed, and neither was run for this: their code and sample files were read.
-
-- [rmscene](https://github.com/ricklupton/rmscene) (Rick Lupton, MIT): the v6 `.rm` format, its
-  blocks, its CRDT ordering. Four of its sample pages are in `fixtures/`, with its licence.
-- [remarkable-mcp](https://github.com/SamMorrowDrums/remarkable-mcp) (Sam Morrow, MIT): the
-  document layout, how `.content` maps pages to a PDF's pages, the paper grids and the points per
-  unit.
+See [NOTICE.md](NOTICE.md).
 
 ## Not sure of, until it is tried on a tablet
 
@@ -69,7 +62,7 @@ Both are MIT-licensed, and neither was run for this: their code and sample files
 - That `pageTags` entries are `{ name, pageId }`.
 - The points-per-unit of the Paper Pro Move, and whether the Paper Pro's own 0.3144 is right.
 - Where the PDF sits under the ink when its page isn't the paper's shape: assumed centred on x with
-  its top at y = 0, as remarkable-mcp draws it.
+  its top at y = 0.
 - How the desktop app's copy lays its folder out, and whether every document is on disk (the listing
   reads `<id>.metadata`, `<id>.content`, `<id>.pdf` and `<id>/*.rm` in one folder, and goes one level down).
 - That marks on a PDF opened from Google Drive keep to this layout.

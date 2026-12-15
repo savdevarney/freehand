@@ -1,6 +1,6 @@
 # Sending to a reMarkable, and fetching back
 
-Written from the open clients' code; not yet tested on a reMarkable.
+An early preview.
 
 Two ways to put a PDF on a reMarkable, and to fetch a document back, with tests against fake servers.
 Sending is wired in: `freehand send` and `freehand paper --place` use the cloud or the cable when
@@ -12,7 +12,7 @@ ink is read from the desktop app's folder.
 | | USB web page (`usb.ts`) | The cloud (`cloud.ts`, `token.ts`) |
 |---|---|---|
 | Needs | A cable, and Settings > Storage > USB web interface switched on | Pairing once with a one-time code, and probably a Connect plan |
-| Official? | The tablet's own feature; its routes are undocumented | No. A private protocol, reverse-engineered |
+| Official? | The tablet's own feature; its routes are undocumented | No. A private protocol |
 | Put a PDF on | Yes, at the top level only | Yes, into any folder |
 | Make folders | No | Yes |
 | Replace a PDF, keeping its ink | No | Yes, if the page count is the same (see below) |
@@ -38,7 +38,7 @@ from the file name. The tablet has to be on and unlocked, and the web interface 
 1. The person gets a one-time code at https://my.remarkable.com/device/desktop/connect.
 2. `pair(code)` (token.ts) trades it for a device token and saves it in
    `~/.freehand/remarkable.json`, mode 0600. The token is a password for the whole account: it is
-   never printed, logged or put in an error. `~/.rmapi` is never read.
+   never printed, logged or put in an error.
 3. `cloudFromPairing()` makes a client. It trades the device token for a short-lived user token
    as needed, and renews it on a 401.
 
@@ -51,7 +51,7 @@ for as long as `Retry-After` says.
 
 ## What is known and what is a guess
 
-Taken from remarkable-mcp and rmapi, and so as reliable as they are: pairing, token renewal, the
+Not yet checked against reMarkable itself: pairing, token renewal, the
 root and its generation, content-addressed uploads, the four files of a new PDF document
 (`.content`, `.metadata`, `.pagedata`, `.pdf`), folders, and the index formats (schema 3 for a
 document, 4 for the root).
@@ -65,7 +65,7 @@ Not verified, and where to look first if something fails on a real tablet:
   position string given to an added page is a guess.
 - Document indexes are written as schema 3 even if the document was made with a newer one.
 - An account that has never synced may have no root (a 404): treated as empty.
-- The cloud's blob host and the pairing host are the ones remarkable-mcp uses today; reMarkable
+- The cloud's blob host and the pairing host are the ones in use today; reMarkable
   has moved them before.
 - Whether the cloud needs the Connect plan for these calls, and how the tablet treats
   documents it didn't import itself.
@@ -74,7 +74,4 @@ Not verified, and where to look first if something fails on a real tablet:
 
 ## Credits
 
-Follows [remarkable-mcp](https://github.com/SamMorrowDrums/remarkable-mcp) by Sam Morrow (MIT),
-whose `usb_web.py` and `sync.py` were read for the routes, the index formats and the upload
-steps, and [rmapi](https://github.com/ddvk/rmapi) (ddvk's fork), whose protocol notes that
-client was itself written from. No code was copied; the TypeScript is written fresh.
+See [../NOTICE.md](../NOTICE.md).

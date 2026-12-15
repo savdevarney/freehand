@@ -30,7 +30,7 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 
 Three levels. Nothing is required beyond the first, and each level is written by asking the person once, never by making them edit a file.
 
-**A reMarkable** (early, and untested on a tablet: say so) is sent to directly, through reMarkable's cloud or a USB cable, not through Drive: `freehand init --device remarkable`, then `freehand remarkable pair` or plug it in, and `freehand remarkable status` before the first send. Its `settings.json` is described in the settings reference.
+**A reMarkable** (an early preview: say so) is sent to directly, through reMarkable's cloud or a USB cable, not through Drive: `freehand init --device remarkable`, then `freehand remarkable pair` or plug it in, and `freehand remarkable status` before the first send. Its `settings.json` is described in the settings reference.
 
 **1. Once per person: `freehand/settings.json` in Drive.** Which e-ink device, the e-ink device's documents folder, and where proofs, copies and records go. Docs-only people need nothing else.
 

@@ -1,6 +1,6 @@
 # A reMarkable, and what it does to the seams
 
-A proposal. Status: agreed (2026-12-14). reMarkable is Freehand's next device; the code is being written from the open readers' code, untested on a tablet. The device profile is built (all four Breaks), the reader, the listing of the desktop app's folder, `freehand init`, `pair` and `status`, and sending through the cloud or the cable are written; none has run on a tablet. A tester (Kate) has a new reMarkable.
+A proposal. Status: agreed and built (2026-12-14), as an early preview. The device profile is built (all four Breaks), the reader, the listing of the desktop app's folder, `freehand init`, `pair` and `status`, and sending through the cloud or the cable are written; none has run on a tablet. A tester  has a new reMarkable.
 
 ## Why this one
 
@@ -15,17 +15,16 @@ and sign in, run `freehand init`. No developer mode, no subscription, no tokens 
 
 ## How a reMarkable keeps things
 
-There is no official API or developer program for the files. Everything here is from open
-projects that read them, chiefly [remarkable-mcp](https://github.com/SamMorrowDrums/remarkable-mcp)
-(read 2026-12-14) and [rmscene](https://github.com/ricklupton/rmscene). Check each against Kate's
-device before building on it.
+There is no official API or developer program for the files. What follows is how the files are
+laid out, from open projects that read them (credits: `src/devices/remarkable/NOTICE.md`). Check
+each against a real tablet.
 
 - **A document is a folder, named by an id.** Beside it, `<id>.metadata` (the name you see, its
   folder, when it changed) and `<id>.content` (the file type, and the list of pages with their own
   ids). In the folder, one `<page id>.rm` per page with ink. A PDF is `<id>.pdf`, and `.content`
   maps its pages to the ink pages (pages can be added between a PDF's pages).
-- **Ink is the v6 `.rm` format.** Open readers: rmscene (Python), with Go and Rust ports that
-  also read the Paper Pro's colours.
+- **Ink is the v6 `.rm` format.** Open readers exist in Python, Go and Rust,
+  and read the Paper Pro's colours too.
 - **Each page says its own size.** A `.rm` page carries its paper grid: 1404 × 1872 on a
   reMarkable 2, 1620 × 2160 on a Paper Pro. Both are 3 : 4, the same shape as Freehand's 6 × 8 in
   page, so a proof laid out today fits a reMarkable's screen as it is. Ink's x is measured from
@@ -35,7 +34,7 @@ device before building on it.
   documents), or a flat `redirectionPageMap` (older ones, and many imported PDFs). A page with no
   PDF page under it is one the writer added.
 - **A new document is four small files:** `.content`, `.metadata`, `.pagedata` (a line per page)
-  and the PDF. remarkable-mcp's cloud upload builds exactly these, then adds the document to the
+  and the PDF. An upload through the cloud builds exactly these, then adds the document to the
   account's index, which the server accepts only if nobody else changed it since (it retries).
 - **Ways to the files:**
   - **The desktop app's own copy.** reMarkable's desktop app keeps what it has synced in a folder
@@ -110,7 +109,7 @@ None of the four is reMarkable-only: a Boox or a Kindle Scribe breaks the same o
 4. **Send.** The open question (below). Until it's settled, Freehand puts the PDF in a folder the
    tablet can open (Google Drive), and the person opens it there.
 
-## For Kate
+## For a tester
 
 To check, in this order (each is a few minutes):
 
@@ -126,9 +125,9 @@ To check, in this order (each is a few minutes):
 ## Not known yet
 
 - Whether the desktop app keeps every document on disk, or fetches some only when opened.
-  remarkable-mcp says the folder mirrors the tablet's store while the app runs; check it on Kate's.
+  It should mirror the tablet's store while the app runs; check it on a tablet.
 - How a PDF opened from Google Drive syncs back, and where its ink lives.
 - The Paper Pro Move's paper grid and scale.
-- Whether the cloud needs Connect for an upload. remarkable-mcp's README says its cloud mode does.
+- Whether the cloud needs Connect for an upload. Open clients say it does.
 - Whether rewriting a reading copy in place keeps its marks on a reMarkable, as it does on a
   Supernote.

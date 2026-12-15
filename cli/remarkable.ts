@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Your reMarkable: pair this computer with your reMarkable account, and see what Freehand can reach.
- * Written from the open clients' code, and not yet tried on a tablet.
+ * An early preview.
  *
  *   node cli/remarkable.ts pair [--code <one-time code>]
  *   node cli/remarkable.ts status
@@ -101,7 +101,7 @@ export async function statusLines(io: Io = {}): Promise<string[]> {
   const setting = sendSetting(io.config ?? DEFAULT_CONFIG)
   const route = setting ?? (paired ? 'cloud' : 'usb')
   lines.push(`sending:  \`freehand send\` will use the ${route === 'cloud' ? 'cloud' : 'cable'}${setting ? ' (settings.json says so)' : paired ? ' (this computer is paired)' : ' (this computer is not paired)'}.`)
-  lines.push('Untested on a tablet: send one PDF first, and say what happened.')
+  lines.push('An early preview: send one PDF first, and say what happened.')
   return lines
 }
 

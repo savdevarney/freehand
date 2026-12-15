@@ -1,8 +1,8 @@
 /**
  * The reMarkable's USB web page: Settings > Storage > USB web interface, then the tablet answers
  * at http://10.11.99.1 over the cable. The tablet's own feature (no subscription, no developer
- * mode), but a small one, and its routes are not documented: the shapes here are from
- * SamMorrowDrums/remarkable-mcp (MIT), written from its code and not yet tried on a tablet.
+ * mode), but a small one, and its routes are not documented. An early preview
+ * (credits: ../NOTICE.md).
  *
  *   GET  /documents/          the top level, as JSON: [{ ID, VissibleName (sic), Type, ... }]
  *   GET  /documents/<id>      the contents of a folder

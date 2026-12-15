@@ -26,7 +26,7 @@
  * For a reMarkable, init finds the desktop app's folder, writes the same two files (the config, and a
  * settings.json that names the tablet), and says what to do next: pair with your reMarkable account
  * (freehand remarkable pair) or plug the tablet in. It sends no test page: nothing is paired yet.
- * Untested on a tablet: `freehand remarkable status` shows what Freehand can reach.
+ * reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -120,7 +120,7 @@ export function tabletNext(desktop: string): string {
     'Next, to send to your tablet, either:',
     '  - pair with your reMarkable account:  freehand remarkable pair   (it says where to get the one-time code), or',
     '  - plug the tablet in and switch on Settings > Storage > USB web interface.',
-    'Freehand is untested on a tablet: `freehand remarkable status` shows what it can reach. Then send one PDF first:  freehand send <file.md>',
+    'reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach. Then send one PDF first:  freehand send <file.md>',
   ].join('\n')
 }
 

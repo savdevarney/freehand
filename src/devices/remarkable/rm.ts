@@ -7,8 +7,7 @@
  * a block of typed text; every list in it is a CRDT sequence, whose items say which item they
  * come after and before, and are put in order here.
  *
- * Written from the open readers' code and their sample files, not from a reMarkable: see
- * README.md. A block type this doesn't know is skipped by its length; a file newer than version
+ * An early preview (credits: NOTICE.md). A block type this doesn't know is skipped by its length; a file newer than version
  * 6 is read the same way, and says so.
  */
 import type { Warn } from '../device.ts'
