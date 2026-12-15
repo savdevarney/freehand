@@ -46,6 +46,11 @@
  *              with --state (and no --since) only the new and changed ones. Those pages are then
  *              remembered in --state as seen.
  *
+ * A reMarkable keeps its ink inside each document, not beside the PDF, so it is read with `scan`
+ * only, from the desktop app's folder (`marks:` in the config names it, which `freehand init
+ * --device remarkable` writes, or name it here). The PDFs are found by the names the tablet shows,
+ * each marked page is drawn over the PDF the document carries, and the folder is read, never written.
+ *
  * A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
  * changed no later than that. Without --state, every page has the file's time. The device keeps
  * no time for each page.
@@ -102,6 +107,7 @@ export function options(argv: string[]): Options | string {
 
 export async function readMarks(o: Options): Promise<Result> {
   const device = o.device ?? deviceNamed()
+  if (device.reader.list) throw new Error(`a ${device.name}'s marks are in its documents, not in a file beside the PDF: read them with \`freehand marks scan <the desktop app's folder>\``)
   // The marks are the file named, or the files the device keeps them in beside the PDF.
   const files = o.mark ? [o.mark] : marksFiles(device, o.pdf)
   const missing = files.find((file) => !existsSync(file))
