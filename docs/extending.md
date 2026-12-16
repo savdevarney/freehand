@@ -156,11 +156,11 @@ A new store (a device's own cloud, say) implements `Store` and runs the same tes
 
 **Where this is going.** Today, Google Drive is the only cloud Freehand reaches with every computer
 off, through the freehand script. Any other cloud works through a sync app on your computer, so the
-computer has to be on. The next step is a slimmer script: Google becomes one connector among
-several, each doing the same small job (tell me what changed, give me this file, put this file
-here), so Dropbox or OneDrive can run with the laptop shut too. The plan, and the Google limits that
-shape it, are in [proposals/slim-script.md](proposals/slim-script.md). If you'd like to build a
-connector for your cloud, open an issue: it's one of the most useful things to add.
+computer has to be on. Freehand's direction is [one core, many edges](direction.md): the core makes
+every decision, and each cloud is a small connector that does the same few jobs (tell me what
+changed, give me this file, put this file here). Then Dropbox or OneDrive can run with the laptop
+shut too. If you'd like to build a connector for your cloud, open an issue: it's one of the most
+useful things to add.
 
 ## A trigger: noticing and acting
 
