@@ -154,6 +154,14 @@ folder, find or make a child, find a file, create, replace, copy. Two stores exi
 A new store (a device's own cloud, say) implements `Store` and runs the same tests as the disk one
 (`cli/place.test.ts`): a proof is a new file, a copy goes over its old one, a marked copy is kept first.
 
+**Where this is going.** Today, Google Drive is the only cloud Freehand reaches with every computer
+off, through the freehand script. Any other cloud works through a sync app on your computer, so the
+computer has to be on. The next step is a slimmer script: Google becomes one connector among
+several, each doing the same small job (tell me what changed, give me this file, put this file
+here), so Dropbox or OneDrive can run with the laptop shut too. The plan, and the Google limits that
+shape it, are in [proposals/slim-script.md](proposals/slim-script.md). If you'd like to build a
+connector for your cloud, open an issue: it's one of the most useful things to add.
+
 ## A trigger: noticing and acting
 
 `freehand watch` is three small interfaces in `cli/watcher.ts`: a **`Source`** lists what changed, a
