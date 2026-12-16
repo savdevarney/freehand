@@ -182,6 +182,7 @@ ask-agent/              Ask Agent, the Supernote plugin, with its own README, bu
 docs/connectors.md      what the tools can and can't do, with test dates
 docs/architecture.md    how the pieces fit, where each can run, and what's next
 docs/extending.md       where new devices, formats and places plug in; docs/images/ holds its diagrams
+docs/direction.md       where Freehand is going: one core, many edges
 docs/proposals/         designs as they were written, before they were built
 brand/                  the mark, the wordmark, and draw.py, which draws them and the diagrams (Sav Hand, the
                         font they're written in, is not in the repo)
