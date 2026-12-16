@@ -5,7 +5,7 @@ sidebar:
   order: 3
 ---
 
-In this tutorial you will take a Google Doc round the whole loop: send it to your device as a proof, mark it with your pen, see what came back, make the edits in the Doc, and send the next round. Every step runs on your own computer. There's nothing to install in your Google account, and you don't need git or a folder of markdown.
+In this tutorial you will take a Google Doc round the whole loop: send it to your tablet as a proof, mark it with your pen, see what came back, make the edits in the Doc, and send the next round. Every step runs on your own computer. There's nothing to install in your Google account, and you don't need git or a folder of markdown.
 
 It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config.
 
@@ -37,7 +37,7 @@ freehand send ~/Downloads/"Trip notes.md" --doc "<the Doc's link>"
 
 ```text
 placed proofs/Trip notes - proof 1.pdf
-Sent "Trip notes" as proof 1 (2 pages). It's on the device after its next sync.
+Sent "Trip notes" as proof 1 (2 pages). It's on the tablet after its next sync.
 ```
 
 `--doc` says where the words came from. Freehand doesn't fetch anything from Google with it. It writes the link into the proof's **record**, kept in your drive's `freehand/sent` folder beside the words exactly as they were printed. That's how the marks find their way back to the Doc later. The proof is named for the file, so it has the Doc's name.
@@ -60,7 +60,7 @@ freehand marks scan
 Trip notes - proof 1.pdf: 2 pages marked | last marked 2026-12-06 | proof 1 | Done page marked: ready to apply
 ```
 
-`scan` looked through your device's folders for the PDFs Freehand sent that have marks on them. It found your proof and ink on its Done page, so it's **ready to apply**.
+`scan` looked through your tablet's folders for the PDFs Freehand sent that have marks on them. It found your proof and ink on its Done page, so it's **ready to apply**.
 
 ## 6. Bring the marks back to the Doc
 
@@ -113,7 +113,7 @@ If you deleted the first download, the new file is `Trip notes.md` again and the
 
 ```text
 placed proofs/Trip notes - proof 2.pdf
-Sent "Trip notes" as proof 2 (2 pages). It's on the device after its next sync.
+Sent "Trip notes" as proof 2 (2 pages). It's on the tablet after its next sync.
 ```
 
 It's a new file, `proof 2`, made from the Doc as it is now. Freehand counted the rounds of that title in `freehand/sent`. Round 1 stays where it is, with your marks beside it.

@@ -12,7 +12,7 @@ ink is read from the desktop app's folder.
 | | USB web page (`usb.ts`) | The cloud (`cloud.ts`, `token.ts`) |
 |---|---|---|
 | Needs | A cable, and Settings > Storage > USB web interface switched on | Pairing once with a one-time code, and probably a Connect plan |
-| Official? | The tablet's own feature; its routes are undocumented | No. A private protocol |
+| Official? | The reMarkable's own feature; its routes are undocumented | No. A private protocol |
 | Put a PDF on | Yes, at the top level only | Yes, into any folder |
 | Make folders | No | Yes |
 | Replace a PDF, keeping its ink | No | Yes, if the page count is the same (see below) |
@@ -31,7 +31,7 @@ sends a whole batch in one swap of the root.
 `new RemarkableUsb({ host })`, with `http://10.11.99.1` as the default. List with `list()`,
 download with `downloadRmdoc(id)` and `downloadPdf(id)`, upload with `uploadPdf(bytes, "Name.pdf")`.
 The upload is a multipart POST to `/upload`, and the document appears at the top level, named
-from the file name. The tablet has to be on and unlocked, and the web interface switched on.
+from the file name. The reMarkable has to be on and unlocked, and the web interface switched on.
 
 ## Cloud
 
@@ -56,18 +56,18 @@ root and its generation, content-addressed uploads, the four files of a new PDF 
 (`.content`, `.metadata`, `.pagedata`, `.pdf`), folders, and the index formats (schema 3 for a
 document, 4 for the root).
 
-Not verified, and where to look first if something fails on a real tablet:
+Not verified, and where to look first if something fails on a real reMarkable:
 
 - Everything above, against a real account. Nothing here has run against reMarkable's servers.
 - Replacing a PDF keeps the document's page ids, so ink should stay on its pages if the page count
-  is the same. Whether the tablet then redraws the new PDF under the old ink is assumed. When the
+  is the same. Whether the reMarkable then redraws the new PDF under the old ink is assumed. When the
   page count changes, ids are dropped or added at the end; for the newer `cPages` format, the
   position string given to an added page is a guess.
 - Document indexes are written as schema 3 even if the document was made with a newer one.
 - An account that has never synced may have no root (a 404): treated as empty.
 - The cloud's blob host and the pairing host are the ones in use today; reMarkable
   has moved them before.
-- Whether the cloud needs the Connect plan for these calls, and how the tablet treats
+- Whether the cloud needs the Connect plan for these calls, and how the reMarkable treats
   documents it didn't import itself.
 - The USB page's JSON field names (`VissibleName`, with the typo, `fileType`) are as the
   reference client reads them.

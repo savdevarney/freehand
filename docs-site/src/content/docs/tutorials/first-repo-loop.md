@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-In this tutorial you will keep a draft in a git repo and take it round the whole loop: send it to your device as a proof, mark it with your pen, see what came back, turn the marks into edits, and send the next round. Every step runs on your own computer. There's no Apps Script, no GitHub and no token.
+In this tutorial you will keep a draft in a git repo and take it round the whole loop: send it to your tablet as a proof, mark it with your pen, see what came back, turn the marks into edits, and send the next round. Every step runs on your own computer. There's no Apps Script, no GitHub and no token.
 
 It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config. If your words live in Google Docs and not in files, [a Google Doc on paper, there and back](/docs/tutorials/first-doc-loop/) is the same loop for a Doc.
 
@@ -30,7 +30,7 @@ Three keys is one too many.
 
 ## 2. Say what goes to paper
 
-A repo's `paper.yml` lists the files that go to your device. Make one beside `plan.md`:
+A repo's `paper.yml` lists the files that go to your tablet. Make one beside `plan.md`:
 
 ```yaml
 proofs:
@@ -78,7 +78,7 @@ proof plan.md → proofs/paper-demo The plan - proof 1.pdf (2 pages, local-89836
 placed proofs/paper-demo The plan - proof 1.pdf
 ```
 
-The PDF is in your device's proofs folder. Freehand keeps its note of what it has sent in the repo itself, so two files changed:
+The PDF is in your tablet's proofs folder. Freehand keeps its note of what it has sent in the repo itself, so two files changed:
 
 - `paper.yml` now says `proofs: []`. Freehand took `plan.md` off the list, because that round has gone.
 - `freehand/paper.json` is new. It says what was sent, and which round each title is on.
@@ -110,7 +110,7 @@ freehand marks scan
 paper-demo The plan - proof 1.pdf: 2 pages marked | last marked 2026-12-06 | proof 1 | Done page marked: ready to apply
 ```
 
-`scan` looked through your device's folders for the PDFs Freehand sent that have marks on them. It found your proof, saw ink on its Done page, and found no sign that the round was applied, so it's **ready to apply**. It also prints the same thing as JSON, with the commit the proof was made from. It drew nothing, and wrote nothing.
+`scan` looked through your tablet's folders for the PDFs Freehand sent that have marks on them. It found your proof, saw ink on its Done page, and found no sign that the round was applied, so it's **ready to apply**. It also prints the same thing as JSON, with the commit the proof was made from. It drew nothing, and wrote nothing.
 
 ## 7. Bring the marks back as edits
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * freehand send: one thing to the e-ink device, whatever it starts as. It works out the title, the
+ * freehand send: one thing to the tablet, whatever it starts as. It works out the title, the
  * source and the version, and reads where your drive is from the config `freehand init` wrote.
  *
  *   freehand send <file.md> [--copy] [--title <title>] [--page <words>] [--folder <path>] [--round <n>]

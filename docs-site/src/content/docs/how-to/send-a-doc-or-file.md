@@ -1,6 +1,6 @@
 ---
 title: Send a markdown file, a web page or a Google Doc
-description: Get one document onto your e-ink device as a PDF, as a proof to edit or a reading copy to read and annotate.
+description: Get one document onto your tablet as a PDF, as a proof to edit or a reading copy to read and annotate.
 sidebar:
   order: 2
 ---
@@ -26,14 +26,14 @@ Markdown is rendered on your computer. You need Node 22.18 or later and the Chro
 freehand send notes.md
 ```
 
-That's a proof, saved straight into the device's folder, with its record and snapshot in `freehand/sent/`. `send` reads where your drive is from `~/.freehand/config.yml`, which `freehand init` writes; `--drive <path>` names another.
+That's a proof, saved straight into the tablet's folder, with its record and snapshot in `freehand/sent/`. `send` reads where your drive is from `~/.freehand/config.yml`, which `freehand init` writes; `--drive <path>` names another.
 
 - **The title** is the file's first heading, or its name. `--title "My notes"` says otherwise.
 - **A reading copy:** add `--copy`, and `--folder <path>` to put it somewhere other than your copies folder.
 - **The next round:** send a proof again and it's a new file, `proof 2`. `--round <n>` picks the round yourself.
 - **In a git repo,** a file with nothing uncommitted is recorded by its commit, so its edits can come back as a pull request. Any other file is recorded by its path and the day.
 
-Without a synced drive, use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the device yourself.
+Without a synced drive, use `--out <dir>`. You get the PDF, a record (`.json`) and a snapshot (`.md`) in that folder, and put them on the tablet yourself.
 
 ## Send a web page
 
@@ -79,7 +79,7 @@ freehand send ~/Downloads/"My essay.md" --doc "<the Doc's link>"
 
 The script runs in your Google account, so there's no download and nothing to run: it lays the Doc out with Google's own export, and works with your laptop shut. It's the first [step up to the cloud](/docs/how-to/step-up-to-the-cloud/). Once it's installed, use whichever of these suits you.
 
-**From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the device. Each has a **Page** menu, if you want a page other than your usual one.
+**From the panel.** Open the Doc, find Freehand in the side panel and click **Send as a proof**, or **Send as a reading copy** and pick a folder on the tablet. Each has a **Page** menu, if you want a page other than your usual one.
 
 **With a tag.** In Drive, open the Doc's **Details** and put a line in its description. The script checks every five minutes and writes back what it did, so the line always shows the state:
 
@@ -93,11 +93,11 @@ freehand: proof, error: <what went wrong>      skipped until you edit the line
 
 **By asking your AI.** Say "send this Doc to my Supernote". It drops a request in the script's inbox and the PDF lands within a minute.
 
-Sync your device. Proofs are in your proofs folder, copies in your copies folder (or the folder you named).
+Sync your tablet. Proofs are in your proofs folder, copies in your copies folder (or the folder you named).
 
 ## What you end up with
 
-| You sent | Where it lands on the device | The marks become |
+| You sent | Where it lands on the tablet | The marks become |
 |---|---|---|
 | A proof | `proofs/<title> - proof <n>.pdf` | edits to the source, once you tick Done |
 | A reading copy | your copies folder, or the folder you named | notes |

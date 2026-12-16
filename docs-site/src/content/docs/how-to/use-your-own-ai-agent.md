@@ -26,7 +26,7 @@ They are links, not copies, so they move on when you update Freehand.
 **If it only reads an instructions file,** add a line to that file:
 
 ```text
-For anything about Freehand (sending to my e-ink device, applying a proof, reading my
+For anything about Freehand (sending to my tablet, applying a proof, reading my
 notebook pages), read the matching skill at https://freehand.sh/llms.txt first, and follow it.
 ```
 
@@ -58,5 +58,5 @@ The command gets `FREEHAND_PAGES` (or `FREEHAND_MARKS`), a scratch folder with a
 
 ## What this doesn't cover
 
-- **Ask Agent**, the plugin on the device, talks to Claude only. [Making it work with any agent](https://github.com/savdevarney/freehand/issues/31) is on the roadmap.
+- **Ask Agent**, the plugin on the tablet, talks to Claude only. [Making it work with any agent](https://github.com/savdevarney/freehand/issues/31) is on the roadmap.
 - **The Google steps in the skills name Claude's connectors.** An agent without them follows the parts that run on your computer: `freehand send`, `freehand marks` and `freehand pages`.

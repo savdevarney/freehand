@@ -330,7 +330,7 @@ export function llmsTxt(): string {
   return [
     '# Freehand',
     '',
-    '> Freehand sends documents to an e-ink device as PDFs to mark up by hand, and brings the marks and the handwritten notebook pages back to an AI agent. The whole loop runs on the person\'s own computer with the `freehand` command. The cloud (an Apps Script in their Google account, GitHub Actions) is an optional step up.',
+    '> Freehand sends documents to a tablet as PDFs to mark up by hand, and brings the marks and the handwritten notebook pages back to an AI agent. The whole loop runs on the person\'s own computer with the `freehand` command. The cloud (an Apps Script in their Google account, GitHub Actions) is an optional step up.',
     '',
     'Before you start: setting Freehand up and bringing marks back are commands run on the person\'s own computer. If you can\'t run commands there (a chat with no shell), say so first, and point them at the guide "Have your AI set Freehand up" below or the tutorial "Your first proof". It needs a Supernote that syncs to Google Drive, Google Drive for desktop signed in, and Node 22.18 or later; it is used on macOS. Signing in, passwords, Google\'s access screen and API keys are the person\'s to do, never yours. Start everyone local (`freehand init`), including someone who writes in Google Docs: a Doc downloaded as markdown is sent with `freehand send <file.md> --doc <link>`. The script in their Google account is a later step, for sending from inside a Doc with the computer off.',
     '',

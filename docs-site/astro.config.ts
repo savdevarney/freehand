@@ -31,7 +31,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'freehand',
-      description: 'Docs for Freehand: send documents to an e-ink device as PDFs to mark up by hand, and bring the marks back.',
+      description: 'Docs for Freehand: send documents to a tablet as PDFs to mark up by hand, and bring the marks back.',
       favicon: '/favicon.svg',
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/savdevarney/freehand' }],
       head: [
@@ -40,7 +40,7 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://freehand.sh/images/og.png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A drawn e-ink device with a proof marked by pen, beside the freehand wordmark and the words keep your pen in the loop. freehand.sh, for Supernote, Google Docs and Claude.' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A drawn tablet with a proof marked by pen, beside the freehand wordmark and the words keep your pen in the loop. freehand.sh, for Supernote, Google Docs and Claude.' } },
       ],
       customCss: ['./src/styles/freehand.css'],
       // Light or dark as the reader's system is, like the site: no theme switch, and no script to apply one.

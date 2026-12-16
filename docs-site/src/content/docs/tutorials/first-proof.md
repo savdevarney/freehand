@@ -1,11 +1,11 @@
 ---
 title: Your first proof
-description: Go from nothing to a proof on your e-ink device, and bring your handwritten marks back. About 20 minutes.
+description: Go from nothing to a proof on your tablet, and bring your handwritten marks back. About 20 minutes.
 sidebar:
   order: 1
 ---
 
-In this tutorial you will send a short document to your e-ink device as a **proof**, mark it up with your pen, and bring those marks back to your computer. Everything runs on your own computer and your sync app. You don't need an Apps Script, a Google Cloud project or a GitHub token.
+In this tutorial you will send a short document to your tablet as a **proof**, mark it up with your pen, and bring those marks back to your computer. Everything runs on your own computer and your sync app. You don't need an Apps Script, a Google Cloud project or a GitHub token.
 
 When you're done, you will have seen the whole loop once: words go out to paper, and your handwriting comes back.
 
@@ -14,7 +14,7 @@ When you're done, you will have seen the whole loop once: words go out to paper,
 You need:
 
 - **A Supernote** that syncs to Google Drive. A reMarkable is an early preview: see the note below.
-- **A Mac, with [Google Drive for desktop](https://www.google.com/drive/download/)** installed and signed in, so the device's folders appear on this computer. Freehand is used every day on a Mac. On Linux or Windows nobody has reported trying it: there, tell `freehand init` where the drive is with `--drive <path>`.
+- **A Mac, with [Google Drive for desktop](https://www.google.com/drive/download/)** installed and signed in, so the tablet's folders appear on this computer. Freehand is used every day on a Mac. On Linux or Windows nobody has reported trying it: there, tell `freehand init` where the drive is with `--drive <path>`.
 - **Node 22.18 or later.** Open the Terminal app and run `node --version`. If it says `command not found`, or a number below 22.18, install the LTS version from [nodejs.org](https://nodejs.org).
 
 Sync your Supernote once before you begin, so its `Supernote` folder is in Drive.
@@ -59,8 +59,8 @@ Then it writes your config to `~/.freehand/config.yml` and makes the folders Fre
 
 ```text
 placed copies/Freehand test page.pdf
-Sent "Freehand test page" as a reading copy (1 page). It's on the device after its next sync.
-Sync the device and the test page will be in your reading copies.
+Sent "Freehand test page" as a reading copy (1 page). It's on the tablet after its next sync.
+Sync the tablet and the test page will be in your reading copies.
 ```
 
 Sync your Supernote. Open `Document`, then `study`, and you'll find **Freehand test page**. That page is a reading copy, one kind of thing Freehand sends. Now send a proof.
@@ -82,11 +82,11 @@ then bring the marks back.
 freehand send hello.md --title "My first proof"
 ```
 
-`send` turns the markdown into a PDF shaped for a pen, and saves it straight into your device's proofs folder. It knows where your drive is from the config `init` wrote. It prints:
+`send` turns the markdown into a PDF shaped for a pen, and saves it straight into your tablet's proofs folder. It knows where your drive is from the config `init` wrote. It prints:
 
 ```text
 placed proofs/My first proof - proof 1.pdf
-Sent "My first proof" as proof 1 (2 pages). It's on the device after its next sync.
+Sent "My first proof" as proof 1 (2 pages). It's on the tablet after its next sync.
 ```
 
 Without `--title`, the proof is named for the file's first heading: `Hello, paper`.
@@ -120,7 +120,7 @@ freehand marks scan
 My first proof - proof 1.pdf: 2 pages marked | last marked 2026-12-06 | proof 1 | Done page marked: ready to apply
 ```
 
-`scan` looks through your device's folders for the PDFs Freehand sent that have marks on them. It found your proof, and ink on its Done page. If it says `no marks found`, the sync hasn't finished: wait a moment and run it again.
+`scan` looks through your tablet's folders for the PDFs Freehand sent that have marks on them. It found your proof, and ink on its Done page. If it says `no marks found`, the sync hasn't finished: wait a moment and run it again.
 
 Now draw the marked pages:
 

@@ -11,7 +11,7 @@ The `freehand-apply` skill is this guide written for an agent. `freehand skills`
 
 ## Before you start
 
-- A reading copy on your device that you've marked, and synced. [An article on paper, there and back](/docs/tutorials/first-article/) makes one.
+- A reading copy on your tablet that you've marked, and synced. [An article on paper, there and back](/docs/tutorials/first-article/) makes one.
 - To use your AI: it has Freehand's skills (`freehand skills`).
 
 ## With your AI

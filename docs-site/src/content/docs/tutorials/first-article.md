@@ -1,11 +1,11 @@
 ---
 title: An article on paper, there and back
-description: Send a web page to your e-ink device as a reading copy, underline and write in the margin, and bring what you marked back as notes. About 15 minutes.
+description: Send a web page to your tablet as a reading copy, underline and write in the margin, and bring what you marked back as notes. About 15 minutes.
 sidebar:
   order: 2
 ---
 
-In this tutorial you will send a web article to your device, read it with a pen in your hand, and bring your underlines and margin notes back as notes. It's the reading half of Freehand. Nothing is edited, and there's nothing of your own to prepare.
+In this tutorial you will send a web article to your tablet, read it with a pen in your hand, and bring your underlines and margin notes back as notes. It's the reading half of Freehand. Nothing is edited, and there's nothing of your own to prepare.
 
 It builds on [Your first proof](/docs/tutorials/first-proof/). Do that one first: it installs the `freehand` command and writes your config.
 
@@ -21,7 +21,7 @@ freehand send https://freehand.sh/docs/explanation/why-paper/
 
 ```text
 placed articles/Why paper.pdf
-Sent "Why paper" as a reading copy (4 pages). It's on the device after its next sync. 566 words, 0 images.
+Sent "Why paper" as a reading copy (4 pages). It's on the tablet after its next sync. 566 words, 0 images.
 ```
 
 `send` loaded the page with an ad blocker, kept the article and left the menus behind, and made a PDF with even margins and larger type, for reading straight through. It saved the PDF in an `articles` folder beside your proofs.
@@ -82,13 +82,13 @@ It reads each marked page as a picture and gives you the sentence you underlined
 
 ## 6. Keep reading
 
-A reading copy is never finished. Go back to the article on your device, mark a third page, and sync. Run `freehand marks scan` again:
+A reading copy is never finished. Go back to the article on your tablet, mark a third page, and sync. Run `freehand marks scan` again:
 
 ```text
 Why paper.pdf: 3 pages marked | last marked 2026-12-06 | copy
 ```
 
-Your earlier marks are still there. The copy stays on your device for as long as you want to read it.
+Your earlier marks are still there. The copy stays on your tablet for as long as you want to read it.
 
 ## What you've done
 
