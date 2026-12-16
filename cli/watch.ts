@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * freehand watch: the watcher, on your computer. It watches the e-ink device's folders as Google
+ * freehand watch: the watcher, on your computer. It watches the tablet's folders as Google
  * Drive for desktop (or any sync app) keeps them on disk, and when new pages or marks have synced
  * and the folder has gone quiet, it runs your command: read the pages, start an agent, anything.
  * Nothing goes through GitHub, and no token is needed. The rules are the freehand script's own

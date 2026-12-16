@@ -3,7 +3,7 @@ title: Have your AI set Freehand up
 description: Not a terminal person? Paste one sentence to an AI assistant that can run commands on your computer, and do only the parts that need you.
 ---
 
-Setting Freehand up is a few commands in a terminal. If you'd rather not type them, an AI assistant can. You do the parts that need you: signing in, syncing your device, and writing on the page.
+Setting Freehand up is a few commands in a terminal. If you'd rather not type them, an AI assistant can. You do the parts that need you: signing in, syncing your tablet, and writing on the page.
 
 ## What you need
 

@@ -5,14 +5,14 @@ sidebar:
   order: 1
 ---
 
-The freehand script is an Apps Script that runs in your Google account. It sends tagged Google Docs, adds the Freehand panel to every Doc, answers your AI's requests, and watches your device's folders, with your laptop shut. Google keeps Apps Script outside git, so something has to push it. This guide sets up a small workflow in a repo of yours that installs the release you name.
+The freehand script is an Apps Script that runs in your Google account. It sends tagged Google Docs, adds the Freehand panel to every Doc, answers your AI's requests, and watches your tablet's folders, with your laptop shut. Google keeps Apps Script outside git, so something has to push it. This guide sets up a small workflow in a repo of yours that installs the release you name.
 
 If you'd rather not use GitHub, you can [paste the release's files](https://github.com/savdevarney/freehand/blob/main/script/README.md#install-copy-and-paste-about-five-minutes) instead. The result is the same.
 
 ## Before you start
 
 - **A private repo of yours.** The workflow holds a login to your Google account, so keep the repo private.
-- **The Google account the scripts run as**, the one your device syncs to, or one that can edit your device's folder and your `freehand` folder.
+- **The Google account the scripts run as**, the one your tablet syncs to, or one that can edit your tablet's folder and your `freehand` folder.
 - **Node 22.18 or later** on your computer, for the one-time login.
 - **A release of Freehand to install.** Releases are at [github.com/savdevarney/freehand/releases](https://github.com/savdevarney/freehand/releases). This guide uses `v0.10.0`.
 
@@ -90,7 +90,7 @@ An install pushes code only. Do these once in the script editor:
 
 ## Check that it works
 
-In Drive, open a Doc's **Details** and add the line `freehand: proof` to its description. Within five minutes the proof is in your device's proofs folder, and the line reads `freehand: proof 1 sent <date>`.
+In Drive, open a Doc's **Details** and add the line `freehand: proof` to its description. Within five minutes the proof is in your tablet's proofs folder, and the line reads `freehand: proof 1 sent <date>`.
 
 ## Move to a newer release
 

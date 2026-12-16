@@ -1,11 +1,11 @@
 ---
 title: paper.yml
-description: Every key in a repo's paper.yml, which says what goes to your e-ink device and who sends it.
+description: Every key in a repo's paper.yml, which says what goes to your tablet and who sends it.
 sidebar:
   order: 3
 ---
 
-A repo's `paper.yml`, at its root, says which of its markdown files go to your device, as reading copies or as proofs, and how the marks come back. Every key is optional. An empty file sends nothing.
+A repo's `paper.yml`, at its root, says which of its markdown files go to your tablet, as reading copies or as proofs, and how the marks come back. Every key is optional. An empty file sends nothing.
 
 :::note
 This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`](https://github.com/savdevarney/freehand/blob/main/skills/send/send-to-paper.ts), the code that reads the file. Unlike the [commands](/docs/reference/commands/) and the [watch config](/docs/reference/config/), it isn't generated yet, because that code checks the file by hand and there is no schema to make it from.
@@ -15,9 +15,9 @@ This page is written by hand from `readPaper` in [`skills/send/send-to-paper.ts`
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
-| `copies` | list | none | Reading copies, kept current on the device. Each entry is a folder (`docs/`, every markdown file under it), a glob (`docs/**/*.md`, `docs/*.md` for one level) or `{glob, folder, page}`, where `glob` can be a folder too. A copy is rewritten in place when its words, pictures, page or renderer change, so your marks stay beside it. Marks on a copy become notes. |
+| `copies` | list | none | Reading copies, kept current on the tablet. Each entry is a folder (`docs/`, every markdown file under it), a glob (`docs/**/*.md`, `docs/*.md` for one level) or `{glob, folder, page}`, where `glob` can be a folder too. A copy is rewritten in place when its words, pictures, page or renderer change, so your marks stay beside it. Marks on a copy become notes. |
 | `proofs` | list | none | Proofs to send, one round each. Each entry is a file or `{file, title, page}`. The line is removed from the file once it's sent. Without a `title`, a proof is called `<repo name> <the file's title>`. |
-| `folder` | text | the copies folder in `settings.json` | Where this repo's copies land, as a path under the device's documents folder (`study/my-repo`). A path written from the top of Drive (`Supernote/Document/study/my-repo`) works too. A `{glob, folder}` entry in `copies` overrides it for those files. |
+| `folder` | text | the copies folder in `settings.json` | Where this repo's copies land, as a path under the tablet's documents folder (`study/my-repo`). A path written from the top of Drive (`Supernote/Document/study/my-repo`) works too. A `{glob, folder}` entry in `copies` overrides it for those files. |
 | `page` | text | your usual page | This repo's page, in [page words](/docs/reference/page/): `article`, `study large`. A `page` on a `copies` or `proofs` entry adds to it for those files, and a file's own frontmatter (`freehand: {page: worksheet}`) adds to both. When your laptop sends the repo, `page` in `settings.json` sits under all of them; a GitHub workflow can't read your settings, so say everything here. Not passed to a renderer of the repo's own. |
 | `presets` | map | none | Page presets of this repo's own, by name: `{quiz: worksheet large}`. They add to the ones in `settings.json`. |
 | `edits` | `pull-request` or `main` | `pull-request` | How a proof's edits come back to the repo: as a pull request, or straight to the main branch. |
@@ -61,7 +61,7 @@ run_renderers: [~/code/my-repo]
 
 Without that line the watcher stops at the repo and says so, and sends nothing from it.
 
-`run` is required. It runs from the repo's root and must print, as its last line, `{"pdf": "<path>", "pages": <n>}`. A copy's renderer may add `"to": "<folder>/<name>.pdf"` (under the documents folder) to name the copy itself, and a proof's may add `"done_page"`. A copy is never renamed once it's on the device, so a renderer that names copies must keep giving the same name. Freehand still writes the record and the snapshot.
+`run` is required. It runs from the repo's root and must print, as its last line, `{"pdf": "<path>", "pages": <n>}`. A copy's renderer may add `"to": "<folder>/<name>.pdf"` (under the documents folder) to name the copy itself, and a proof's may add `"done_page"`. A copy is never renamed once it's on the tablet, so a renderer that names copies must keep giving the same name. Freehand still writes the record and the snapshot.
 
 ## drive
 

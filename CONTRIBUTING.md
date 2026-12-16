@@ -7,7 +7,7 @@ seams where other devices, formats and places plug in. Most useful contributions
 one of those seams.
 
 **Start here:** [docs/extending.md](docs/extending.md) lists the seams, what each piece must keep,
-and the open work, including the first big one: a device profile, so a second e-ink device is one
+and the open work, including the first big one: a device profile, so a second tablet is one
 file. [docs/architecture.md](docs/architecture.md) says where each part runs and why.
 
 ## Set up
@@ -49,7 +49,7 @@ Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 The checks on a pull request from a fork wait until the maintainer starts them, so a first run can
 take a little while. The pull request form asks why, what changed and how you checked it; a change
-that touches paper says what you saw on a device.
+that touches paper says what you saw on a tablet.
 
 ## Requests
 

@@ -36,7 +36,7 @@ Your `freehand/settings.json` stays the one both sides read. `freehand init` wro
 
 ## 2. Send a Google Doc without downloading it
 
-Open a Doc's **Details** in Drive and add `freehand: proof` to its description. Within five minutes the proof is on your device and the line says so. [Send a Google Doc, a markdown file or a web page](/docs/how-to/send-a-doc-or-file/) has the panel and the other ways.
+Open a Doc's **Details** in Drive and add `freehand: proof` to its description. Within five minutes the proof is on your tablet and the line says so. [Send a Google Doc, a markdown file or a web page](/docs/how-to/send-a-doc-or-file/) has the panel and the other ways.
 
 Your marks come back the way they always did. `freehand marks scan` lists a Doc's proof beside the ones you rendered yourself, and [applying it](/docs/how-to/apply-a-proof/) edits the Doc in place.
 
