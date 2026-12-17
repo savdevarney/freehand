@@ -1,4 +1,4 @@
-import { pdfQuestionText, summaryOf, turnsOf, whereLabel } from './conversations';
+import { lassoOnPdfText, pdfQuestionText, summaryOf, turnsOf, whereLabel } from './conversations';
 
 describe('summaryOf', () => {
   it('reads a session the plugin started', () => {
@@ -57,4 +57,35 @@ it('quotes the selected passage for the agent', () => {
   const text = pdfQuestionText('Field Notes', 9, 'Line one\nLine two', '/mnt/session/uploads/page.png');
   expect(text).toContain('"Field Notes", p. 10');
   expect(text).toContain('> Line one\n> Line two');
+  expect(text).toContain("isn't drawn on it");
+  expect(text).not.toContain('handwritten');
+});
+
+it('points the agent at the handwriting picture when there is one', () => {
+  const text = pdfQuestionText('Field Notes', 9, 'A passage', '/mnt/session/uploads/page.png', 'this?', '/mnt/session/uploads/ink.png');
+  expect(text).toContain('/mnt/session/uploads/ink.png, alone and at the same size');
+});
+
+describe('lassoOnPdfText', () => {
+  const page = { width: 1000, height: 2000 };
+  const text = `${'First paragraph. '.repeat(40)}THE MIDDLE PARAGRAPH. ${'Last paragraph. '.repeat(40)}`;
+
+  it('says where on the page, and names the text near it', () => {
+    const said = lassoOnPdfText({ left: 900, top: 900, right: 980, bottom: 1100 }, page, text);
+    expect(said).toContain('in the right margin, about halfway down the page');
+    expect(said).toContain('94% across and 50% down');
+    expect(said).toContain('THE MIDDLE PARAGRAPH');
+    expect(said).toContain('an estimate');
+  });
+
+  it('says near the top or bottom, and over the text', () => {
+    expect(lassoOnPdfText({ left: 400, top: 50, right: 600, bottom: 150 }, page, '')).toContain('over the text, near the top of the page');
+    expect(lassoOnPdfText({ left: 10, top: 1850, right: 90, bottom: 1950 }, page, '')).toContain('in the left margin, near the bottom of the page');
+  });
+
+  it('gives no text when the page has none, and copes with a lasso outside the page', () => {
+    const said = lassoOnPdfText({ left: -50, top: 5000, right: -10, bottom: 5100 }, page, '');
+    expect(said).not.toContain('printed text probably');
+    expect(said).toContain('0% across and 100% down');
+  });
 });

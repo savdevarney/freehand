@@ -9,7 +9,7 @@ Freehand's tagline is **keep your pen in the loop**. It keeps handwriting inside
 
 ## The page is where you think
 
-Reading and editing on an e-ink tablet is a different activity from doing it in a window with other windows beside it. There's nothing else on the page to answer. A page made for a pen has room in the margin, roomier lines and a footer that says what it is, so marking it up is the natural thing to do. Freehand's usual page is 6 by 8 inches with a wide margin for notes, because that's what marking by hand wants. Other jobs want other pages (larger type to read an article, room under each heading of an agenda), and you [choose one](/docs/how-to/choose-a-page/) in a word or two.
+Reading and editing on an e-ink device is a different activity from doing it in a window with other windows beside it. There's nothing else on the page to answer. A page made for a pen has room in the margin, roomier lines and a footer that says what it is, so marking it up is the natural thing to do. Freehand's usual page is 6 by 8 inches with a wide margin for notes, because that's what marking by hand wants. Other jobs want other pages (larger type to read an article, room under each heading of an agenda), and you [choose one](/docs/how-to/choose-a-page/) in a word or two.
 
 ## Your marks are the interface
 
@@ -27,10 +27,10 @@ Handwriting holds things people don't say out loud, so Freehand treats it as pri
 
 - Pictures of your pages exist only while something is reading them, and are deleted afterwards. The state Freehand keeps holds page ids and statuses, and nothing about what your pages say.
 - A transcription is what the page says, in your words. An AI's reading of it goes in its reply, marked as the AI's.
-- Everything runs in your own accounts and on your own computer. [Ask Agent](/docs/devices/supernote/set-up-ask-agent/) sends Claude only what you ask about, straight from your tablet to Anthropic's API with your own key.
+- Everything runs in your own accounts and on your own computer. [Ask Agent](/docs/devices/supernote/set-up-ask-agent/) sends Claude only what you ask about, straight from your device to Anthropic's API with your own key.
 
 ## Why a proof is never replaced
 
-An e-ink tablet ties your marks to a file's **name**. Replace or rename the PDF and the marks are orphaned. So every round of a proof is a new file, `proof 1`, `proof 2`, and the round goes last in the name because the tablet cuts long names in the middle. A reading copy is the opposite on purpose: it keeps one name and is rewritten in place, so your marks stay beside it as the source changes.
+An e-ink device ties your marks to a file's **name**. Replace or rename the PDF and the marks are orphaned. So every round of a proof is a new file, `proof 1`, `proof 2`, and the round goes last in the name because the device cuts long names in the middle. A reading copy is the opposite on purpose: it keeps one name and is rewritten in place, so your marks stay beside it as the source changes.
 
-These aren't preferences. They follow from how the tablet works, and [what every piece keeps](/docs/explanation/the-six-seams/#what-every-piece-keeps) is the list the rest of Freehand depends on.
+These aren't preferences. They follow from how the device works, and [what every piece keeps](/docs/explanation/the-six-seams/#what-every-piece-keeps) is the list the rest of Freehand depends on.

@@ -158,7 +158,7 @@ export function ConversationView(props: { conversation: ConversationSummary; onD
         {(turns === undefined && live ? [{ who: 'you' as const, text: firstQuestionLabel(c) }] : shown).map((t, i) =>
           // The first question is shown as it was asked: the lassoed writing, or the passage.
           i === 0 ? (
-            <QuestionTurn key={i} picture={c.kind === 'note' ? picture : undefined} selection={c.selection} note={c.note ?? live?.note} fallback={t.text} />
+            <QuestionTurn key={i} picture={c.selection ? undefined : picture} selection={c.selection} note={c.note ?? live?.note} fallback={t.text} />
           ) : (
             <TurnText key={i} turn={t} />
           ),

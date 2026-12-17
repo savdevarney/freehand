@@ -4,7 +4,7 @@ import { questionText, UPLOADS } from '../claude/askAgent';
 import { heldBackPages } from '../claude/notebookTools';
 import type { AskProgress } from '../claude/progress';
 import { newAskId, nearbyLabel, nearbyPages } from '../domain/asks';
-import { type ConversationMeta, fileName, PANEL_NOTE, pdfQuestionText, previewOf } from '../domain/conversations';
+import { type ConversationMeta, fileName, lassoOnPdfText, PANEL_NOTE, pdfQuestionText, previewOf } from '../domain/conversations';
 import { sparkleBelow, sparkleBesideText } from '../domain/sparkle';
 import { SupernoteAskDevice, step } from '../supernote/SupernoteAskDevice';
 import { drawSparkle } from '../supernote/sparkleMarks';
@@ -130,6 +130,10 @@ export type PreparedLasso = {
   picture: string;
   pagePng: string;
   nearby: Array<{ pngPath: string; name: string; label: string }>;
+  /** On a PDF: where the lasso sits and the printed text near it, as the page picture has no ink. */
+  placement?: string;
+  /** On a PDF: the handwriting on the page, as a picture of its own, when it could be drawn. */
+  ink?: string;
 };
 
 /**
@@ -139,8 +143,11 @@ export type PreparedLasso = {
 export async function prepareLasso(onStep: (step: string) => void): Promise<PreparedLasso> {
   const device = new SupernoteAskDevice();
   const { notePath, page } = await device.openNote();
+  if (/\.pdf$/i.test(notePath)) {
+    return prepareLassoInPdf(notePath, page, onStep);
+  }
   if (!notePath.toLowerCase().endsWith('.note')) {
-    throw new AskSetupError('In a PDF, select the text and tap ✦ Ask on the selection bar.');
+    throw new AskSetupError('Ask Agent works in notebooks and PDFs.');
   }
   onStep('Saving your pages');
   const ask = newAskId();
@@ -169,34 +176,58 @@ export async function prepareLasso(onStep: (step: string) => void): Promise<Prep
   return { notePath, page, size, lasso, picture, pagePng, nearby };
 }
 
-/** Starts a conversation from what was lassoed in a notebook, with an optional note; returns its id. */
+/**
+ * Handwriting lassoed on a PDF (in its margin, or over the text). The PDF page is saved as a
+ * picture with what's written on it; there are no nearby pages, as a PDF's pages aren't notes.
+ */
+async function prepareLassoInPdf(file: string, page: number, onStep: (step: string) => void): Promise<PreparedLasso> {
+  onStep('Saving your page');
+  const device = new SupernoteAskDevice();
+  const ask = newAskId();
+  const dir = await device.workDir();
+  const size = await device.pageSize(file, page).catch(() => ({ width: 1404, height: 1872 }));
+  const lasso = await device.lassoRect();
+  const picture = await device.saveLassoPicture(`${dir}/ask-${ask}-lasso.png`);
+  const pagePng = `${dir}/ask-${ask}-pdf.png`;
+  await step('generateCurrentDocImage', () => PluginDocAPI.generateCurrentDocImage(page, pagePng, size, 1), z.unknown());
+  const pageText = String(await step('getCurrentDocText', () => PluginDocAPI.getCurrentDocText(page), z.unknown()).catch(() => ''));
+  const ink = await device.savePdfInk(file, page, `${dir}/ask-${ask}-ink.png`, size);
+  return { notePath: file, page, size, lasso, picture, pagePng, nearby: [], placement: lassoOnPdfText(lasso, size, pageText), ink };
+}
+
+/** Starts a conversation from what was lassoed in a notebook or on a PDF, with an optional note; returns its id. */
 export async function askFromLasso(prepared: PreparedLasso, note: string, onStep: (step: string) => void): Promise<string> {
   const { backend } = await ready();
-  const { notePath, page, size, lasso, picture, pagePng, nearby } = prepared;
+  const { notePath, page, size, lasso, picture, pagePng, nearby, placement, ink } = prepared;
   const noted = note.trim();
+  const kind = /\.pdf$/i.test(notePath) ? 'pdf' : 'note';
 
   onStep('Starting the conversation');
   const meta: ConversationMeta = {
     app: 'ask-agent',
     file: notePath,
     page: String(page),
-    kind: 'note',
+    kind,
     status: 'asking',
     picture,
     ...(noted ? { note: previewOf(noted) } : {}),
   };
   const pictures = [
     { pngPath: picture, name: 'question.png', label: noted ? 'What I lassoed' : 'My question (the handwriting I lassoed)' },
-    { pngPath: pagePng, name: 'page.png', label: 'The whole page it is on' },
+    { pngPath: pagePng, name: 'page.png', label: kind === 'pdf' ? 'The PDF page I wrote it on (plain: my handwriting is not drawn on it)' : 'The whole page it is on' },
+    ...(ink ? [{ pngPath: ink, name: 'ink.png', label: 'My handwriting on that page, alone and at the same size, to lay over the page' }] : []),
     ...nearby,
   ];
   // With a note, the lasso may be a sketch or notes rather than a question: the note says what's wanted.
-  const withNote = (text: string) =>
-    noted
-      ? text
+  const withNote = (text: string) => {
+    const inkLine = ink ? `\n\nAll my handwriting on this page, alone and at the same size as the page picture, is ${UPLOADS}/ink.png: lay it over the page.` : '';
+    const placed = placement ? text.replace(PANEL_NOTE, `${placement}${inkLine}\n\n${PANEL_NOTE}`) : text;
+    return noted
+      ? placed
           .replace(/^My handwritten question is the image at (\S+)\. Please answer it\./, 'What I lassoed is the image at $1. My note below says what I want.')
           .replace(PANEL_NOTE, `My note on it: ${noted}\n\n${PANEL_NOTE}`)
-      : text;
+      : placed;
+  };
   const id = await backend.start({
     pictures,
     meta,
@@ -205,14 +236,14 @@ export async function askFromLasso(prepared: PreparedLasso, note: string, onStep
     agentText: withNote(questionText({ lassoPngPath: picture, pagePngPath: pagePng, nearby })),
     apiText: withNote(`${noted ? 'Please respond to my note about what I lassoed (the first picture).' : 'Please answer the question I lassoed (the first picture).'}\n\n${PANEL_NOTE}`),
   });
-  live.set(id, { id, file: notePath, page, kind: 'note', picture, note: noted || undefined, meta, turn: { status: 'sending', step: 'Marking your page' } });
+  live.set(id, { id, file: notePath, page, kind, picture, note: noted || undefined, meta, turn: { status: 'sending', step: 'Marking your page' } });
   emit();
 
   // The answer starts first: drawing the filled ✦ takes a moment, and the ask doesn't need it.
   answerInBackground(backend, id, undefined);
   onStep('Marking your page');
   try {
-    await drawSparkle({ file: notePath, page, kind: 'note' }, sparkleBelow(lasso, size), id);
+    await drawSparkle({ file: notePath, page, kind }, sparkleBelow(lasso, size), id);
   } catch (error) {
     update(id, { markProblem: error instanceof Error ? error.message : String(error) });
   }
@@ -222,11 +253,13 @@ export async function askFromLasso(prepared: PreparedLasso, note: string, onStep
 export type Selection = { text: string; file: string; page: number };
 
 /** The page saved for a PDF ask, made while the selection is still showing on it. */
-export type PreparedSelection = { pagePng: string; pageText: string; size: { width: number; height: number } };
+export type PreparedSelection = { pagePng: string; pageText: string; size: { width: number; height: number }; ink?: string };
 
 /**
- * Saves the page picture (with the highlight) and the page's text straight away, before
- * the note is written: the selection may be gone by the time Ask is tapped.
+ * Saves the page picture and the page's text straight away, before the note is written: the
+ * selection may be gone by the time Ask is tapped. The picture of a PDF page is the plain PDF
+ * (the highlight and any handwriting aren't drawn on it), so the handwriting is saved as a
+ * picture of its own when it can be, and the selected words are quoted to the agent.
  */
 export async function prepareSelection(selection: Selection): Promise<PreparedSelection> {
   if (!selection.text.trim()) {
@@ -236,17 +269,18 @@ export async function prepareSelection(selection: Selection): Promise<PreparedSe
   const { file, page } = selection;
   const size = await device.pageSize(file, page).catch(() => ({ width: 1404, height: 1872 }));
   const pagePng = `${await device.workDir()}/ask-${newAskId()}-pdf.png`;
-  // Type 1 keeps the highlight on the picture, so Claude sees what was picked.
+  // Type 1 is meant to keep the highlight on the picture; on a Supernote it doesn't, so don't promise it.
   await step('generateCurrentDocImage', () => PluginDocAPI.generateCurrentDocImage(page, pagePng, size, 1), z.unknown());
   const pageText = String(await step('getCurrentDocText', () => PluginDocAPI.getCurrentDocText(page), z.unknown()).catch(() => ''));
-  return { pagePng, pageText, size };
+  const ink = await device.savePdfInk(file, page, pagePng.replace(/-pdf\.png$/, '-ink.png'), size);
+  return { pagePng, pageText, size, ink };
 }
 
 /** Starts a conversation about text selected in the open PDF, with an optional note; returns its id. */
 export async function askFromSelection(selection: Selection, prepared: PreparedSelection, note: string, onStep: (step: string) => void): Promise<string> {
   const { backend } = await ready();
   const { file, page } = selection;
-  const { pagePng, pageText, size } = prepared;
+  const { pagePng, pageText, size, ink } = prepared;
 
   onStep('Starting the conversation');
   const meta: ConversationMeta = {
@@ -261,12 +295,15 @@ export async function askFromSelection(selection: Selection, prepared: PreparedS
     picture: pagePng,
   };
   const id = await backend.start({
-    pictures: [{ pngPath: pagePng, name: 'page.png', label: 'The whole page, with my selection highlighted' }],
+    pictures: [
+      { pngPath: pagePng, name: 'page.png', label: 'The whole page (plain: my highlight and handwriting are not drawn on it)' },
+      ...(ink ? [{ pngPath: ink, name: 'ink.png', label: 'My handwriting on that page, alone and at the same size, to lay over the page' }] : []),
+    ],
     meta,
     title: `${fileName(file)} p. ${page + 1}`,
     firstLabel: `“${selection.text.trim()}”${note.trim() ? `\n\n${note.trim()}` : ''}`,
-    agentText: pdfQuestionText(fileName(file), page, selection.text, `the image at ${UPLOADS}/page.png`, note),
-    apiText: pdfQuestionText(fileName(file), page, selection.text, 'the picture above', note),
+    agentText: pdfQuestionText(fileName(file), page, selection.text, `the image at ${UPLOADS}/page.png`, note, ink ? `the image at ${UPLOADS}/ink.png` : undefined),
+    apiText: pdfQuestionText(fileName(file), page, selection.text, 'the first picture above', note, ink ? 'the second picture above' : undefined),
   });
   live.set(id, { id, file, page, kind: 'pdf', selection: selection.text, note: note.trim() || undefined, meta, turn: { status: 'sending', step: 'Marking your page' } });
   emit();

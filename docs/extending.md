@@ -10,7 +10,7 @@ To support something new, you add a piece at one seam and leave the loop alone.
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| [**A device**](#a-device) | Supernote; a reMarkable (early preview) | Boox, Kindle Scribe, Kobo Elipsa, any tablet that syncs a folder | `src/devices/` (a folder, and an entry in `src/devices/index.ts`) |
+| [**A device**](#a-device) | Supernote; a reMarkable (early preview) | Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/` (a folder, and an entry in `src/devices/index.ts`) |
 | [**A way in**](#a-way-in-what-you-send) | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | [**A page**](#a-page-how-it-looks-on-paper) | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | [**A place**](#a-place-how-files-reach-the-device) | Google Drive (in the cloud, or synced to disk) | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -24,7 +24,7 @@ Every seam is a small interface or a file contract with tests beside it. Nothing
 Whatever you add, the loop relies on these. A change that breaks one breaks it for everyone:
 
 - **A proof is never replaced.** Each round is a new file, `<title> - proof <n>.pdf`, because e-ink
-  tablets tie marks to a file's name. A reading copy is the opposite: it keeps one name and is
+  devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is
   rewritten in place, so the marks stay beside it.
 - **Every page names its source, round and version** in its footer, so every mark maps back.
 - **The record and snapshot are written once** (`SentRecord` in `src/core.ts`, and `<record>.md`).
@@ -153,14 +153,6 @@ folder, find or make a child, find a file, create, replace, copy. Two stores exi
 
 A new store (a device's own cloud, say) implements `Store` and runs the same tests as the disk one
 (`cli/place.test.ts`): a proof is a new file, a copy goes over its old one, a marked copy is kept first.
-
-**Where this is going.** Today, Google Drive is the only cloud Freehand reaches with every computer
-off, through the freehand script. Any other cloud works through a sync app on your computer, so the
-computer has to be on. Freehand's direction is [one core, many edges](direction.md): the core makes
-every decision, and each cloud is a small connector that does the same few jobs (tell me what
-changed, give me this file, put this file here). Then Dropbox or OneDrive can run with the laptop
-shut too. If you'd like to build a connector for your cloud, open an issue: it's one of the most
-useful things to add.
 
 ## A trigger: noticing and acting
 

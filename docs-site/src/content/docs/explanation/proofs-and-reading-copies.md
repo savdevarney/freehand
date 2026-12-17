@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-Everything Freehand sends is one of two things: a **proof** or a **reading copy**. They look alike on the tablet. They differ in what your pen means.
+Everything Freehand sends is one of two things: a **proof** or a **reading copy**. They look alike on the device. They differ in what your pen means.
 
 - On a **proof**, your marks are **edits**. A line through a word means take it out.
 - On a **reading copy**, your marks are **notes**. A line under a sentence means you want to find it again.
@@ -27,7 +27,7 @@ The same underline could be either. Freehand doesn't guess: you say which kind i
 
 Two reasons, and both are about not losing your work.
 
-An e-ink tablet ties your ink to a file's name. If round 2 replaced round 1, your round 1 marks would sit on top of new words, pointing at sentences that had moved. So a proof is never replaced. Round 2 is a new file, and round 1 stays as you marked it.
+An e-ink device ties your ink to a file's name. If round 2 replaced round 1, your round 1 marks would sit on top of new words, pointing at sentences that had moved. So a proof is never replaced. Round 2 is a new file, and round 1 stays as you marked it.
 
 And an edit only makes sense against the words it was made on. Each proof is sent with a **snapshot**, the words exactly as they were printed. When your marks come back, they're read against that snapshot, not against the source as it is today. A new round gets a new snapshot.
 

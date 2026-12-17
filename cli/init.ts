@@ -12,7 +12,7 @@
  *               ~/Library/CloudStorage. With several, the one the device syncs to; asked if that
  *               doesn't settle it. For a reMarkable, which is sent to directly, it is only where
  *               Freehand keeps its records (default ~/.freehand/remarkable)
- *   --device    which tablet: its folders inside the drive (supernote, the default, or remarkable)
+ *   --device    which e-ink device: its folders inside the drive (supernote, the default, or remarkable)
  *   --desktop   a reMarkable's desktop app's folder, where its notebooks and marks are read from
  *               (never written). Default: where the app keeps it on this computer
  *   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
@@ -24,8 +24,8 @@
  * GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
  *
  * For a reMarkable, init finds the desktop app's folder, writes the same two files (the config, and a
- * settings.json that names your reMarkable), and says what to do next: pair with your reMarkable account
- * (freehand remarkable pair) or plug your reMarkable in. It sends no test page: nothing is paired yet.
+ * settings.json that names the tablet), and says what to do next: pair with your reMarkable account
+ * (freehand remarkable pair) or plug the tablet in. It sends no test page: nothing is paired yet.
  * reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -119,7 +119,7 @@ export function tabletNext(desktop: string): string {
     `Reading from the reMarkable desktop app's folder (${desktop}), which Freehand never writes to.`,
     'Next, to send to your tablet, either:',
     '  - pair with your reMarkable account:  freehand remarkable pair   (it says where to get the one-time code), or',
-    '  - plug your reMarkable in and switch on Settings > Storage > USB web interface.',
+    '  - plug the tablet in and switch on Settings > Storage > USB web interface.',
     'reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach. Then send one PDF first:  freehand send <file.md>',
   ].join('\n')
 }

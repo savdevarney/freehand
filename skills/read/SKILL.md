@@ -5,7 +5,7 @@ description: "Read someone's handwritten notebook pages from a Supernote, page b
 
 # freehand-read
 
-Pages come back from paper here. A notebook on the Supernote syncs to Google Drive as a `.note` file. This skill reads it a page at a time, keeps track of which pages are new, changed or already read, writes down what each page says in the person's own words, and then files it where it belongs.
+Pages come back from paper here. A notebook on the e-ink device syncs to Google Drive as a `.note` file. This skill reads it a page at a time, keeps track of which pages are new, changed or already read, writes down what each page says in the person's own words, and then files it where it belongs.
 
 Two steps, with a status for each, so a long notebook can be read over several sessions: **parse** (transcribe: `unparsed` → `parsed`), then **process** (file it: `parsed` → `processed`). Marks on PDFs (`.mark` files) aren't notebooks: a proof's marks are freehand-apply's, and a reading copy's are read with `../apply/read-marks.ts`.
 
@@ -27,13 +27,13 @@ Two steps, with a status for each, so a long notebook can be read over several s
 freehand pages scan [<notebook.note | folder>...] --out <scratch>/pages > <scratch>/scan.json
 ```
 
-With nothing named it reads every notebook in the config's `notebooks:` folders; name the notebooks that changed, or a folder you downloaded them into, to read only those. Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the tablet knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
+With nothing named it reads every notebook in the config's `notebooks:` folders; name the notebooks that changed, or a folder you downloaded them into, to read only those. Every page is recorded. Every page still waiting to be read (new, changed, or left unread last time) is drawn as `<scratch>/pages/<notebook>/p<page>.png`, with a `.json` beside it: what the e-ink device knows about the page. `scan.json` lists them. `status` shows each notebook's counts and the next pages to read.
 
 What the `.json` holds, beside the page's number, id and date:
 - `keywords`: the words the person tagged the page with, and `tagged`: where on the page each was put (`box` is left, top, right, bottom in the picture's pixels).
-- `headings`: the headings the person marked, from the top down, each with its `level`, its `box`, and a `picture` of that heading alone (`p<page>-h<n>.png`). The Supernote stores a heading as ink, not text: read it from its picture.
-- `links`: the links the person made from their ink. Each goes to a page (`notebook` and `page`, when it's a page this state knows; otherwise the tablet's ids), to a `file` on the tablet, or to a `url`.
-- `handwriting`: the Supernote's own handwriting recognition. A hint.
+- `headings`: the headings the person marked, from the top down, each with its `level`, its `box`, and a `picture` of that heading alone (`p<page>-h<n>.png`). The e-ink device stores a heading as ink, not text: read it from its picture.
+- `links`: the links the person made from their ink. Each goes to a page (`notebook` and `page`, when it's a page this state knows; otherwise the device's ids), to a `file` on the device, or to a `url`.
+- `handwriting`: the e-ink device's own handwriting recognition. A hint.
 
 **A first scan of an old notebook:** `--since <date>` sets aside pages created before that date (`skipped`), so a reader doesn't start with years of pages. Ask the person which date.
 
@@ -41,7 +41,7 @@ What the `.json` holds, beside the page's number, id and date:
 
 **A renamed notebook** keeps its state, pages read and all: the scan says `<old> is now <new>`. Its state file keeps its first name, so notes that point at it still do. A copy of a notebook starts new.
 
-**A file from a newer Supernote version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `freehand supernote inspect <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
+**A file from a newer e-ink device version** than Freehand knows is still read, and the scan says so. If a page then looks wrong, update Freehand. If a file can't be read at all, `freehand supernote inspect <file>` prints how it is stored, with nothing a page says: it's what to attach to an issue.
 
 ## 2. Parse: transcribe each page
 
@@ -52,7 +52,7 @@ Oldest first. For each waiting page:
    - an unreadable word is `[?]`, and a guess is `[word?]`, never a plausible substitute;
    - a drawing is one line in italics describing it;
    - their marks (circles, stars, arrows, hashtags) are part of the page: read them with `../apply/marks.md`, plus any meanings they've told you;
-   - a heading they marked on the tablet is a heading in the transcription (`#` for level 1, `##` for level 2, and so on), where it sits on the page;
+   - a heading they marked on the e-ink device is a heading in the transcription (`#` for level 1, `##` for level 2, and so on), where it sits on the page;
    - a link they made becomes a link in the transcription, on the words it was made from (its `box`): to the note for that page if their notes have one, or to the web address.
 3. **Save the transcription** where their notes go, as markdown with a small header:
    ```yaml
@@ -77,7 +77,7 @@ For each parsed page, decide what it holds, and file it the way their notes syst
 - **A question or instruction for the AI** (a hashtag like `#agent`, or "AI: …") gets done, or raised with them if it needs a yes.
 - **What you can't place:** leave it with a question, rather than guessing where it goes.
 
-Keywords they add on the Supernote are hints about where a page belongs. Then `set <notebook> <page> processed`. A page whose ink or keywords change later comes back as `changed`, and is read again from step 2.
+Keywords they add on the e-ink device are hints about where a page belongs. Then `set <notebook> <page> processed`. A page whose ink or keywords change later comes back as `changed`, and is read again from step 2.
 
 Tell the person what's new, in a few lines grouped by topic: what you filed, and the questions you're leaving them. Patterns across pages and days (an idea that keeps coming back, two that contradict) are worth a line too.
 

@@ -13,7 +13,7 @@ Check these first, and say what you found. Don't assume any of them.
 
 1. **Can you run commands on this person's computer?** Setting Freehand up, and bringing marks back, are commands on their computer. If you can't run them (a chat with no shell, a browser tab, a phone), say so and stop there: tell them they need an assistant that can run commands on their computer (https://freehand.sh/docs/how-to/have-your-ai-set-it-up/ says which), or offer to walk them through typing the commands themselves from https://freehand.sh/docs/tutorials/first-proof/. Don't start a route you can't finish.
 2. **Node:** `node --version` must print 22.18 or later. If it's missing or older, ask the person to install the LTS from https://nodejs.org. Don't install a runtime on their computer without asking.
-3. **The drive:** `ls ~/Library/CloudStorage` should show a `GoogleDrive-<account>` folder, with `My Drive/Supernote` inside it. No such folder: ask them to install Google Drive for desktop and sign in. No `Supernote` inside: ask them to turn on Google Drive sync on the tablet and sync once. Freehand is used on a Mac; anywhere else, give `freehand init --drive <path>` and say it hasn't been tried there.
+3. **The drive:** `ls ~/Library/CloudStorage` should show a `GoogleDrive-<account>` folder, with `My Drive/Supernote` inside it. No such folder: ask them to install Google Drive for desktop and sign in. No `Supernote` inside: ask them to turn on Google Drive sync on the device and sync once. Freehand is used on a Mac; anywhere else, give `freehand init --drive <path>` and say it hasn't been tried there.
 4. **What is theirs alone:** signing in anywhere, passwords and one-time codes, Google's access screen, an API key. Never do these for them, and never ask them to paste a password or a key into the chat. Say what to click, and wait.
 5. **Ask first** before `freehand watch --install` (it starts a job that runs in the background) and before the step up below (it installs a script in their Google account).
 
@@ -21,7 +21,7 @@ Check these first, and say what you found. Don't assume any of them.
 
 ## Start local
 
-On their computer, with the tablet's drive synced to disk (Google Drive for desktop, say):
+On their computer, with the e-ink device's drive synced to disk (Google Drive for desktop, say):
 
 ```sh
 npm install -g @savdevarney/freehand     # Node 22.18+
@@ -29,11 +29,11 @@ freehand init                            # or: freehand init --drive "<the drive
 freehand skills                          # links these skills into ~/.claude/skills; --to <folder> for another agent
 ```
 
-`init` finds the drive (with several Google accounts, the one the tablet syncs to), writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, gets Chromium (the browser Freehand prints with, about 100 MB, once), and sends a test page. If it stops partway, put right what it said and run `freehand init --force`. Ask them to sync and look for the test page in `Document/study`. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
+`init` finds the drive (with several Google accounts, the one the device syncs to), writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, gets Chromium (the browser Freehand prints with, about 100 MB, once), and sends a test page. If it stops partway, put right what it said and run `freehand init --force`. Ask them to sync and look for the test page in `Document/study`. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
 
 From here `freehand send` takes a markdown file, a web address, a Google Doc they downloaded as markdown, or (run in a repo) what its `paper.yml` has due (freehand-send). They can apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
 
-**A reMarkable instead of a Supernote** (an early preview: say so, and go one step at a time). It has no synced drive, so skip the Google Drive check. They need reMarkable's desktop app installed, signed in and synced, then `freehand init --device remarkable`: it finds the app's folder (`--desktop <folder>` names it), writes the config and settings, and prints the next step. To send, either they pair with `freehand remarkable pair` (the one-time code from https://my.remarkable.com/device/desktop/connect is theirs alone: they type it in their own terminal, and you never ask for it or for the token), or they plug your reMarkable in with Settings, Storage, USB web interface switched on. `freehand remarkable status` shows what Freehand reaches and changes nothing: run it first, and again when something doesn't arrive. Send one PDF with `freehand send <file.md>` before anything else. `freehand marks scan` and `freehand pages scan` then read the desktop app's folder, never writing to it. The script and its Drive steps below are Supernote-only.
+**A reMarkable instead of a Supernote** (an early preview: say so, and go one step at a time). It has no synced drive, so skip the Google Drive check. They need reMarkable's desktop app installed, signed in and synced, then `freehand init --device remarkable`: it finds the app's folder (`--desktop <folder>` names it), writes the config and settings, and prints the next step. To send, either they pair with `freehand remarkable pair` (the one-time code from https://my.remarkable.com/device/desktop/connect is theirs alone: they type it in their own terminal, and you never ask for it or for the token), or they plug the tablet in with Settings, Storage, USB web interface switched on. `freehand remarkable status` shows what Freehand reaches and changes nothing: run it first, and again when something doesn't arrive. Send one PDF with `freehand send <file.md>` before anything else. `freehand marks scan` and `freehand pages scan` then read the desktop app's folder, never writing to it. The script and its Drive steps below are Supernote-only.
 
 ## The step up: the script in their Google account
 
@@ -45,8 +45,8 @@ What each piece is: the repo's `README.md`. What the connectors can and can't do
 
 Ask only what you can't find yourself, and offer the usual answer for each:
 
-1. **Which tablet?** A Supernote; a reMarkable (an early preview: see below); or another tablet that syncs a Google Drive folder, for sending only. Reading pages and marks back works on a Supernote, and on a reMarkable through its desktop app.
-2. **Which Google account does the tablet sync to?** The script runs most simply in that same account. If they keep scripts in another account, the tablet's account must share its device folder and the `freehand` folder with it as an editor.
+1. **Which e-ink device?** A Supernote; a reMarkable (an early preview: see below); or another e-ink device that syncs a Google Drive folder, for sending only. Reading pages and marks back works on a Supernote, and on a reMarkable through its desktop app.
+2. **Which Google account does the e-ink device sync to?** The script runs most simply in that same account. If they keep scripts in another account, the e-ink device's account must share its device folder and the `freehand` folder with it as an editor.
 3. **What do they want first?** Any of: send Google Docs to paper; send markdown or web articles; apply marks on proofs; read notebook pages. Sending a Doc from inside the Doc (the panel, or a tag) needs the script; a Doc downloaded as markdown, markdown files and articles need only the command. Reading needs only the command.
 4. **Where should reading copies go by default?** For example `Supernote/Document/study`. And their time zone, if you can't tell (it dates every proof and record).
 5. **If they want pages read: where do their notes live** (a notes repo, a folder of markdown, Obsidian), and may a small state folder go there (page ids and statuses only, nothing the pages say)?
@@ -59,13 +59,13 @@ Find each folder with the Drive connector (`search_files` by name and parent), o
 
 | Folder | Usually | Needed for |
 |---|---|---|
-| The tablet's documents folder | `Supernote/Document` | everything sent to paper |
+| The e-ink device's documents folder | `Supernote/Document` | everything sent to paper |
 | `proofs` inside it | `Supernote/Document/proofs` | proofs |
 | A reading-copies folder inside it | `Supernote/Document/study` | copies |
 | `freehand` in My Drive, with `sent` inside it | `freehand/`, `freehand/sent/` | settings, records, the script's inbox |
 | The notebooks folder | `Supernote/Note` | reading pages |
 
-The Supernote makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the Supernote and sync once. Then look again, rather than making a `Supernote` folder yourself.
+The e-ink device makes its own folders the first time it syncs. If `Supernote/` isn't in Drive yet, ask the person to turn on Google Drive sync on the e-ink device and sync once. Then look again, rather than making a `Supernote` folder yourself.
 
 ## 3. Write the settings
 
@@ -121,7 +121,7 @@ If they use clasp, `npm run scripts:create` replaces steps 1's pasting.
 When they say the script is in, check it end to end. Don't ask them to check.
 
 1. **The inbox answers:** drop `{"op": "scan"}` into `freehand/inbox/` as `setup-check.json`, and read `setup-check.done.json` about a minute later. An answer with `"ok": true` means the script runs, found its settings and can see the folders. (A scan also sends any Doc already tagged to go, which is what its tag asks for anyway.) An error says which part is wrong, in plain words.
-2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the tablet. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
+2. **A first proof:** ask which Doc to try (or make a blank one with a few lines), send it through the inbox (`{"op": "send", "docId": "<id>", "mode": "proof"}`), and tell them to sync the e-ink device. The proof is in their proofs folder, and the Doc's description says `freehand: proof 1 sent <date>`.
 3. **Reading, if they asked for it:** a first `freehand pages scan --since <a date they choose>` lists the pages waiting, and `freehand pages status` shows the counts. Both use the state folder in their config; `--state <dir>` names another.
 
 ## 7. Write down where things are
@@ -130,7 +130,7 @@ In their notes, or wherever their AI looks first: the account the script runs as
 
 ## Add a repo to Send to paper
 
-So a repo's `paper.yml` reaches the tablet on every push (freehand-send, "A git repo"). **One ask:** which repos (and, if it isn't obvious, the person's time zone). Then do all of this yourself and come back only with what needs them.
+So a repo's `paper.yml` reaches the device on every push (freehand-send, "A git repo"). **One ask:** which repos (and, if it isn't obvious, the person's time zone). Then do all of this yourself and come back only with what needs them.
 
 1. **For each repo,** in a checkout of its default branch:
    ```sh

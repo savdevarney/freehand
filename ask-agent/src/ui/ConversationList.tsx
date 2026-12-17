@@ -75,7 +75,7 @@ export function ConversationList(props: { onOpen: (c: ConversationSummary) => vo
       </View>
       {note && <Text style={styles.note}>{note}</Text>}
       {rows.length === 0 && !note && (
-        <Text style={styles.body}>Nothing yet. Lasso a question in a notebook, or select text in a PDF, and tap ✦ Ask.</Text>
+        <Text style={styles.body}>Nothing yet. Lasso what you wrote, or select text in a PDF, and tap ✦ Ask.</Text>
       )}
       <ScrollView>
         {rows.map(c => (

@@ -34,7 +34,7 @@ The [step up to the cloud](/docs/how-to/step-up-to-the-cloud/) installs an Apps 
 
 | Google's screen says | What the script does with it |
 |---|---|
-| See, edit, create and delete all of your Google Drive files | Finds Docs with a `freehand:` line, writes PDFs into your tablet's folders, writes records, and reads your `freehand/settings.json`. Google has no narrower permission that covers "the Docs I tag", so it asks for all of Drive. |
+| See, edit, create and delete all of your Google Drive files | Finds Docs with a `freehand:` line, writes PDFs into your device's folders, writes records, and reads your `freehand/settings.json`. Google has no narrower permission that covers "the Docs I tag", so it asks for all of Drive. |
 | See, edit, create and delete all your Google Docs documents | Reads a tagged Doc to print it, and shows the Freehand panel. |
 | Connect to an external service | Asks Google's own export for a Doc's text. With Send to paper, calls GitHub with the token you gave it, to fetch PDFs and to start a workflow. With `WATCH_URL` set, calls that address. |
 | Allow this application to run when you are not present | Checks for work on a timer, once a minute. |
@@ -47,9 +47,9 @@ When a repo is sent by GitHub Actions, the PDFs are made on a GitHub runner and 
 
 A workflow that reads notebook pages in the cloud sends pictures of those pages to Anthropic with the API key you gave it, the same as an agent on your computer would.
 
-## Ask Agent, on the tablet
+## Ask Agent, on the device
 
-Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page. It goes straight from the tablet to Anthropic's API with your own key, or to your own Claude agent if you pointed it at one. [Set up Ask Agent](/docs/devices/supernote/set-up-ask-agent/) has the details.
+Ask Agent sends Claude only what you ask about: a picture of what you lassoed and the pages around it, or the passage you selected and a picture of its page. It goes straight from the device to Anthropic's API with your own key, or to your own Claude agent if you pointed it at one. [Set up Ask Agent](/docs/devices/supernote/set-up-ask-agent/) has the details.
 
 ## Removing it
 

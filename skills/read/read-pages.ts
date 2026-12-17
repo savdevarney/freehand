@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Track a tablet's notebooks page by page: what's new, what changed, and what's left to read.
+ * Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
  *
  *   node skills/read/read-pages.ts scan [<file.note | folder>...] [--out <dir>] [--since YYYY-MM-DD] [--no-template]
  *   node skills/read/read-pages.ts status [<notebook>]
@@ -15,29 +15,29 @@
  * `on.pages.state` (~/.freehand/pages unless you changed it), the one `freehand watch` keeps, so a
  * scan by hand and the watcher agree on what has been read. It holds one small JSON file per
  * notebook with each page's id, creation date, a fingerprint of its ink and its status, and nothing
- * about what the page says, so it's safe to commit. The pictures and the Supernote's handwriting
+ * about what the page says, so it's safe to commit. The pictures and the e-ink device's handwriting
  * recognition are only ever written to `--out`, a scratch folder (by default a new temporary one),
  * for your AI to read and then delete.
  *
  * `scan` records every page and draws each page still waiting to be read, new or changed, as
- * `<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the tablet knows about
+ * `<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
  * the page (keywords and where each was put, the headings marked on it, each with its own picture
  * `p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
  * recognition). At a terminal it prints a line for each notebook and where the pictures are. Piped,
  * or with --json, it prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
  * draws the ink alone, without the page's ruled lines or other template.
  *
- * A notebook renamed on the tablet keeps its state, pages read and all: the device's own id
+ * A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
  * for it is the same, and the file it was is gone. A copy of a notebook starts new.
  *
  * Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
  * A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
- * again. `blank` pages need nothing. `removed` pages were deleted on the tablet. `archived` and
+ * again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
  * `skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
  * scan of an old notebook.
  *
  * On a reMarkable, `notebooks:` names the desktop app's folder. Its notebooks are found there by the
- * names your reMarkable shows, with their folders. The folder is read and never written.
+ * names the tablet shows, with their folders. The folder is read and never written.
  *
  * A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
  * skills/apply/read-marks.ts for those.

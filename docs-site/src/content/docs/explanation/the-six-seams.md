@@ -11,7 +11,7 @@ Freehand started as one person's setup: a Supernote, Google Drive, Google Docs a
 
 | Seam | Today | Add one to support | Start in |
 |---|---|---|---|
-| **A device** | Supernote; a reMarkable (early preview) | Boox, Kindle Scribe, Kobo Elipsa, any tablet that syncs a folder | `src/devices/`, `skills/read/`, `skills/apply/` |
+| **A device** | Supernote; a reMarkable (early preview) | Boox, Kindle Scribe, Kobo Elipsa, any e-ink device that syncs a folder | `src/devices/`, `skills/read/`, `skills/apply/` |
 | **A way in** | Google Docs, markdown, web articles | Notion, Word, EPUB, a CMS, email | `skills/convert/`, `skills/send/clip.ts` |
 | **A page** | Freehand's PDF layout | a repo's own look, a book layout, slides | a renderer named in `paper.yml` |
 | **A place** | Google Drive, in the cloud or synced to disk | Dropbox, OneDrive, iCloud, a USB folder, a device's own cloud | `src/place.ts` `Store`, `cli/place.ts` |
@@ -39,7 +39,7 @@ The seams are where Freehand changes. The commands and skills are how you use it
 
 Whatever you add, the loop relies on six rules. A change that breaks one breaks it for everyone:
 
-- **A proof is never replaced.** Each round is a new file, `<title> - proof <n>.pdf`, because e-ink tablets tie marks to a file's name. A reading copy is the opposite: it keeps one name and is rewritten in place, so your marks stay beside it.
+- **A proof is never replaced.** Each round is a new file, `<title> - proof <n>.pdf`, because e-ink devices tie marks to a file's name. A reading copy is the opposite: it keeps one name and is rewritten in place, so your marks stay beside it.
 - **Every page names its source, round and version** in its footer, so every mark maps back.
 - **The record and snapshot are written once.** Marks are read against the snapshot, the words exactly as printed, never against the source as it is now.
 - **Nothing is applied until the Done box is ticked.**
@@ -54,7 +54,7 @@ Whatever you add, the loop relies on six rules. A change that breaks one breaks 
 
 **A page.** `freehand render` turns markdown into Freehand's PDF. A repo can name its own renderer per mode in [`paper.yml`](/docs/reference/paper-yml/#renderers), and Freehand still names, places and records the PDF.
 
-**A place.** Placing a PDF follows one set of rules written against a [`Store`](/docs/reference/api/src/place/interfaces/store/): find a folder, find or make a child, find a file, create, replace, copy. Two stores exist, Google Drive from the script and a folder on disk from the CLI. The disk one already covers any sync app that keeps your device's folders on your computer, Dropbox and Syncthing included. A new store runs the same tests as the disk one. Google Drive is the only cloud reached with every computer off today; Freehand's [direction](https://github.com/savdevarney/freehand/blob/main/docs/direction.md), one core and many edges, makes Google one connector among several, so other clouds can work with the laptop shut too.
+**A place.** Placing a PDF follows one set of rules written against a [`Store`](/docs/reference/api/src/place/interfaces/store/): find a folder, find or make a child, find a file, create, replace, copy. Two stores exist, Google Drive from the script and a folder on disk from the CLI. The disk one already covers any sync app that keeps your device's folders on your computer, Dropbox and Syncthing included. A new store runs the same tests as the disk one.
 
 **A trigger.** `freehand watch` is three small interfaces: a [`Source`](/docs/reference/api/cli/watcher/interfaces/source/) lists what changed, a [`Watcher`](/docs/reference/api/cli/watcher/classes/watcher/) decides when, and an [`Action`](/docs/reference/api/cli/watcher/interfaces/action/) does the work. A new trigger is a new `Source` or a new `Action`.
 

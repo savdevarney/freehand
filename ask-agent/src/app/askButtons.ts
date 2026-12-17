@@ -5,7 +5,7 @@ import { requestOpen, type Selection } from './conversations';
 
 /**
  * The ways into Ask Agent from the page:
- *   - ✦ Ask in the lasso menu of a notebook
+ *   - ✦ Ask in the lasso menu, in a notebook or on a PDF's handwriting
  *   - ✦ Ask on the bar over text selected in a PDF
  *   - a finger tap on a ✦ the plugin drew, which opens that conversation
  * Presses are recorded here, when the plugin starts, so one isn't lost if the screen
@@ -46,7 +46,7 @@ export function onPendingAsk(listener: () => void): () => void {
 const value = (r: unknown) => (r && typeof r === 'object' && 'result' in r ? (r as { result: unknown }).result : r);
 
 export function registerAskButtons(icon: string): void {
-  PluginManager.registerButton(LASSO_TOOLBAR, ['NOTE'], {
+  PluginManager.registerButton(LASSO_TOOLBAR, ['NOTE', 'DOC'], {
     id: LASSO_BUTTON_ID,
     name: 'Ask',
     icon,

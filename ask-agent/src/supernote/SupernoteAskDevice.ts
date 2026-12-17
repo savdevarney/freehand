@@ -96,6 +96,21 @@ export class SupernoteAskDevice implements AskDevice {
     await step('generateNotePng', () => PluginFileAPI.generateNotePng({ notePath, page, times: 1, pngPath, type: 1 }), anything);
   }
 
+  /**
+   * What's handwritten on a PDF page, as a picture of its own: Supernote keeps ink drawn on a PDF
+   * in a ".mark" file beside it, and the PDF's own page picture never shows it. Resolves to the
+   * picture's path, or undefined when there's no such file or it can't be drawn: the ask carries on.
+   */
+  async savePdfInk(pdfPath: string, page: number, pngPath: string, size: Size): Promise<string | undefined> {
+    try {
+      const drawn = await step('generateMarkThumbnails', () => PluginFileAPI.generateMarkThumbnails(`${pdfPath}.mark`, page, pngPath, size), anything);
+      // Sent only if the picture is really there: a missing upload would stop the whole ask.
+      return drawn !== false && (await FileUtils.exists(pngPath)) ? pngPath : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async readBase64(path: string) {
     return blobToBase64(await (await fetch(`file://${path}`)).blob());
   }

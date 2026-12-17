@@ -42,7 +42,7 @@
  * in the proofs folder, a copy in the copies folder or in --folder under the documents folder, and
  * the record and snapshot in sent/. The rules are the freehand script's own (cli/place.ts).
  * For a reMarkable, --place names the folder Freehand keeps its records in, and the PDF goes to the
- * reMarkable through reMarkable's cloud or a USB cable, as settings.json says (freehand remarkable status).
+ * tablet through reMarkable's cloud or a USB cable, as settings.json says (freehand remarkable status).
  */
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

@@ -17,7 +17,7 @@ Installing again gets the newest release. Then two things, if you use them:
 
 Your config, your records and your marks are untouched by an update. What changed in each release is on the [releases page](https://github.com/savdevarney/freehand/releases).
 
-The freehand script in your Google account and the Send to paper workflow name a release of their own. [Install the Apps Script](/docs/how-to/install-the-apps-script/#move-to-a-newer-release) says how to move them. Ask Agent updates like it was installed: put the new `AskAgent.snplg` on the tablet.
+The freehand script in your Google account and the Send to paper workflow name a release of their own. [Install the Apps Script](/docs/how-to/install-the-apps-script/#move-to-a-newer-release) says how to move them. Ask Agent updates like it was installed: put the new `AskAgent.snplg` on the device.
 
 ## Remove
 
@@ -43,11 +43,11 @@ Do these in order. Each one is safe to skip if you never set that part up.
    npm uninstall -g @savdevarney/freehand
    ```
 
-4. **Remove what Freehand keeps on your computer:** the folder `~/.freehand` (your config, what the watcher has seen, and backups of any notebook Freehand added a page to) and `~/.cache/freehand` (the ad blocker's lists). Keep `~/.freehand/backups` until you're sure every notebook opens on your tablet.
+4. **Remove what Freehand keeps on your computer:** the folder `~/.freehand` (your config, what the watcher has seen, and backups of any notebook Freehand added a page to) and `~/.cache/freehand` (the ad blocker's lists). Keep `~/.freehand/backups` until you're sure every notebook opens on your device.
 
    The Chromium that `freehand init` downloaded is in `~/Library/Caches/ms-playwright`. Delete it unless another tool of yours uses Playwright.
 
-5. **In your drive,** the folder `freehand` holds `settings.json` and the records of what was sent. The PDFs themselves are in your tablet's `Document` folders, with your marks beside them. All of these are ordinary files: keep them or delete them like any other.
+5. **In your drive,** the folder `freehand` holds `settings.json` and the records of what was sent. The PDFs themselves are in your device's `Document` folders, with your marks beside them. All of these are ordinary files: keep them or delete them like any other.
 
 6. **The freehand script,** if you installed it: open [script.google.com](https://script.google.com), open the project, and delete it from its **Overview** page (the bin icon). That stops its checks. Then remove its access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 

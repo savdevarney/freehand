@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Read the marks on a PDF from a tablet: each marked page, with the ink drawn over the PDF's own page.
+ * Read the marks on a PDF from an e-ink device: each marked page, with the ink drawn over the PDF's own page.
  *
  * A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds
  * ink only, for the pages you marked; this puts each of those pages back together (the PDF page,
- * fitted to the screen as the tablet showed it, with your pen in red and your highlighter as a yellow
+ * fitted to the screen as the e-ink device showed it, with your pen in red and your highlighter as a yellow
  * tint) and pulls out what text can be read mechanically. Your AI reads the rest from the pictures.
  *
  *   node skills/apply/read-marks.ts <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>
@@ -17,7 +17,7 @@
  *
  * `marked` finds underlines and highlights from where the ink sits; strike-throughs, carets, circles,
  * arrows, ticks and margin notes are not detected, so read those from the picture. `handwriting` is
- * the Supernote's own handwriting recognition of the ink, when it has any: a hint, never the source.
+ * the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
  * `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
  * the box is ticked.
  *
@@ -48,7 +48,7 @@
  *
  * A reMarkable keeps its ink inside each document, not beside the PDF, so it is read with `scan`
  * only, from the desktop app's folder (`marks:` in the config names it, which `freehand init
- * --device remarkable` writes, or name it here). The PDFs are found by the names your reMarkable shows,
+ * --device remarkable` writes, or name it here). The PDFs are found by the names the tablet shows,
  * each marked page is drawn over the PDF the document carries, and the folder is read, never written.
  *
  * A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page

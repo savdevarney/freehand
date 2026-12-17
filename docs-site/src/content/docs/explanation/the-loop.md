@@ -7,13 +7,13 @@ sidebar:
 
 Freehand is one loop. Words go out to paper, your handwriting comes back, and your AI hands what you wrote back as edits, notes and drafts. Everything else in these docs is a piece of that loop, or a place to plug into it.
 
-![The loop: a Google Doc, a markdown file or a web article goes through freehand to your tablet as a PDF. Pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.](../../../assets/loop.svg)
+![The loop: a Google Doc, a markdown file or a web article goes through freehand to your e-ink device as a PDF. Pages and marks come back to your AI when you sync, and your AI hands them back to the source as edits, notes and drafts.](../../../assets/loop.svg)
 
 ## Three jobs
 
 The loop is three jobs, each of which you can start by hand or have started for you:
 
-1. **Send.** Something to read or edit (a Google Doc, a markdown file, a web page) becomes a PDF in your tablet's folder. It's a **proof** if you're editing it, and a **reading copy** if you're reading it. [Send a Doc, a file or a web page](/docs/how-to/send-a-doc-or-file/) shows how.
+1. **Send.** Something to read or edit (a Google Doc, a markdown file, a web page) becomes a PDF in your device's folder. It's a **proof** if you're editing it, and a **reading copy** if you're reading it. [Send a Doc, a file or a web page](/docs/how-to/send-a-doc-or-file/) shows how.
 2. **Notice.** When you sync, new notebook pages and new marks arrive on your drive, and something has to see them.
 3. **Read and apply.** Your AI reads the pages and the marks, files notes, and applies edits to the source.
 
@@ -25,7 +25,7 @@ Each job is made of the same three parts, and each part can run in more than one
 |---|---|---|
 | **Notice** | What changed, and when | Drive's change list (the freehand script) · a synced folder on disk (`freehand watch`) · a git push (Send to paper) |
 | **Run** | The work: render, read a notebook, read marks | Your computer (the `freehand` command) · a GitHub runner · any hosted service you call with a URL |
-| **Deliver** | Where the result goes | The tablet's folder in Drive · a git repo · a plain folder (an Obsidian vault, say) · a Google Doc |
+| **Deliver** | Where the result goes | The device's folder in Drive · a git repo · a plain folder (an Obsidian vault, say) · a Google Doc |
 
 ## Local first, then the cloud
 
@@ -42,11 +42,11 @@ A few things can only happen inside your Google account, in the freehand script,
 - **The Freehand panel in Docs.**
 - **Anything that has to happen with every computer off.** The script's every-minute trigger is the one part of Freehand that's always on, and it costs nothing.
 
-Everything else runs anywhere Node does: rendering markdown, clipping articles, reading notebooks and marks, and deciding what to send. Reading a tablet's files is one small reader per device, behind an interface the rest of Freehand shares. The Supernote's reader follows supernotelib, the library the community keeps up with the tablet's format, and is checked against it page for page.
+Everything else runs anywhere Node does: rendering markdown, clipping articles, reading notebooks and marks, and deciding what to send. Reading a device's files is one small reader per device, behind an interface the rest of Freehand shares. The Supernote's reader follows supernotelib, the library the community keeps up with the device's format, and is checked against it page for page.
 
 ## Two watchers, one set of rules
 
-A **watcher** notices changes, decides when to act, and acts. Freehand has two, and they share the deciding. Only `.note` and `.mark` files count, never the Supernote's conflict copies, and nothing happens until the folder has been quiet for a few minutes, so a sync that's still uploading isn't read half done.
+A **watcher** notices changes, decides when to act, and acts. Freehand has two, and they share the deciding. Only `.note` and `.mark` files count, never the device's conflict copies, and nothing happens until the folder has been quiet for a few minutes, so a sync that's still uploading isn't read half done.
 
 | | The freehand script | `freehand watch` on your computer |
 |---|---|---|

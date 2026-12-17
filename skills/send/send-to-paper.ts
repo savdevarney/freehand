@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * send-to-paper: markdown in git to the tablet, with no computer on. The "Send to paper" workflow
+ * send-to-paper: markdown in git to the e-ink device, with no computer on. The "Send to paper" workflow
  * (.github/workflows/send-to-paper.yml) runs this from the root of the repo it was called for. It reads
  * that repo's paper.yml, finds the reading copies whose words, pictures or renderer changed since they
  * were last sent and the proofs waiting in the queue, renders each with render.ts, and writes batch
@@ -19,7 +19,7 @@
  *        on a computer, no CI: render and save straight into the device's folders on disk, where
  *        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
  *        For a reMarkable, which is sent to directly, <drive> is the folder Freehand keeps its records in,
- *        and the PDFs go to your reMarkable through reMarkable's cloud or a USB cable (settings.json's
+ *        and the PDFs go to the tablet through reMarkable's cloud or a USB cable (settings.json's
  *        "remarkable": { "send": "cloud" | "usb" }; see `freehand remarkable status`)
  *
  *   --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
