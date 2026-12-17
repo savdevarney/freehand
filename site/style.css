@@ -136,6 +136,12 @@ h1 span { display: inline-block; white-space: nowrap; }   /* two lines, each kep
 .button:hover { background: var(--wash); color: var(--ink); }
 .button.ink { background: var(--ink); color: var(--paper); }
 .button.ink:hover { background: var(--ink-2); color: var(--paper); }
+/* On a phone the two doors stack at the same width, words centred, small enough that each stays on
+   one line; on the narrowest screens a line that still won't fit wraps evenly. */
+@media (max-width: 680px) {
+  .doors { flex-direction: column; gap: 12px; }
+  .doors .button { display: block; padding: 12px 16px; font-size: 18px; text-align: center; text-wrap: balance; }
+}
 
 /* ---- the loop ---- */
 #loop { display: flex; flex-direction: column; gap: 20px; }
