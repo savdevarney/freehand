@@ -10,7 +10,7 @@
  *                                         [--as element|layer|ink|template] [--at top|middle|fill]
  *                                         [--out <copy.note>] [--backups <folder>]
  *
- * `inspect` prints JSON: the file's version and the Supernote it was made on, and for each page
+ * `inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
  * how it is stored: its template, its layers and how big each is, whether it has handwriting
  * recognition, and how many keywords, headings and links it has. It holds nothing a page says: no
  * ink, no recognised text, no keyword, no link target, and no id of the notebook or its pages. So

@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`freehand/settings.json` lives in your Google Drive, in a folder called `freehand`. It names your tablet and the folders that proofs, copies and records go into. The freehand script, the skills and the commands all read it.
+`freehand/settings.json` lives in your Google Drive, in a folder called `freehand`. It names your device and the folders that proofs, copies and records go into. The freehand script, the skills and the commands all read it.
 
 :::note
 This page is written by hand from [`skills/setup/check-settings.ts`](https://github.com/savdevarney/freehand/blob/main/skills/setup/check-settings.ts), the code that checks the file. Like [paper.yml](/docs/reference/paper-yml/), it isn't generated yet: that code checks the file by hand, so there's no schema to make a reference from.
@@ -16,14 +16,14 @@ This page is written by hand from [`skills/setup/check-settings.ts`](https://git
 | Key | Required | What it is |
 |---|---|---|
 | `freehand` | yes | The version of the settings format. Must be `1`. |
-| `tablet` | yes | Your tablet: `supernote`, or `remarkable` (early preview). |
+| `tablet` | yes | Your e-ink device: `supernote`, or `remarkable` (early preview). |
 | `timeZone` | no | A time zone name such as `Europe/Paris`. It dates what Freehand sends and records. The script defaults to UTC. |
 | `proofs` | yes | The folder proofs go to. A [folder](#a-folder). |
 | `copies` | yes | The default folder for reading copies. A folder. |
 | `sent` | yes | Where records and snapshots go. A folder. |
-| `documents` | no | The tablet's documents folder, which `copies` and `proofs` usually sit inside, and which `folder:` in `paper.yml` is relative to. A folder. |
+| `documents` | no | The device's documents folder, which `copies` and `proofs` usually sit inside, and which `folder:` in `paper.yml` is relative to. A folder. |
 | `inbox` | no | The script's inbox, where your AI leaves requests. A folder. |
-| `notebooks` | no | The tablet's notebooks folder, for reading pages. A folder. |
+| `notebooks` | no | The device's notebooks folder, for reading pages. A folder. |
 | `remarkable` | no | For a reMarkable: how PDFs are sent to it. `{ "send": "cloud" }` or `{ "send": "usb" }`. Without it, the cloud once this computer is [paired](/docs/devices/remarkable/), else the cable. |
 | `pages` | no | Where reading notebook pages keeps its state and its notes: `{ "state": "<state folder>", "notes": "<where notes go>" }`. |
 | `page` | no | Your usual page, in [page words](/docs/reference/page/): `"study left"`, `"large"`. The words stay on top of whatever preset a send picks. Default: `study`, with the notes margin on the right. |
@@ -57,7 +57,7 @@ The ID is the last part of the folder's web address. Each folder's ID must look 
 
 ## A reMarkable
 
-A reMarkable is sent to directly, not through a synced drive, so its `settings.json` is a little different: each `folder` is a folder **on your reMarkable**, from its top (`Freehand/proofs` is `/Freehand/proofs` there), and `sent` is still a folder on your computer, under the folder Freehand keeps its records in. `freehand init --device remarkable` writes it. See [use a reMarkable](/docs/devices/remarkable/).
+A reMarkable is sent to directly, not through a synced drive, so its `settings.json` is a little different: each `folder` is a folder **on the tablet**, from its top (`Freehand/proofs` is `/Freehand/proofs` there), and `sent` is still a folder on your computer, under the folder Freehand keeps its records in. `freehand init --device remarkable` writes it. See [use a reMarkable](/docs/devices/remarkable/).
 
 ## Check it
 

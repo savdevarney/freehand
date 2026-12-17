@@ -20,7 +20,7 @@ Every job in those loops has the same three parts, and each part can run in more
 |---|---|---|
 | **Notice** | what changed, and when | Drive's change list (the freehand script) · a synced folder on disk (`freehand watch`) · a git push (Send to paper) |
 | **Run** | the work: render, read a notebook, read marks | your computer (the `freehand` CLI) · a GitHub runner · any hosted service you call with a URL |
-| **Deliver** | where the result goes | the tablet's folder in Drive · a git repo · a plain folder (an Obsidian vault, say) · a Google Doc |
+| **Deliver** | where the result goes | the device's folder in Drive · a git repo · a plain folder (an Obsidian vault, say) · a Google Doc |
 
 ## Where things must run
 
@@ -39,11 +39,11 @@ notebooks and marks, and deciding what Send to paper should send are all plain s
 can't run them (no Node or Chromium, and six minutes a run), which is why the script hands
 that work to a GitHub workflow today.
 
-**One reader per device, and everything after it shared.** A tablet's files are read by one small
+**One reader per device, and everything after it shared.** A device's files are read by one small
 folder in `src/devices/` (`supernote/` today), behind the interface in `src/devices/device.ts`: a
 notebook's pages, and the ink on a PDF's pages, as plain pictures. The page tracker
 (`src/ink/pages.ts`) and the marks reader (`src/ink/marks.ts`, with pdf.js for the PDF's own page
-and words) work on those and never see a tablet's format. The Supernote reader follows
+and words) work on those and never see a device's format. The Supernote reader follows
 supernotelib, the Python library Freehand read with at first, and was checked against it page for
 page before the Python was retired: the same pictures to the pixel, the same fingerprints, the same text.
 
@@ -55,12 +55,12 @@ page before the Python was retired: the same pictures to the pixel, the same fin
 | **`freehand` CLI** (`cli/`) | One command over the existing scripts: `render`, `clip`, `paper`, `watch`, `init`, `fetch`, `pages`, `marks`, `add-repo`, `check-settings`. Each passes your arguments straight through. `init` writes the config for `watch` and sends a test page. | built (this page's first step) |
 | **`freehand watch`** | The watcher on your computer (below). | built |
 | **The freehand script** (`script/`) | Doc sending, the panel, the inbox, the watcher, and placing what Send to paper renders. | built |
-| **Send to paper** (`.github/workflows/send-to-paper.yml`) | A repo's `paper.yml` goes to the tablet on every push, with no computer on. | built |
+| **Send to paper** (`.github/workflows/send-to-paper.yml`) | A repo's `paper.yml` goes to the device on every push, with no computer on. | built |
 | **Skills** (`skills/`) | How an AI uses all of the above. | built |
 | **Ask Agent** (`ask-agent/`) | The Supernote plugin. | built |
-| **Placing files from the CLI** | `freehand paper` and `render` saving straight into the tablet's folder on disk, following the same rules as the script (names, rounds, keeping a marked copy). Needs those rules moved from `script/paper.ts` into `src/`. | next |
+| **Placing files from the CLI** | `freehand paper` and `render` saving straight into the device's folder on disk, following the same rules as the script (names, rounds, keeping a marked copy). Needs those rules moved from `script/paper.ts` into `src/`. | next |
 | **A Supernote reader in TypeScript** (`src/devices/supernote/`) | The `.note` and `.mark` formats read on Node alone, so installing Freehand is all `pages`, `marks` and `fetch` need. | built |
-| **Reading notebooks on the tablet** | Ask Agent reading a notebook's pages on the Supernote itself. The reader is TypeScript now, but leans on Node's zlib and crypto, which the plugin doesn't have. | next |
+| **Reading notebooks on the device** | Ask Agent reading a notebook's pages on the Supernote itself. The reader is TypeScript now, but leans on Node's zlib and crypto, which the plugin doesn't have. | next |
 | **Releases** (`release.yml`) | A tag `v<version>` publishes every piece: the CLI as an installable package (built to `dist/`, because Node won't run `.ts` inside `node_modules`), both Apps Scripts to paste, and the shared workflows at that tag. | built |
 | **Installing as a user** (`deploy-script.yml`, `script/install.example.yml`) | Anyone's own repo installs a named release into their Google account with clasp. Freehand's repo deploys nobody's script, its maintainer's included. | built |
 | **More packaging** | The CLI on the npm registry; the skills as a Claude Code plugin; a local MCP server over the CLI; a check that a caller's `uses: …@ref` and `freehand-ref` match. | later |
@@ -69,7 +69,7 @@ page before the Python was retired: the same pictures to the pixel, the same fin
 ## The watcher
 
 A watcher **notices** changes, **decides** when to act, and **acts**. The decision is shared
-(`src/watch.ts`): only the tablet's own ink files count (a Supernote's `.note` and `.mark`), never the Supernote's conflict copies or
+(`src/watch.ts`): only the device's own ink files count (a Supernote's `.note` and `.mark`), never the device's conflict copies or
 excluded names, and nothing happens until the folder has been quiet for a few minutes, so a sync
 still uploading isn't read half-done. What notices and what acts differ:
 
@@ -94,7 +94,7 @@ on:
 ```
 
 A repo under `repos:` is sent from the laptop on each new commit, unless it has the Send to paper
-workflow, which then sends it. The PDFs go straight into the tablet's folders on disk, by the same
+workflow, which then sends it. The PDFs go straight into the device's folders on disk, by the same
 rules the script uses in Drive (`src/place.ts`). One of those rules is that sending the same thing
 twice changes nothing, so two senders on one repo can't double up. `freehand watch --status` shows what a config
 watches and what it has handled; `--once` checks once; `--install` checks every minute in the background.
@@ -125,4 +125,4 @@ rules out decorators and constructor parameter properties, and a handful of inte
 doesn't need one. If the pieces grow past that, a container can wire them without changing them.
 
 Sending has the same shape: a **Store** (a Drive folder in the script, a folder on disk in the CLI)
-behind the placement rules in `src/place.ts`. A **device profile** (`src/devices/`) holds a tablet's page size, folders and file names, and its reader.
+behind the placement rules in `src/place.ts`. A **device profile** (`src/devices/`) holds a device's page size, folders and file names, and its reader.

@@ -6,7 +6,7 @@
  *   node cli/remarkable.ts pair [--code <one-time code>]
  *   node cli/remarkable.ts status
  *
- * `pair` lets Freehand send PDFs to your reMarkable through reMarkable's cloud. Get a one-time code at
+ * `pair` lets Freehand send PDFs to your tablet through reMarkable's cloud. Get a one-time code at
  * https://my.remarkable.com/device/desktop/connect (sign in; it shows a code that works once, for
  * a few minutes), then give it here: at the prompt, or with --code. Freehand trades it for a token
  * and keeps the token in ~/.freehand/remarkable.json, readable by you alone. The token is a
@@ -16,7 +16,7 @@
  *
  * `status` changes nothing and says three things: whether this computer is paired, whether the
  * reMarkable desktop app's folder is here (where your notebooks and marks are read from, and never
- * written to), and whether your reMarkable answers over the USB cable (Settings > Storage > USB web
+ * written to), and whether the tablet answers over the USB cable (Settings > Storage > USB web
  * interface switched on). It also says which of the cloud and the cable `freehand send` will use:
  * what settings.json says in "remarkable": { "send": "cloud" | "usb" }, else the cloud once paired,
  * else the cable.

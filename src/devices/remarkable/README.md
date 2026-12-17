@@ -9,18 +9,18 @@ on the site).
 |---|---|
 | `rm.ts` | Reads one page's ink, the v6 `.rm` format: tagged blocks, the scene tree (layers), lines with their points, tool and colour, highlighted text, typed text, the paper size, and the CRDT ordering of all of them. |
 | `draw.ts` | Draws a page to a grey picture at its paper size (x measured from the middle), pen and highlighter kept apart. |
-| `files.ts` | The device's facts, apart from its reader: its name, page shape (3:4), folders on the reMarkable, which files mean ink, and the virtual `<pdf>.mark` name its stores use for a document's own ink. `sends: 'direct'`: PDFs go to the reMarkable, not into a synced folder. |
+| `files.ts` | The device's facts, apart from its reader: its name, page shape (3:4), folders on the tablet, which files mean ink, and the virtual `<pdf>.mark` name its stores use for a document's own ink. `sends: 'direct'`: PDFs go to the tablet, not into a synced folder. |
 | `document.ts` | Reads a document in xochitl's layout (`<id>.metadata`, `<id>.content`, `<id>/<page>.rm`, `<id>.pdf`) from a `DocumentFiles` (a list of names and a way to read one): a `Notebook`, or the `MarkedPage`s of a PDF. A `DeviceDocument` (a folder's files, or one `.rmdoc`) becomes `DocumentFiles` with `documentFiles`. `listFolder` lists the documents in the desktop app's folder by the names the person sees, with their folders: trash left out, two of one name told apart by their id. |
 | `zip.ts` | Reads a zip (an `.rmdoc`) with Node's zlib: stored and deflated entries, no zip64. |
 | `index.ts` | `remarkable`, a `Reader` like the Supernote's (it takes a `DeviceDocument`), with `list` for the desktop folder and `needsPdfSize`; and the document-based functions. |
-| `send/` | Sending to the reMarkable and fetching back (cloud and USB): see its README. |
+| `send/` | Sending to the tablet and fetching back (cloud and USB): see its README. |
 | `fixtures/` | Four sample pages from rmscene (see `fixtures/NOTICE.md`), and `make.ts`, which builds small documents and zips for the tests. |
 
 ## What it reads
 
 - **A notebook:** pages in `.content`'s order (`cPages.pages`, or the older `pages` list), each
   with its id, its tags (`pageTags`), a fingerprint of its ink bytes, its picture, and its
-  layers (top first). A page with no `.rm` file is blank. A page taken out on the reMarkable
+  layers (top first). A page with no `.rm` file is blank. A page taken out on the tablet
   (`deleted`) is left out. Created day, headings and links are empty: the files don't record them.
 - **The marks on a PDF:** each page with ink, with its PDF page number from 1 (`redir.value` + 1,
   or `redirectionPageMap`, where -1 is a page the writer added). Added pages are left out with a
@@ -56,7 +56,7 @@ on the site).
 
 See [NOTICE.md](NOTICE.md).
 
-## Not sure of, until it is tried on a reMarkable
+## Not sure of, until it is tried on a tablet
 
 - That a page's `deleted` marker in `cPages` looks as it is read here (`deleted.value` above 0).
 - That `pageTags` entries are `{ name, pageId }`.

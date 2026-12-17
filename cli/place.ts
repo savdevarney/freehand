@@ -1,5 +1,5 @@
 /**
- * Placing on disk: the PDFs Send to paper renders, saved straight into the tablet's folders as
+ * Placing on disk: the PDFs Send to paper renders, saved straight into the e-ink device's folders as
  * a sync app (Google Drive for desktop, say) keeps them on this computer. The sync app takes them to
  * the device. The rules are the freehand script's own (src/place.ts); only the storage differs.
  *

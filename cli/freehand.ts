@@ -30,7 +30,7 @@ type Group = keyof typeof GROUPS
 
 /** Every command, in the order a person meets them: send, read back, keep going, then setup. */
 export const COMMANDS: Record<string, Command> = {
-  send: { group: 'send', script: 'cli/send.ts', about: "a markdown file, a web address or this repo's paper.yml to the tablet, in one step" },
+  send: { group: 'send', script: 'cli/send.ts', about: "a markdown file, a web address or this repo's paper.yml to the e-ink device, in one step" },
   render: { group: 'send', script: 'skills/send/render.ts', about: 'what send runs for a file: markdown to a PDF with its record, every option yours' },
   clip: { group: 'send', script: 'skills/send/clip.ts', about: 'what send runs for a web address: an article to clean markdown, ready for render' },
   paper: { group: 'send', script: 'skills/send/send-to-paper.ts', about: "what send runs in a repo: its paper.yml, listed (--plan) or rendered (--out), as CI does" },

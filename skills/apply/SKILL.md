@@ -30,7 +30,7 @@ It lists every marked PDF Freehand sent, from the folders in `~/.freehand/config
 **Through the Drive connector:**
 
 1. **Open rounds:** the records in `sent/` (from `freehand/settings.json`) with `mode: proof` and no `<name>.applied.json` beside them.
-2. **Marked?** For each one, look in the proofs folder for the tablet's marks file beside the record's `pdf` (a Supernote's is `<pdf>.mark`). No marks file means nothing is marked yet: skip it.
+2. **Marked?** For each one, look in the proofs folder for the device's marks file beside the record's `pdf` (a Supernote's is `<pdf>.mark`). No marks file means nothing is marked yet: skip it.
 3. **Get both files** into a scratch folder: the PDF and its marks file (`download_file_content`). Get the snapshot too, `<record name>.md` in `sent/`.
 
 ## 2. Read the marks
@@ -39,7 +39,7 @@ It lists every marked PDF Freehand sent, from the folders in `~/.freehand/config
 freehand marks "<scratch>/<pdf>" --done-page <record.done_page> --out <scratch>/pages > <scratch>/marks.json
 ```
 
-(`freehand marks scan --out` has already done this for every PDF it listed.) It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the tablet's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
+(`freehand marks scan --out` has already done this for every PDF it listed.) It writes one picture per marked page, with the PDF's own page under the ink (pen in red, highlighter as a yellow tint). It also prints each page's text, the words under underlines and highlights, and the e-ink device's handwriting recognition. Look at every picture: strike-throughs, carets, circles, arrows, ticks and margin notes are only in the pictures.
 
 **Only when it's done.** Apply a proof only when the Done page is among the marked pages *and* its picture shows the box ticked. Otherwise leave it, however much is marked, and say nothing: the person is still working on it, over as many sittings as they like.
 

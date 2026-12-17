@@ -30,7 +30,7 @@ export function checkSettings(raw: unknown): string[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return ['settings must be a JSON object']
   const s = raw as Record<string, unknown>
   if (s.freehand !== 1) problems.push('"freehand" must be 1 (the settings format)')
-  if (typeof s.tablet !== 'string' || !s.tablet) problems.push('"tablet" must say which tablet, for example "supernote"')
+  if (typeof s.tablet !== 'string' || !s.tablet) problems.push('"tablet" must name the e-ink device, for example "supernote"')
   if (s.timeZone !== undefined && !validZone(s.timeZone)) problems.push('"timeZone" must be a time zone name, for example "Europe/Paris"')
 
   const folder = (key: string, required: boolean) => {

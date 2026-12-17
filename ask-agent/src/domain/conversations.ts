@@ -133,20 +133,52 @@ export function turnsOf(events: readonly EventLike[], firstQuestion: string): Tu
 export const followUpText = (typed: string) => typed.trim();
 
 /** What the agent is told when the ask is selected text in a PDF. */
-export function pdfQuestionText(pdfName: string, page: number, selection: string, pagePicture: string, note?: string): string {
+export function pdfQuestionText(pdfName: string, page: number, selection: string, pagePicture: string, note?: string, inkPicture?: string): string {
   return [
     `I selected this passage in "${pdfName}", p. ${page + 1}, and want to talk about it:`,
     '',
     `> ${selection.trim().replace(/\n+/g, '\n> ')}`,
     '',
     ...(note?.trim() ? [`My note on it: ${note.trim()}`, ''] : []),
-    `The whole page, with my selection highlighted, is ${pagePicture}.`,
+    `The whole page is ${pagePicture}. It is the plain PDF: my highlight isn't drawn on it, so find the passage above by its words.`,
+    ...(inkPicture ? [`What I have handwritten on this page is ${inkPicture}, alone and at the same size, to lay over the page.`] : []),
     note?.trim()
       ? 'Respond to my note about the passage.'
       : 'Respond to what I selected: explain it, connect it to what you know about me, or ask me what I am curious about.',
     '',
     PANEL_NOTE,
   ].join('\n');
+}
+
+/**
+ * Where handwriting lassoed on a PDF sits on the page, in words, with the printed text
+ * probably nearest it. The plugin can't draw ink onto a PDF's page picture, so the lasso
+ * (what was written) and the page (what it was written on) reach the agent as two pictures
+ * with nothing joining them: this joins them. The page text carries no positions, so the
+ * nearby passage is an estimate from how far down the page the lasso is, and says so.
+ */
+export function lassoOnPdfText(
+  lasso: { left: number; top: number; right: number; bottom: number },
+  page: { width: number; height: number },
+  pageText: string,
+): string {
+  const share = (value: number, whole: number) => Math.min(1, Math.max(0, value / whole));
+  const percent = (n: number) => `${Math.round(n * 100)}%`;
+  const centreX = share((lasso.left + lasso.right) / 2, page.width);
+  const centreY = share((lasso.top + lasso.bottom) / 2, page.height);
+  const across = centreX < 0.2 ? 'in the left margin' : centreX > 0.8 ? 'in the right margin' : 'over the text';
+  const height = centreY < 0.33 ? 'near the top of the page' : centreY > 0.67 ? 'near the bottom of the page' : 'about halfway down the page';
+  const lines = [
+    `Where I wrote it: ${across}, ${height} (its middle is ${percent(centreX)} across and ${percent(centreY)} down). The picture of the page is the plain PDF, without my handwriting on it, so use this to match what I wrote to the printed text beside it.`,
+  ];
+  const text = pageText.replace(/\s+/g, ' ').trim();
+  if (text.length > 0) {
+    const around = Math.round(centreY * text.length);
+    const from = Math.max(0, around - 250);
+    const excerpt = text.slice(from, around + 250).trim();
+    lines.push(`The printed text probably nearest it (an estimate from how far down the page I wrote): “${from > 0 ? '…' : ''}${excerpt}${around + 250 < text.length ? '…' : ''}”`);
+  }
+  return lines.join('\n');
 }
 
 /**

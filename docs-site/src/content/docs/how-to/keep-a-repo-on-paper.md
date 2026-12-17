@@ -1,11 +1,11 @@
 ---
 title: Keep a repo's docs on paper
-description: Send a git repo's markdown to your tablet whenever it changes, from your laptop or from GitHub Actions.
+description: Send a git repo's markdown to your e-ink device whenever it changes, from your laptop or from GitHub Actions.
 sidebar:
   order: 4
 ---
 
-A repo's `paper.yml` says which of its markdown files go to your tablet. Reading copies stay current as the files change, and proofs go out one round at a time. Something has to do the sending whenever the repo changes, and you pick who:
+A repo's `paper.yml` says which of its markdown files go to your device. Reading copies stay current as the files change, and proofs go out one round at a time. Something has to do the sending whenever the repo changes, and you pick who:
 
 - **You, when you ask:** `freehand send` in the repo sends what's due, right now. This always works.
 - **Your laptop, by itself:** `freehand watch` sees a new commit and sends. No GitHub setup, but it only runs while the computer is on.
@@ -22,9 +22,9 @@ The `freehand-send` skill is this guide written for an agent, with `freehand-set
 Put this at the repo's root. Every part is optional:
 
 ```yaml
-copies:                    # kept current on the tablet; marks become notes
+copies:                    # kept current on the device; marks become notes
   - docs/                  # a folder: every markdown file under it. A glob works too: docs/guides/*.md
-folder: study/my-repo      # where this repo's copies go, under the tablet's documents folder
+folder: study/my-repo      # where this repo's copies go, under the device's documents folder
 proofs:                    # one round each, and the line is removed once it's sent
   - docs/plan.md
 edits: pull-request        # how a proof's edits come back: pull-request, or main
@@ -73,7 +73,7 @@ Sending from your computer changes two files in the repo, and leaves committing 
 
    It writes a `paper.yml` if there isn't one, and the workflow `.github/workflows/send-to-paper.yml`, which calls Freehand's shared workflow. It commits nothing: commit it the way the repo likes. An existing `paper.yml` is never changed.
 2. **Give the script access.** In the freehand script's **Project Settings, Script properties**, add `GITHUB_REPO` (`owner/name`) and `GITHUB_TOKEN`, a fine-grained token for that one repo with Actions read and write. The script uses it to list and download what the workflow rendered, and to delete the artifact once it's placed.
-3. **Push.** On each push to `main` that touches `paper.yml` or a markdown file, the workflow renders what's due, and the script puts the PDFs on your tablet within a minute. Then the workflow commits what it sent, so you don't have to: `freehand/paper.json`, and `paper.yml` with the sent proofs off the queue. That commit needs the workflow to be allowed to push to the branch. If the branch is protected and it can't, the run fails and says so, and nothing is sent twice: the placer leaves a copy or a proof it has already had.
+3. **Push.** On each push to `main` that touches `paper.yml` or a markdown file, the workflow renders what's due, and the script puts the PDFs on your device within a minute. Then the workflow commits what it sent, so you don't have to: `freehand/paper.json`, and `paper.yml` with the sent proofs off the queue. That commit needs the workflow to be allowed to push to the branch. If the branch is protected and it can't, the run fails and says so, and nothing is sent twice: the placer leaves a copy or a proof it has already had.
 
 Optional repo settings: the variable `FREEHAND_TIME_ZONE` (your time zone, for the date on the pages) and, while Freehand or your fork is private, the secret `FREEHAND_TOKEN`.
 

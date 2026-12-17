@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-`freehand marks scan` looks through your tablet's folders for marked PDFs and tells you what's there. It runs on your computer, from the folders your sync app keeps on disk. It only draws a page when you ask it to.
+`freehand marks scan` looks through your device's folders for marked PDFs and tells you what's there. It runs on your computer, from the folders your sync app keeps on disk. It only draws a page when you ask it to.
 
 :::tip[For your AI]
 The `freehand-apply` skill is this guide written for an agent. `freehand skills` gives it to yours: see [skills](/docs/reference/skills/).
@@ -23,7 +23,7 @@ Plan - proof 1.pdf: 2 pages marked | last marked 2026-12-01 | proof 1 | applied 
 Notes.pdf: 1 page marked | last marked 2026-11-28 | copy
 ```
 
-With no folder named, it uses your [watch config](/docs/reference/config/): the folders under `marks:`, or else the tablet's documents folder, for the PDFs Freehand sent. To see every marked PDF in a folder, Freehand's or not, name it:
+With no folder named, it uses your [watch config](/docs/reference/config/): the folders under `marks:`, or else the device's documents folder, for the PDFs Freehand sent. To see every marked PDF in a folder, Freehand's or not, name it:
 
 ```sh
 freehand marks scan "<your drive>/Supernote/Document"
@@ -83,7 +83,7 @@ The words as they were printed are beside the record, in `freehand/sent/<record>
 
 ## Draw the pages
 
-Add `--out <folder>` to any of the above. Each PDF gets a folder of its own, with one picture for each page: the PDF's page with your pen in red and your highlighter as a yellow tint. The JSON gains each page's text, the words you underlined or highlighted, and the Supernote's handwriting recognition, which is only a hint.
+Add `--out <folder>` to any of the above. Each PDF gets a folder of its own, with one picture for each page: the PDF's page with your pen in red and your highlighter as a yellow tint. The JSON gains each page's text, the words you underlined or highlighted, and the device's handwriting recognition, which is only a hint.
 
 The pictures are of your handwriting. Keep them in a scratch folder and delete them when you've read them.
 

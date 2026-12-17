@@ -17,7 +17,7 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 
 | | Command | What it does |
 |---|---|---|
-| **Send to paper** | [`send`](#send) | a markdown file, a web address or this repo's paper.yml to the tablet, in one step |
+| **Send to paper** | [`send`](#send) | a markdown file, a web address or this repo's paper.yml to the e-ink device, in one step |
 |  | [`render`](#render) | what send runs for a file: markdown to a PDF with its record, every option yours |
 |  | [`clip`](#clip) | what send runs for a web address: an article to clean markdown, ready for render |
 |  | [`paper`](#paper) | what send runs in a repo: its paper.yml, listed (--plan) or rendered (--out), as CI does |
@@ -34,14 +34,14 @@ Every command runs on Node alone: installing Freehand is all a command needs.
 
 ## send
 
-`freehand send` — a markdown file, a web address or this repo's paper.yml to the tablet, in one step.
+`freehand send` — a markdown file, a web address or this repo's paper.yml to the e-ink device, in one step.
 
 - **Runs:** [`cli/send.ts`](https://github.com/savdevarney/freehand/blob/main/cli/send.ts)
 
 Its own notes, as `freehand send --help` prints them:
 
 ```text
-freehand send: one thing to the tablet, whatever it starts as. It works out the title, the
+freehand send: one thing to the e-ink device, whatever it starts as. It works out the title, the
 source and the version, and reads where your drive is from the config `freehand init` wrote.
 
   freehand send <file.md> [--copy] [--title <title>] [--page <words>] [--folder <path>] [--round <n>]
@@ -124,7 +124,7 @@ the top of the drive is, for example ~/Library/CloudStorage/GoogleDrive-<account
 in the proofs folder, a copy in the copies folder or in --folder under the documents folder, and
 the record and snapshot in sent/. The rules are the freehand script's own (cli/place.ts).
 For a reMarkable, --place names the folder Freehand keeps its records in, and the PDF goes to the
-reMarkable through reMarkable's cloud or a USB cable, as settings.json says (freehand remarkable status).
+tablet through reMarkable's cloud or a USB cable, as settings.json says (freehand remarkable status).
 ```
 
 ## clip
@@ -172,7 +172,7 @@ can't start on this computer, FREEHAND_CHROMIUM_SANDBOX=off loads without it: on
 Its own notes, as `freehand paper --help` prints them:
 
 ```text
-send-to-paper: markdown in git to the tablet, with no computer on. The "Send to paper" workflow
+send-to-paper: markdown in git to the e-ink device, with no computer on. The "Send to paper" workflow
 (.github/workflows/send-to-paper.yml) runs this from the root of the repo it was called for. It reads
 that repo's paper.yml, finds the reading copies whose words, pictures or renderer changed since they
 were last sent and the proofs waiting in the queue, renders each with render.ts, and writes batch
@@ -191,7 +191,7 @@ a computer they are left for the person to commit.
        on a computer, no CI: render and save straight into the device's folders on disk, where
        <drive> is the top of the synced drive (folders come from <drive>/freehand/settings.json)
        For a reMarkable, which is sent to directly, <drive> is the folder Freehand keeps its records in,
-       and the PDFs go to your reMarkable through reMarkable's cloud or a USB cable (settings.json's
+       and the PDFs go to the tablet through reMarkable's cloud or a USB cable (settings.json's
        "remarkable": { "send": "cloud" | "usb" }; see `freehand remarkable status`)
 
   --unless-workflow    with --place: send nothing if this repo has the Send to paper workflow,
@@ -223,11 +223,11 @@ and GITHUB_REPOSITORY (owner/name; on a computer, the origin remote's).
 Its own notes, as `freehand marks --help` prints them:
 
 ```text
-Read the marks on a PDF from a tablet: each marked page, with the ink drawn over the PDF's own page.
+Read the marks on a PDF from an e-ink device: each marked page, with the ink drawn over the PDF's own page.
 
 A Supernote keeps your handwriting on a PDF in a `<name>.pdf.mark` file beside it. The .mark holds
 ink only, for the pages you marked; this puts each of those pages back together (the PDF page,
-fitted to the screen as the tablet showed it, with your pen in red and your highlighter as a yellow
+fitted to the screen as the e-ink device showed it, with your pen in red and your highlighter as a yellow
 tint) and pulls out what text can be read mechanically. Your AI reads the rest from the pictures.
 
   freehand marks <file.pdf> [--mark <file.pdf.mark>] [--done-page <n>] --out <dir>
@@ -240,7 +240,7 @@ Writes `<dir>/page-<n>.png` for each marked page (n is the PDF's page number) an
 
 `marked` finds underlines and highlights from where the ink sits; strike-throughs, carets, circles,
 arrows, ticks and margin notes are not detected, so read those from the picture. `handwriting` is
-the Supernote's own handwriting recognition of the ink, when it has any: a hint, never the source.
+the e-ink device's own handwriting recognition of the ink, when it has any: a hint, never the source.
 `done_page_marked` says only that the Done page has ink on it; look at its picture to see whether
 the box is ticked.
 
@@ -271,7 +271,7 @@ still open. Nothing is drawn or written without --out.
 
 A reMarkable keeps its ink inside each document, not beside the PDF, so it is read with `scan`
 only, from the desktop app's folder (`marks:` in the config names it, which `freehand init
---device remarkable` writes, or name it here). The PDFs are found by the names your reMarkable shows,
+--device remarkable` writes, or name it here). The PDFs are found by the names the tablet shows,
 each marked page is drawn over the PDF the document carries, and the folder is read, never written.
 
 A page's time (`changed_at`) is the marks file's own when its ink was first seen, so the page
@@ -297,7 +297,7 @@ an answer. A closed round is no longer `ready` in a scan. It never changes or re
 Its own notes, as `freehand pages --help` prints them:
 
 ```text
-Track a tablet's notebooks page by page: what's new, what changed, and what's left to read.
+Track an e-ink device's notebooks page by page: what's new, what changed, and what's left to read.
 
   freehand pages scan [<file.note | folder>...] [--out <dir>] [--since YYYY-MM-DD] [--no-template]
   freehand pages status [<notebook>]
@@ -312,29 +312,29 @@ same way: its notebooks, and its subfolders'.
 `on.pages.state` (~/.freehand/pages unless you changed it), the one `freehand watch` keeps, so a
 scan by hand and the watcher agree on what has been read. It holds one small JSON file per
 notebook with each page's id, creation date, a fingerprint of its ink and its status, and nothing
-about what the page says, so it's safe to commit. The pictures and the Supernote's handwriting
+about what the page says, so it's safe to commit. The pictures and the e-ink device's handwriting
 recognition are only ever written to `--out`, a scratch folder (by default a new temporary one),
 for your AI to read and then delete.
 
 `scan` records every page and draws each page still waiting to be read, new or changed, as
-`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the tablet knows about
+`<out>/<notebook>/p<page>.png`, with `p<page>.json` beside it: what the e-ink device knows about
 the page (keywords and where each was put, the headings marked on it, each with its own picture
 `p<page>-h<n>.png`, the links made on it and where each goes, and the device's handwriting
 recognition). At a terminal it prints a line for each notebook and where the pictures are. Piped,
 or with --json, it prints JSON: every notebook, its counts, and the pages waiting. `--no-template`
 draws the ink alone, without the page's ruled lines or other template.
 
-A notebook renamed on the tablet keeps its state, pages read and all: the device's own id
+A notebook renamed on the e-ink device keeps its state, pages read and all: the device's own id
 for it is the same, and the file it was is gone. A copy of a notebook starts new.
 
 Statuses: unparsed (never read) -> parsed (transcribed) -> processed (filed into your notes).
 A page whose ink, keywords or titles change after it was read becomes `changed`, so it is read
-again. `blank` pages need nothing. `removed` pages were deleted on the tablet. `archived` and
+again. `blank` pages need nothing. `removed` pages were deleted on the e-ink device. `archived` and
 `skipped` are set aside on purpose; `--since` skips pages created before a date, for a first
 scan of an old notebook.
 
 On a reMarkable, `notebooks:` names the desktop app's folder. Its notebooks are found there by the
-names your reMarkable shows, with their folders. The folder is read and never written.
+names the tablet shows, with their folders. The folder is read and never written.
 
 A page is a page number or a page id. A .mark (marks on a PDF) is not a notebook: use
 skills/apply/read-marks.ts for those.
@@ -349,7 +349,7 @@ skills/apply/read-marks.ts for those.
 Its own notes, as `freehand watch --help` prints them:
 
 ```text
-freehand watch: the watcher, on your computer. It watches the tablet's folders as Google
+freehand watch: the watcher, on your computer. It watches the e-ink device's folders as Google
 Drive for desktop (or any sync app) keeps them on disk, and when new pages or marks have synced
 and the folder has gone quiet, it runs your command: read the pages, start an agent, anything.
 Nothing goes through GitHub, and no token is needed. The rules are the freehand script's own
@@ -411,7 +411,7 @@ device.
               ~/Library/CloudStorage. With several, the one the device syncs to; asked if that
               doesn't settle it. For a reMarkable, which is sent to directly, it is only where
               Freehand keeps its records (default ~/.freehand/remarkable)
-  --device    which tablet: its folders inside the drive (supernote, the default, or remarkable)
+  --device    which e-ink device: its folders inside the drive (supernote, the default, or remarkable)
   --desktop   a reMarkable's desktop app's folder, where its notebooks and marks are read from
               (never written). Default: where the app keeps it on this computer
   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
@@ -423,8 +423,8 @@ Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, A
 GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
 
 For a reMarkable, init finds the desktop app's folder, writes the same two files (the config, and a
-settings.json that names your reMarkable), and says what to do next: pair with your reMarkable account
-(freehand remarkable pair) or plug your reMarkable in. It sends no test page: nothing is paired yet.
+settings.json that names the tablet), and says what to do next: pair with your reMarkable account
+(freehand remarkable pair) or plug the tablet in. It sends no test page: nothing is paired yet.
 reMarkable support is an early preview: `freehand remarkable status` shows what Freehand can reach.
 ```
 
@@ -506,7 +506,7 @@ to a notebook you already have.
                                         [--as element|layer|ink|template] [--at top|middle|fill]
                                         [--out <copy.note>] [--backups <folder>]
 
-`inspect` prints JSON: the file's version and the Supernote it was made on, and for each page
+`inspect` prints JSON: the file's version and the e-ink device it was made on, and for each page
 how it is stored: its template, its layers and how big each is, whether it has handwriting
 recognition, and how many keywords, headings and links it has. It holds nothing a page says: no
 ink, no recognised text, no keyword, no link target, and no id of the notebook or its pages. So
@@ -566,7 +566,7 @@ An early preview.
   freehand remarkable pair [--code <one-time code>]
   freehand remarkable status
 
-`pair` lets Freehand send PDFs to your reMarkable through reMarkable's cloud. Get a one-time code at
+`pair` lets Freehand send PDFs to your tablet through reMarkable's cloud. Get a one-time code at
 https://my.remarkable.com/device/desktop/connect (sign in; it shows a code that works once, for
 a few minutes), then give it here: at the prompt, or with --code. Freehand trades it for a token
 and keeps the token in ~/.freehand/remarkable.json, readable by you alone. The token is a
@@ -576,7 +576,7 @@ hasn't published, and it may need a Connect plan; the cable is the other way to 
 
 `status` changes nothing and says three things: whether this computer is paired, whether the
 reMarkable desktop app's folder is here (where your notebooks and marks are read from, and never
-written to), and whether your reMarkable answers over the USB cable (Settings > Storage > USB web
+written to), and whether the tablet answers over the USB cable (Settings > Storage > USB web
 interface switched on). It also says which of the cloud and the cable `freehand send` will use:
 what settings.json says in "remarkable": { "send": "cloud" | "usb" }, else the cloud once paired,
 else the cable.
@@ -599,7 +599,7 @@ Lists the `.note` files in the notebooks folder (for a Supernote, `Supernote/Not
 one's Drive modified time with the one recorded in `<state>/_drive.json`, and downloads only the
 ones that changed into `--out`. It prints each downloaded path, one per line, records the new
 times (and forgets notebooks that are no longer in the folder), and, in GitHub Actions, writes `changed=true` or `changed=false` to the step's output so later
-steps can be skipped. `--all` downloads every notebook again. Conflict copies the Supernote makes
+steps can be skipped. `--all` downloads every notebook again. Conflict copies the e-ink device makes
 (`_CONFLICT_` in the name) are skipped.
 
 Credentials, read-only: a Google service account that the notebooks folder is shared with (as a

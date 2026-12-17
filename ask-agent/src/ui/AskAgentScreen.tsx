@@ -291,7 +291,7 @@ function Settings(props: { note?: string; onNote: (note: string) => void }) {
         />
       </View>
       <Text style={styles.small}>
-        Ask from a notebook: lasso your question, then ✦ Ask in the lasso menu. From a PDF: select text, then ✦ Ask on the selection bar. Tap a ✦ on the page with your finger to open its conversation (not while zoomed in).
+        Lasso what you wrote, in a notebook or on a PDF, then ✦ Ask in the lasso menu. Or in a PDF, select text, then ✦ Ask on the selection bar. Tap a ✦ on the page with your finger to open its conversation (not while zoomed in).
       </Text>
       {taps.length > 0 && <Text style={styles.small}>Recent ✦ taps: {taps.join(' · ')}</Text>}
       <Text style={styles.small}>Version {VERSION}</Text>

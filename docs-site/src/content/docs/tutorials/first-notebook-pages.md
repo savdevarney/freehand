@@ -15,7 +15,7 @@ Notebooks are read from reMarkable's desktop app instead of a drive folder. The 
 
 ## 1. Write a page
 
-On your Supernote, open or start a notebook and write a few lines on a page. Anything will do: a thought, a to-do, a question for your AI. Sync the tablet and wait for Google Drive for desktop to catch up.
+On your Supernote, open or start a notebook and write a few lines on a page. Anything will do: a thought, a to-do, a question for your AI. Sync the device and wait for Google Drive for desktop to catch up.
 
 Your notebooks sync to the `Supernote/Note` folder in your drive, one `.note` file for each. List them:
 
@@ -34,7 +34,7 @@ freehand pages scan "<your drive>/Supernote/Note/Ideas.note" --out ~/pages-scrat
 The scan does three things:
 
 1. **It records every page** in the notebook, in your **state folder**, `~/.freehand/pages`. That folder holds one small JSON file for each notebook: page ids, dates, a fingerprint of the ink and a status. It holds nothing about what your pages say.
-2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has what the device knows about the page: the keywords you added, the headings you marked (each with a small picture of its own), the links you made, and the Supernote's own handwriting recognition, which is only a hint.
+2. **It draws each page that's waiting to be read**, new or changed, as a picture in `~/pages-scratch`. Look inside: you'll find a folder for your notebook with `p0001.png` and a `p0001.json` beside it. The JSON has what the device knows about the page: the keywords you added, the headings you marked (each with a small picture of its own), the links you made, and the device's own handwriting recognition, which is only a hint.
 3. **It prints a line of counts** for the notebook, for example `ideas: 14 pages | new 14 | changed 0 | unchanged 0 | blank 0 | skipped 0`, and where the pictures are. When a program runs the scan (your AI, or a script), it gets the same thing in full as JSON: every notebook and its waiting pages.
 
 Open `p0001.png`. It's your page, drawn from the notebook file.
