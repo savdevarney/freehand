@@ -5,7 +5,7 @@ sidebar:
   order: 8
 ---
 
-Ask Agent is a Supernote plugin for asking Claude from the page. Lasso a question you wrote in a notebook, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the conversation, with Claude's reply streaming in, lives in the plugin. This guide takes you from nothing to a first question. It was written against a Supernote Nomad (A6 X2) in November 2026.
+Ask Agent is a Supernote plugin for asking Claude from the page. Lasso a question you wrote in a notebook or on a PDF, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the conversation, with Claude's reply streaming in, lives in the plugin. This guide takes you from nothing to a first question. It was written against a Supernote Nomad (A6 X2) in November 2026.
 
 You need a Supernote and a Claude API key. The key goes straight from the device to Anthropic's API.
 
@@ -61,11 +61,11 @@ To test without a real key, type any short text as the key and tap **Test key**.
 ## 4. Ask a question
 
 - **In a notebook:** write your question, lasso it, open the lasso menu and tap **✦ Ask**.
-- **In a PDF:** select a passage and tap **✦ Ask** on the selection bar.
+- **In a PDF:** lasso what you wrote on the page and tap **✦ Ask** in the lasso menu, or select a passage and tap **✦ Ask** on the selection bar.
 
 A ✦ is drawn on the page, and Ask Agent opens on the conversation. The reply streams in, and you can close the plugin and keep writing: the reply still arrives. **Tap the ✦ with a finger** to open its conversation again (this works only while the page isn't zoomed in). Ask Agent's home is the list of conversations, newest first.
 
-What goes to Claude: a picture of what you lassoed, the whole page, and up to three pages either side; for a PDF, the text you selected and a picture of the page with it highlighted. Nothing else on the device is sent.
+What goes to Claude: a picture of what you lassoed, the whole page, and up to three pages either side; for a PDF, a picture of the page, a picture of what you've handwritten on it, and either the text you selected or where on the page you lassoed and the printed text near it. The PDF's page picture is the plain page: your highlight and handwriting aren't drawn on it, which is why they go as their own picture and words. Nothing else on the device is sent.
 
 ## 5. Optional: choose how to reach Claude
 

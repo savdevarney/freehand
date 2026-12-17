@@ -3,7 +3,7 @@
 <picture><source media="(prefers-color-scheme: dark)" srcset="../brand/freehand-mark-small-dark.svg"><img src="../brand/freehand-mark-small.svg" alt="" width="20"></picture> Part of [Freehand](../README.md).
 
 A Supernote plugin for asking Claude from the page. Lasso a question you wrote in a
-notebook, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the
+notebook or on a PDF, or select text in a PDF, and tap **✦ Ask**. A ✦ marks the spot, and the
 conversation lives in the plugin: the reply streams in, you can follow up, and a finger
 tap on the ✦ brings the conversation back.
 
@@ -12,8 +12,8 @@ Supernote SDK does on a real device: [docs/device-notes.md](docs/device-notes.md
 
 ## How it works
 
-- **Ask from the page.** ✦ Ask in a notebook's lasso menu, or on the bar over text
-  selected in a PDF.
+- **Ask from the page.** ✦ Ask in the lasso menu, in a notebook or on a PDF, or on the
+  bar over text selected in a PDF.
 - **One ✦ on the page.** A single pen stroke in the shape of a four-pointed star, drawn
   the same way on notebooks and PDFs (a PDF accepts strokes but not text or links). Its
   `userData` holds the conversation's id and where it is, so a finger tap finds it from
@@ -40,8 +40,10 @@ About the agent path: Managed Agents is in beta; a session bills runtime on top 
 tokens; and a session keeps its history until it's deleted.
 
 **What goes to Claude:** the lassoed question as a picture, the whole page, and up to
-three pages either side as context; for a PDF, the selected text and a picture of the
-page with the selection highlighted. With the Claude API, an optional
+three pages either side as context; for a PDF, a picture of the page, a picture of the
+handwriting on it (from the PDF's `.mark` file, as the page picture shows neither ink nor
+highlights), and either the selected text or where the lasso sits with the printed text
+probably near it. With the Claude API, an optional
 `Document/ask-agent/context.md` too.
 
 ## Layout

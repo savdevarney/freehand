@@ -1,7 +1,7 @@
 # Getting started with Ask Agent
 
-Ask Agent lets you ask Claude from the page: lasso a question you wrote in a notebook,
-or select text in a PDF, and tap ✦ Ask. A ✦ marks the spot, and the conversation, with
+Ask Agent lets you ask Claude from the page: lasso a question you wrote in a notebook
+or on a PDF, or select text in a PDF, and tap ✦ Ask. A ✦ marks the spot, and the conversation, with
 Claude's reply streaming in, lives in the plugin.
 
 How to install the plugin on a Supernote and give it a Claude API key, with the
@@ -100,11 +100,12 @@ Other ways in, if Browse & Access won't connect:
 ## 4. Ask
 
 **In a notebook:** write your question, lasso it, open the lasso menu and tap **✦ Ask**.
-**In a PDF:** select a passage and tap **✦ Ask** on the selection bar. Ask Agent asks for
+**In a PDF:** lasso what you wrote and tap **✦ Ask** in the lasso menu, or select a
+passage and tap **✦ Ask** on the selection bar. Ask Agent asks for
 any permission it's missing; choose **Always allow**.
 
-- A **✦** is drawn on the page: under your lassoed question in a notebook, or in the
-  right margin beside the passage in a PDF (the plugin learns what text you selected
+- A **✦** is drawn on the page: under what you lassoed, or in the right margin beside
+  a passage you selected in a PDF (the plugin learns what text you selected
   but not where it is, so the height is an estimate).
 - Ask Agent opens on the conversation. The reply streams in, with a line saying what
   Claude is doing. You can close the plugin and keep writing; the reply still arrives.
@@ -114,8 +115,9 @@ any permission it's missing; choose **Always allow**.
   every turn, type a follow-up, or **Go to page**.
 
 What goes to Claude: a picture of what you lassoed, the whole page, and up to three
-pages either side as context; for a PDF, the text you selected and a picture of the
-page with your selection highlighted. Nothing else on the device is sent.
+pages either side as context; for a PDF, a picture of the page, a picture of what you've
+handwritten on it, and either the text you selected or where you lassoed and the printed
+text near it (the page picture is the plain PDF, without your highlight or ink). Nothing else on the device is sent.
 
 **Optional: notes about you.** With the Claude API, put a `context.md` file in
 `Document/ask-agent` with anything you'd like every answer to know. It's sent with
