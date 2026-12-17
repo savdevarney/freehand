@@ -60,6 +60,8 @@ back to the question.
 | Network | `fetch` | Needs `plugin.permission.INTERNET` in `PluginConfig.json` and granted at runtime; reached the Claude API in under 400 ms |
 | Toolbar button state | `getButtonState`, `setButtonState` | |
 | Pen-lift events | `registerEventListener('event_pen_up', …)` | Keep arriving after the plugin's screen closes |
+| Lasso menu on a PDF | `registerButton(2, ['NOTE', 'DOC'], …)` | ✦ Ask shows when handwriting on a PDF is lassoed (0.10.2, 2026-12-16) |
+| A PDF page's handwriting as a picture | `generateMarkThumbnails('<file>.pdf.mark', page, png, size)` | Only the ink, at the size asked for; confirmed on the device (0.10.2) |
 
 - **Streaming (0.7.0, not yet confirmed on the device).** Hermes `fetch` returns the
   body only when it's complete, so live text goes through `XMLHttpRequest`, which reports
@@ -71,6 +73,12 @@ back to the question.
 
 ## What doesn't, or needs care
 
+- **A PDF's page picture has nothing you added.** `generateCurrentDocImage` with type 1
+  is documented to keep highlights, but on the device the picture is the plain PDF page:
+  no highlight and no handwriting (0.10.2). Ask Agent sends the handwriting as its own
+  picture from the `.mark` file, and quotes the selected words instead of relying on the
+  highlight. The page text (`getCurrentDocText`) has no positions, so where a lasso sits
+  is described by how far down the page it is.
 - **Text box, link and picture calls can land in the wrong notebook.**
   `PluginNoteAPI.insertText`, `insertTextLink` and `insertImage` take no notebook path;
   they act on the editor's "current" note and page number. On the device they wrote
