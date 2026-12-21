@@ -65,18 +65,18 @@
     "@ghostery/adblocker-playwright": "2.20.3",
     "@napi-rs/canvas": "1.2.1",
     "defuddle": "0.19.13",
-    "google-auth-library": "11.3.4",
+    "google-auth-library": "11.4.0",
     "linkedom": "0.18.15",
-    "marked": "18.4.0",
+    "marked": "18.4.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "yaml": "2.9.1"
   },
   "devDependencies": {
     "@google/clasp": "3.4.1",
     "@types/google-apps-script": "2.0.18",
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
   },
