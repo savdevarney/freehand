@@ -16,8 +16,8 @@
     "postbuild": "node scripts/csp.ts && node scripts/check-links.ts"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
-    "astro": "7.4.14",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.1",
     "starlight-typedoc": "0.23.3",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1",
