@@ -18,13 +18,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run check
-      # One real PDF, printed by the Chromium a release prints with, with its sandbox on.
-      - name: A page prints
+      # Before the check: the tests that print a page skip themselves without it.
+      - name: Install Chromium
         run: |
           npx --no-install playwright install chromium --only-shell
           # Ubuntu stops a program from making the kind of sandbox Chromium uses unless this is set.
           sudo -n sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm run check
+      # One real PDF, printed by the Chromium a release prints with, with its sandbox on.
+      - name: A page prints
+        run: |
           node skills/send/render.ts README.md --mode copy --title "Freehand" --source ci --version "$GITHUB_SHA" \
             --source-ref '{"kind":"file","path":"README.md"}' --out "$RUNNER_TEMP/pdf"
           test -s "$RUNNER_TEMP/pdf/Freehand.pdf"
