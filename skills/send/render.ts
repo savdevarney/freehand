@@ -50,7 +50,6 @@ import { createHash } from 'node:crypto'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { marked } from 'marked'
-import type { Browser } from 'playwright'
 import { PDFDocument } from 'pdf-lib'
 import {
   DONE_PAGE, buildRecord, checkPage, cleanMarkdown, docId, footerLabel, nextRound, pageLayout, pdfName, readPage, recordName,
@@ -58,7 +57,7 @@ import {
 } from '../../src/core.ts'
 import { parse as parseYaml } from 'yaml'
 import { scriptArgs } from '../../src/command.ts'
-import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
+import { launchBrowser } from '../../cli/chromium.ts'
 import { privateHost } from '../../src/hosts.ts'
 import { isData, rewritePictures } from '../../src/images.ts'
 import { expand, localFolders, openTablet, placeRendered, placeRenderedOnTablet, settingsFile } from '../../cli/place.ts'
@@ -199,12 +198,7 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv=
   <body>${hasTitle ? '' : `<h1>${esc(title)}</h1>`}${body}${PAGE.room ? '<div class="room"></div>' : ''}${donePage}</body></html>`
 
 const inch = (n: number): string => `${n}in`
-let browser: Browser
-try { browser = await launchChromium() } catch (e) {
-  if (!chromiumIsMissing(e)) throw e
-  console.error(CHROMIUM_MISSING)
-  process.exit(1)
-}
+const browser = await launchBrowser()
 const work = mkdtempSync(join(tmpdir(), 'freehand-send-'))
 let bytes: Uint8Array
 let pages = 0
@@ -226,7 +220,7 @@ try {
     footerTemplate: `<div style="font-size:6.5pt;color:#777;width:100%;padding:0 ${inch(Math.min(PAGE.margin.left, PAGE.margin.right))};display:flex;justify-content:space-between;font-family:sans-serif">
       <span>${esc(label)}</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
   })
-  // Fixed metadata dates, so the same input and date give the same bytes.
+  // Fixed metadata dates, so the same input, date and browser give the same bytes.
   const pdf = await PDFDocument.load(raw)
   pdf.setTitle(name)
   pdf.setSubject(label)

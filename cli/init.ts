@@ -17,8 +17,9 @@
  *               (never written). Default: where the app keeps it on this computer
  *   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
  *   --force     write over an existing config
- *   --chromium  only get Chromium, the browser Freehand prints PDFs with (about 100 MB, once, kept
- *               in Playwright's own cache). init gets it before the test page when it isn't there
+ *   --chromium  only get Freehand's own Chromium to print PDFs with (about 100 MB, kept in Playwright's
+ *               own cache). Without it, Freehand prints with the Google Chrome or Microsoft Edge on
+ *               this computer, and downloads its own only when there is neither
  *
  * Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
  * GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.
@@ -36,7 +37,7 @@ import { parse } from 'yaml'
 import { readArgs } from '../src/args.ts'
 import { notesOf, runCommand } from '../src/command.ts'
 import { DEVICES } from '../src/devices/index.ts'
-import { chromiumReady, installChromium } from './chromium.ts'
+import { browserReady, chromiumReady, installChromium } from './chromium.ts'
 import { DEFAULT_CONFIG, readConfig } from './config.ts'
 import { expand, localFolders } from './place.ts'
 import { workflowFor } from '../skills/send/send-to-paper.ts'
@@ -241,9 +242,13 @@ async function main(): Promise<void> {
   }
 }
 
-/** Gets the browser Freehand prints with, saying so first: it is a large download. */
-async function getChromium(sayIfHere: boolean): Promise<void> {
-  if (await chromiumReady()) { if (sayIfHere) console.log('Chromium, the browser Freehand prints with, is already here.'); return }
+/**
+ * Gets Freehand's own Chromium, saying so first: it is a large download. Unless the person asked for
+ * it, only when there is no other browser to print with.
+ */
+async function getChromium(asked: boolean): Promise<void> {
+  if (asked && await chromiumReady()) { console.log("Freehand's own Chromium is already here."); return }
+  if (!asked && await browserReady()) return
   console.log('Getting Chromium, the browser Freehand prints with (about 100 MB, once)...')
   if (await installChromium() !== 0) throw new Error("Chromium didn't install (what went wrong is above). `freehand init --chromium` tries again; anything init wrote is still there.")
 }

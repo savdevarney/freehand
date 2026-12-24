@@ -13,7 +13,7 @@ This page says what each part reads, and what leaves your computer when you use 
 
 | When you | What is read | What leaves your computer |
 |---|---|---|
-| install the command | nothing of yours | A download from npm. The first time, `freehand init` also downloads Chromium, the browser Freehand prints with, from the Playwright project's download servers. |
+| install the command | nothing of yours | A download from npm. Freehand prints with the Google Chrome or Microsoft Edge on your computer, in an empty profile: it never sees your tabs, sign-ins or cookies. With neither, it downloads Chromium from the Playwright project's download servers. |
 | send a markdown file | the file, and the pictures it names | The PDF goes into your drive's folder, and your sync app carries it to your cloud storage. A picture the file links to on the web is fetched from that address. Nothing else is loaded: the page is printed with scripts off. |
 | send a web article | the page at that address | Freehand opens the address, like a browser would, and downloads its pictures. It also downloads an ad blocker's filter lists from that blocker's public repository on GitHub, and keeps them in `~/.cache/freehand`. |
 | send a page you saved (`--html`) | the saved file | Only its pictures are fetched. Its scripts never run. |

@@ -33,9 +33,8 @@ import { createHash } from 'node:crypto'
 import { parseHTML } from 'linkedom'
 import { Defuddle } from 'defuddle/node'
 import { PlaywrightBlocker } from '@ghostery/adblocker-playwright'
-import type { Browser } from 'playwright'
 import { scriptArgs } from '../../src/command.ts'
-import { CHROMIUM_MISSING, chromiumIsMissing, launchChromium } from '../../cli/chromium.ts'
+import { launchBrowser } from '../../cli/chromium.ts'
 import { privateHost } from '../../src/hosts.ts'
 import { isData, pictureSources, rewritePictures } from '../../src/images.ts'
 
@@ -73,12 +72,7 @@ const hostOf = (address: string): string => { try { return new URL(address).host
 /** The person may clip a page on their own network by naming it. Only then may anything there be asked for. */
 const ownNetwork = !savedHtml && privateHost(hostOf(url))
 
-let browser: Browser
-try { browser = await launchChromium() } catch (e) {
-  if (!chromiumIsMissing(e)) throw e
-  console.error(CHROMIUM_MISSING)
-  process.exit(1)
-}
+const browser = await launchBrowser()
 const notes: string[] = []
 try {
   // A saved page is read as it was saved: its scripts never run, and nothing is fetched but its pictures.

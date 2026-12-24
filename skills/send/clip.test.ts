@@ -5,11 +5,11 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromiumReady } from '../../cli/chromium.ts'
+import { browserReady } from '../../cli/chromium.ts'
 
-const ready = await chromiumReady()
+const ready = await browserReady()
 
-test('clip: pictures in raw HTML (a table) are saved or left out, and none is fetched from this computer or its network', { skip: !ready && 'Chromium is not installed' }, async () => {
+test('clip: pictures in raw HTML (a table) are saved or left out, and none is fetched from this computer or its network', { skip: !ready && 'no browser to print with' }, async () => {
   const hits: string[] = []
   const server = createServer((req, res) => { hits.push(req.url ?? ''); res.end('x') })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))

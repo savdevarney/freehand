@@ -49,7 +49,7 @@ Two common reasons are a folder in `freehand/settings.json` with no Drive ID (th
 |---|---|
 | there's no config, or the config has no drive | Run `freehand init`, or name the drive with `--drive <path>` |
 | the drive has no settings file | Run `freehand init --drive "<your drive>"`. It writes `freehand/settings.json`, which says where the device's folders are |
-| Chromium isn't installed | Run `freehand init --chromium`. Freehand prints PDFs with Chromium, about 100 MB, downloaded once |
+| Chromium didn't install | Freehand found no Google Chrome or Microsoft Edge, and couldn't download a browser of its own. Run `freehand init --chromium` to try again (about 100 MB), or install Chrome |
 | the site showed a bot check, or the page looks cut short | Save the page from your own browser (in Chrome: Save Page As, Webpage, HTML Only) and send it with `--html <that file>`. Freehand never works around a sign-in or a paywall |
 | there is no `--something` option | An option was mistyped. The message suggests the nearest one, and `freehand send --help` lists them all |
 | a record is written once | You gave `--round` a round that was already sent with different words. Leave `--round` out, and Freehand counts the next one |

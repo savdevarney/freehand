@@ -9,7 +9,7 @@ import { readDrive } from './config.ts'
 import { COMMANDS, GROUPS, help, usage } from './freehand.ts'
 import { UsageError } from '../src/args.ts'
 import { wantsJson } from '../src/output.ts'
-import { chromiumReady } from './chromium.ts'
+import { browserReady } from './chromium.ts'
 
 const CLI = join(import.meta.dirname, 'freehand.ts')
 const scratch = (): string => realpathSync(mkdtempSync(join(tmpdir(), 'freehand-send-')))
@@ -138,7 +138,7 @@ test('a command run through a symlink still runs', () => {
   }
 })
 
-test('a title that starts with a dash is still a title', { skip: !(await chromiumReady()) && 'Chromium is not installed' }, async () => {
+test('a title that starts with a dash is still a title', { skip: !(await browserReady()) && 'no browser to print with' }, async () => {
   const dir = scratch()
   writeFileSync(join(dir, 'a.md'), '# -5 ways to fail\n\nWords.\n')
   const said: string[] = []

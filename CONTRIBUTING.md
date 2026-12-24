@@ -17,7 +17,7 @@ You need Node 22.18 or later.
 ```sh
 git clone https://github.com/savdevarney/freehand && cd freehand
 npm ci
-npx playwright install chromium   # the markdown renderer prints with it
+npx playwright install chromium   # the markdown renderer prints with it (or with your Chrome or Edge)
 npm run check                     # types, the built Apps Script is current, every test
 node cli/freehand.ts              # the command, run from source
 ```

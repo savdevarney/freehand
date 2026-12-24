@@ -5,9 +5,9 @@ import { createServer } from 'node:http'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { chromiumReady } from '../../cli/chromium.ts'
+import { browserReady } from '../../cli/chromium.ts'
 
-const ready = await chromiumReady()
+const ready = await browserReady()
 
 /** A server on this computer's own address that counts what asks it for anything. */
 async function listen(): Promise<{ port: number; hits: string[]; close: () => void }> {
@@ -22,7 +22,7 @@ function render(dir: string, file: string): { status: number | null; stderr: str
   return { status: r.status, stderr: r.stderr }
 }
 
-test('render: a page never asks a server on this computer or its network for a picture', { skip: !ready && 'Chromium is not installed' }, async () => {
+test('render: a page never asks a server on this computer or its network for a picture', { skip: !ready && 'no browser to print with' }, async () => {
   const server = await listen()
   try {
     const dir = mkdtempSync(join(tmpdir(), 'freehand-render-test-'))
@@ -34,7 +34,7 @@ test('render: a page never asks a server on this computer or its network for a p
   } finally { server.close() }
 })
 
-test('render: a clipped page loads only the pictures clip saved beside it', { skip: !ready && 'Chromium is not installed' }, async () => {
+test('render: a clipped page loads only the pictures clip saved beside it', { skip: !ready && 'no browser to print with' }, async () => {
   const server = await listen()
   try {
     const dir = mkdtempSync(join(tmpdir(), 'freehand-render-test-'))

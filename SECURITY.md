@@ -41,9 +41,10 @@ These are checked on every change by [tools/workflows.test.ts](tools/workflows.t
   commit as the workflow file.
 - **The Apps Script takes PDFs only from your repo's own runs.** A pull request from a fork can
   upload a file with any name; the script leaves those alone.
-- **Chromium prints with its sandbox on,** so a hostile web page that breaks the browser still
-  can't reach your files. A clipped page can't ask for addresses on your own network, and a page
-  being printed runs no script and can't send the browser anywhere else.
+- **The browser prints with its sandbox on,** so a hostile web page that breaks the browser still
+  can't reach your files. That is so for Freehand's own Chromium and for your Chrome or Edge, which
+  start with an empty profile, never yours. A clipped page can't ask for addresses on your own
+  network, and a page being printed runs no script and can't send the browser anywhere else.
 - **A repo can only send its own files, into your drive.** `paper.yml` can't name a file outside
   the repo or a folder outside the drive.
 - **When Claude reads pages in a workflow,** it may write notes and run one of Freehand's scripts,
