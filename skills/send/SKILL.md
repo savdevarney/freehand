@@ -13,7 +13,7 @@ Turns one source into pages for a pen, and keeps a record of exactly what was se
 
 **Who makes the PDF.** Making the pages is deterministic, so no AI is needed for it:
 - **A Google Doc:** the **freehand script** (`../../script/`, Apps Script in the person's Google account) makes it with Google's own PDF export. You ask the script; you don't render a Doc yourself. (Google's Docs API can't resize the images already in a Doc, so through connectors the diagrams run off the narrower page.)
-- **Markdown:** `freehand send` on the person's computer, with Node and Playwright's Chromium. It runs `freehand render`, which you can run yourself when you need every option, or have no synced drive to place into.
+- **Markdown:** `freehand send` on the person's computer, with Node and a browser to print with. It runs `freehand render`, which you can run yourself when you need every option, or have no synced drive to place into.
 
 Both follow `../../src/core.ts`, so every PDF is named, labelled, laid out and recorded the same way.
 
@@ -23,7 +23,7 @@ To move words between formats first (markdown to a Doc, a Doc to markdown, a .do
 
 - **The person's drive.** On their computer, with the drive synced to disk, `--place` puts the PDF and its record straight into the device's folders, and nothing else is needed (step 6 of "Send markdown", below). Anywhere else, and for a Google Doc, the **Google Drive connector** (settings, records, uploads, the script's inbox).
 - **The `freehand` command** and Node 22.18+: `npm install -g @savdevarney/freehand`. Every step here runs through it. In a clone of Freehand with no install, `node cli/freehand.ts <command>` is the same.
-- **Markdown and web articles** also need Chromium, the browser Freehand prints with. `freehand init` gets it; on its own, `freehand init --chromium` does (about 100 MB, once; in a clone, `npx playwright install chromium`).
+- **Markdown and web articles** also need a browser to print with: Freehand's own Chromium if it is there, else Google Chrome or Microsoft Edge. With none of them, the first send downloads Chromium (about 100 MB); `freehand init --chromium` gets it ahead of time.
 - **Settings:** `freehand/settings.json` in the person's Drive (below). If it isn't there, run freehand-setup, or ask the person the questions it asks and write it yourself.
 
 ## Where things go

@@ -45,7 +45,7 @@ Do these in order. Each one is safe to skip if you never set that part up.
 
 4. **Remove what Freehand keeps on your computer:** the folder `~/.freehand` (your config, what the watcher has seen, and backups of any notebook Freehand added a page to) and `~/.cache/freehand` (the ad blocker's lists). Keep `~/.freehand/backups` until you're sure every notebook opens on your device.
 
-   The Chromium that `freehand init` downloaded is in `~/Library/Caches/ms-playwright`. Delete it unless another tool of yours uses Playwright.
+   If Freehand downloaded its own Chromium, it is in `~/Library/Caches/ms-playwright`. Delete it unless another tool of yours uses Playwright.
 
 5. **In your drive,** the folder `freehand` holds `settings.json` and the records of what was sent. The PDFs themselves are in your device's `Document` folders, with your marks beside them. All of these are ordinary files: keep them or delete them like any other.
 

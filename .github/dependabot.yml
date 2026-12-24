@@ -25,6 +25,11 @@ updates:
       packages:
         update-types: [minor, patch]
     ignore:
+      # Each new Playwright wants its own Chromium, a 100 MB download for whoever prints with that one.
+      # So it is moved by hand, every few months, and at once for a security fix, which this leaves on:
+      # an old browser is a risk on the web pages people clip.
+      - dependency-name: playwright
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
       # Node's types follow the oldest Node the package supports (engines in package.json), not the newest.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]

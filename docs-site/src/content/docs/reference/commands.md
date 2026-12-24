@@ -416,8 +416,9 @@ device.
               (never written). Default: where the app keeps it on this computer
   --repo      a repo whose paper.yml should be sent from this computer; repeat for more
   --force     write over an existing config
-  --chromium  only get Chromium, the browser Freehand prints PDFs with (about 100 MB, once, kept
-              in Playwright's own cache). init gets it before the test page when it isn't there
+  --chromium  only get Freehand's own Chromium to print PDFs with (about 100 MB, kept in Playwright's
+              own cache). Without it, Freehand prints with the Google Chrome or Microsoft Edge on
+              this computer, and downloads its own only when there is neither
 
 Anything not given is asked for, in a terminal. Nothing here needs a Drive ID, Apps Script or a
 GitHub token: without a freehand/settings.json in the drive, it writes one of folder paths only.

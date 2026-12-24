@@ -31,7 +31,7 @@ Change the last sentence to fit you: "I write in markdown files", or "I want my 
 
 It won't sign in for you, type a password, or approve Google's access screen. Those are yours, and it should say what to click and wait.
 
-Setup downloads one large thing: a copy of Chromium, the browser Freehand makes PDFs with, about 100 MB.
+Freehand makes PDFs with Google Chrome or Microsoft Edge. If you have neither, setup downloads one large thing: a copy of Chromium, about 100 MB.
 
 ## Then ask it for what you want
 

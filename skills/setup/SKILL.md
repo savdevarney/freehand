@@ -29,7 +29,7 @@ freehand init                            # or: freehand init --drive "<the drive
 freehand skills                          # links these skills into ~/.claude/skills; --to <folder> for another agent
 ```
 
-`init` finds the drive (with several Google accounts, the one the device syncs to), writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, gets Chromium (the browser Freehand prints with, about 100 MB, once), and sends a test page. If it stops partway, put right what it said and run `freehand init --force`. Ask them to sync and look for the test page in `Document/study`. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
+`init` finds the drive (with several Google accounts, the one the device syncs to), writes `~/.freehand/config.yml` and, if the drive has none, a `freehand/settings.json` of folder paths, downloads Chromium (about 100 MB) if there is no Chrome or Edge to print with, and sends a test page. If it stops partway, put right what it said and run `freehand init --force`. Ask them to sync and look for the test page in `Document/study`. Then prove the way back: `freehand marks scan` lists what they've marked, and `freehand pages status` what's waiting in their notebooks, once `freehand pages scan` has read them.
 
 From here `freehand send` takes a markdown file, a web address, a Google Doc they downloaded as markdown, or (run in a repo) what its `paper.yml` has due (freehand-send). They can apply a proof (freehand-apply) and read notebook pages (freehand-read). `freehand watch --install` keeps it going in the background while the computer is on.
 
@@ -100,7 +100,7 @@ If "Start local" is done, so is this. Otherwise:
 ```sh
 npm install -g @savdevarney/freehand     # Node 22.18+
 freehand skills                          # or: freehand skills --to <the agent's skills folder>
-freehand init --chromium                 # the browser Freehand prints with; only to send markdown or web articles
+freehand init --chromium                 # only to print with Freehand's own browser instead of Chrome or Edge
 ```
 
 In a clone of Freehand, `npm ci && npm run check` and `npm run skills:link` do the same.
