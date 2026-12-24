@@ -39,7 +39,7 @@ Now run:
 freehand --version
 ```
 
-It prints `0.10.0`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
+It prints `0.10.1`. Run `freehand` on its own and it lists every command it has. You will use three of them today.
 
 ## 2. Set it up
 
