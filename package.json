@@ -2,8 +2,9 @@
   "name": "@savdevarney/freehand",
   "version": "0.10.0",
   "license": "MIT",
-  "description": "Keep your pen in the loop: send Google Docs and markdown to an e-ink device as PDFs to mark up, and bring the marks back.",
+  "description": "Freehand keeps your pen in the loop: send Google Docs and markdown to an e-ink tablet as PDFs to mark up by hand, and bring the marks back.",
   "keywords": [
+    "freehand",
     "supernote",
     "e-ink",
     "handwriting",
@@ -11,7 +12,15 @@
     "claude",
     "agent-skills",
     "pdf",
-    "markdown"
+    "markdown",
+    "handwritten",
+    "annotation",
+    "pdf-annotation",
+    "proofreading",
+    "e-ink-tablet",
+    "ai-agents",
+    "claude-code",
+    "google-drive"
   ],
   "homepage": "https://freehand.sh",
   "repository": {
